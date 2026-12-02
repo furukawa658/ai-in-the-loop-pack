@@ -57,6 +57,43 @@ export interface PatchValidationResult {
   issues: PatchValidationIssue[];
 }
 
+export type PatchLifecycleState =
+  | "validate"
+  | "snapshot"
+  | "apply"
+  | "rescan"
+  | "diff"
+  | "rollback"
+  | "converge"
+  | "human_review"
+  | "failed";
+
+export interface PatchLifecycleLimits {
+  maxAttempts: number;
+  maxPatches: number;
+  maxSourceBytes: number;
+  timeoutMs: number;
+  maxOutputExpansionRatio: number;
+}
+
+export interface PatchSnapshot {
+  path?: string;
+  hash: string;
+  size: number;
+}
+
+export interface PatchLifecycleResult<TSnapshot extends PatchSnapshot = PatchSnapshot> {
+  schemaVersion: "1.0.0";
+  status: "applied" | "rolled_back" | "rejected" | "failed" | "human_review";
+  state: PatchLifecycleState;
+  attempts: number;
+  validation: PatchValidationResult;
+  snapshot?: TSnapshot;
+  diff?: DiffResult;
+  verificationScan?: ScanResult;
+  reason: string;
+}
+
 export type EvidenceValue = number | string | boolean | null | EvidenceValue[] | { [key: string]: EvidenceValue };
 
 export interface XrayAnomaly {

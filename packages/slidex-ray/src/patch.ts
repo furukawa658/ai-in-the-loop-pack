@@ -2,10 +2,12 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { diffScanResults } from "@ai-in-the-loop/xray-core";
+import { runPatchLifecycle } from "@ai-in-the-loop/xray-core";
 import type {
   ArtifactShape,
   DiffResult,
+  PatchLifecycleLimits,
+  PatchLifecycleState,
   PatchValidationIssue,
   PatchValidationResult,
   ScanResult,
@@ -199,11 +201,14 @@ export interface SlidePatchSnapshot {
 
 export interface SlidePatchApplyOptions extends ScanOptions {
   snapshotPath?: string;
+  lifecycleLimits?: Partial<PatchLifecycleLimits>;
 }
 
 export interface SlidePatchApplyResult {
   schemaVersion: "1.0.0";
   status: "applied" | "rolled_back" | "rejected" | "failed";
+  state: PatchLifecycleState;
+  attempts: number;
   targetPath: string;
   targetHash: string;
   validation: PatchValidationResult;
@@ -300,36 +305,16 @@ function patchShapeXml(
   return patched;
 }
 
-async function atomicReplace(targetPath: string, bytes: Uint8Array): Promise<void> {
+async function atomicReplace(targetPath: string, bytes: Uint8Array, signal?: AbortSignal): Promise<void> {
   const directory = path.dirname(targetPath);
   const temporaryPath = path.join(directory, `.${path.basename(targetPath)}.${randomUUID()}.tmp`);
-  await writeFile(temporaryPath, bytes, { flag: "wx" });
+  await writeFile(temporaryPath, bytes, { flag: "wx", signal });
   try {
+    signal?.throwIfAborted();
     await rename(temporaryPath, targetPath);
   } finally {
     await rm(temporaryPath, { force: true });
   }
-}
-
-function rejectedResult(
-  targetPath: string,
-  sourceBytes: Uint8Array,
-  validation: PatchValidationResult,
-  reason: string
-): SlidePatchApplyResult {
-  return {
-    schemaVersion: "1.0.0",
-    status: "rejected",
-    targetPath,
-    targetHash: sha256(sourceBytes),
-    validation,
-    snapshot: {
-      path: targetPath,
-      hash: sha256(sourceBytes),
-      size: sourceBytes.byteLength
-    },
-    reason
-  };
 }
 
 export async function applySlidePatchSet(
@@ -346,104 +331,93 @@ export async function applySlidePatchSet(
     includeHidden: options.includeHidden,
     safeMargin: options.safeMargin
   };
-  const validation = validateSlidePatchSet(baseScan, patchSet);
-  if (sourceHash !== patchSet.targetHash || sourceHash !== baseScan.targetHash) {
-    validation.valid = false;
-    validation.issues.push(issue("STALE_CURRENT_FILE", "The PPTX changed after the patch set was prepared."));
-  }
-  if (!validation.valid) {
-    return rejectedResult(targetPath, sourceBytes, validation, "Patch set validation failed; the PPTX was not changed.");
-  }
-  if (!baseScan.canvas) {
-    throw new Error("The scan result does not contain canvas dimensions.");
-  }
+  const canvas = baseScan.canvas;
 
-  const files = unzipSync(sourceBytes) as Record<string, Uint8Array>;
-  const slideXmlByPath = new Map<string, string>();
-  for (const patch of patchSet.patches) {
-    const unit = baseScan.units.find((candidate) => candidate.index === patch.unitIndex);
-    const target = unit?.shapes.find((candidate) => candidate.id === patch.targetId);
-    if (!unit || !target) {
-      throw new Error(`Validated patch target ${patch.targetId} is unavailable.`);
-    }
-    const originalXml = slideXmlByPath.get(unit.sourcePath)
-      ?? strFromU8(files[unit.sourcePath] ?? new Uint8Array());
-    if (originalXml.length === 0) {
-      throw new Error(`The PPTX is missing ${unit.sourcePath}.`);
-    }
-    slideXmlByPath.set(
-      unit.sourcePath,
-      patchShapeXml(originalXml, patch, target, baseScan.canvas.width, baseScan.canvas.height)
-    );
-  }
-
-  for (const [entryPath, xml] of slideXmlByPath) {
-    files[entryPath] = strToU8(xml);
-  }
-  const patchedBytes = zipSync(files);
-  if (persistSnapshot) {
-    await mkdir(path.dirname(snapshotPath), { recursive: true });
-    await writeFile(snapshotPath, sourceBytes, { flag: "wx" });
-  }
-  await atomicReplace(targetPath, patchedBytes);
-
-  try {
-    const verificationScan = await scanPptx(targetPath, scanOptions);
-    const diff = diffScanResults(baseScan, verificationScan);
-    if (diff.rollbackRecommended) {
-      await atomicReplace(targetPath, sourceBytes);
-      const restoredScan = await scanPptx(targetPath, scanOptions);
-      if (restoredScan.targetHash !== sourceHash) {
-        return {
-          schemaVersion: "1.0.0",
-          status: "failed",
-          targetPath,
-          targetHash: restoredScan.targetHash,
-          validation,
-          snapshot: { path: snapshotPath, hash: sourceHash, size: sourceBytes.byteLength },
-          diff,
-          verificationScan: restoredScan,
-          reason: "Rollback completed but the restored file hash did not match the snapshot."
-        };
+  const lifecycle = await runPatchLifecycle({
+    baseScan,
+    patchSet,
+    source: { hash: sourceHash, size: sourceBytes.byteLength },
+    limits: options.lifecycleLimits,
+    validate: () => {
+      const validation = validateSlidePatchSet(baseScan, patchSet);
+      if (sourceHash !== patchSet.targetHash || sourceHash !== baseScan.targetHash) {
+        validation.issues.push(issue("STALE_CURRENT_FILE", "The PPTX changed after the patch set was prepared."));
+        validation.valid = false;
       }
-      return {
-        schemaVersion: "1.0.0",
-        status: "rolled_back",
-        targetPath,
-        targetHash: restoredScan.targetHash,
-        validation,
-        snapshot: { path: snapshotPath, hash: sourceHash, size: sourceBytes.byteLength },
-        diff,
-        verificationScan: restoredScan,
-        reason: "The patch was rolled back because the verification scan introduced a regression."
-      };
-    }
+      if (!canvas) {
+        validation.issues.push(issue("CANVAS_UNAVAILABLE", "The scan result does not contain canvas dimensions."));
+        validation.valid = false;
+      }
+      return validation;
+    },
+    snapshot: async (signal) => {
+      if (persistSnapshot) {
+        await mkdir(path.dirname(snapshotPath), { recursive: true });
+        await writeFile(snapshotPath, sourceBytes, { flag: "wx", signal });
+      }
+      return { path: snapshotPath, hash: sourceHash, size: sourceBytes.byteLength };
+    },
+    apply: async (_snapshot, _attempt, signal) => {
+      if (!canvas) {
+        throw new Error("The scan result does not contain canvas dimensions.");
+      }
+      const files = unzipSync(sourceBytes) as Record<string, Uint8Array>;
+      const slideXmlByPath = new Map<string, string>();
+      for (const patch of patchSet.patches) {
+        const unit = baseScan.units.find((candidate) => candidate.index === patch.unitIndex);
+        const target = unit?.shapes.find((candidate) => candidate.id === patch.targetId);
+        if (!unit || !target) {
+          throw new Error(`Validated patch target ${patch.targetId} is unavailable.`);
+        }
+        const originalXml = slideXmlByPath.get(unit.sourcePath)
+          ?? strFromU8(files[unit.sourcePath] ?? new Uint8Array());
+        if (originalXml.length === 0) {
+          throw new Error(`The PPTX is missing ${unit.sourcePath}.`);
+        }
+        slideXmlByPath.set(
+          unit.sourcePath,
+          patchShapeXml(originalXml, patch, target, canvas.width, canvas.height)
+        );
+      }
+      for (const [entryPath, xml] of slideXmlByPath) {
+        files[entryPath] = strToU8(xml);
+      }
+      const patchedBytes = zipSync(files);
+      await atomicReplace(targetPath, patchedBytes, signal);
+      return { hash: sha256(patchedBytes), size: patchedBytes.byteLength };
+    },
+    rescan: async () => scanPptx(targetPath, scanOptions),
+    rollback: async (_snapshot, signal) => {
+      await atomicReplace(targetPath, sourceBytes, signal);
+      return scanPptx(targetPath, scanOptions);
+    },
+    requiresHumanReview: () => false
+  });
 
-    return {
-      schemaVersion: "1.0.0",
-      status: "applied",
-      targetPath,
-      targetHash: verificationScan.targetHash,
-      validation,
-      snapshot: { path: snapshotPath, hash: sourceHash, size: sourceBytes.byteLength },
-      diff,
-      verificationScan,
-      reason: "The patch passed the post-apply scan and diff gate."
-    };
-  } catch (error: unknown) {
-    await atomicReplace(targetPath, sourceBytes);
-    const restoredScan = await scanPptx(targetPath, scanOptions);
-    return {
-      schemaVersion: "1.0.0",
-      status: "rolled_back",
-      targetPath,
-      targetHash: restoredScan.targetHash,
-      validation,
-      snapshot: { path: snapshotPath, hash: sourceHash, size: sourceBytes.byteLength },
-      verificationScan: restoredScan,
-      reason: `The patch was rolled back after verification failed: ${error instanceof Error ? error.message : String(error)}`
-    };
-  }
+  const fallbackSnapshot = { path: snapshotPath, hash: sourceHash, size: sourceBytes.byteLength };
+  const status = lifecycle.status === "human_review" ? "failed" : lifecycle.status;
+  const validation = lifecycle.validation.valid || sourceHash === patchSet.targetHash
+    ? lifecycle.validation
+    : {
+        ...lifecycle.validation,
+        valid: false,
+        issues: lifecycle.validation.issues.some((candidate) => candidate.code === "STALE_CURRENT_FILE")
+          ? lifecycle.validation.issues
+          : [...lifecycle.validation.issues, issue("STALE_CURRENT_FILE", "The PPTX changed after the patch set was prepared.")]
+      };
+  return {
+    schemaVersion: "1.0.0",
+    status,
+    state: lifecycle.state,
+    attempts: lifecycle.attempts,
+    targetPath,
+    targetHash: lifecycle.verificationScan?.targetHash ?? sourceHash,
+    validation,
+    snapshot: lifecycle.snapshot ?? fallbackSnapshot,
+    diff: lifecycle.diff,
+    verificationScan: lifecycle.verificationScan,
+    reason: lifecycle.reason
+  };
 }
 
 export async function rollbackSlidePatch(
