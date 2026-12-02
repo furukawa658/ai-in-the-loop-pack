@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { diffScanResults } from "@ai-in-the-loop/xray-core";
@@ -147,6 +147,10 @@ export interface SlidePatchSnapshot {
   size: number;
 }
 
+export interface SlidePatchApplyOptions extends ScanOptions {
+  snapshotPath?: string;
+}
+
 export interface SlidePatchApplyResult {
   schemaVersion: "1.0.0";
   status: "applied" | "rolled_back" | "rejected" | "failed";
@@ -157,6 +161,25 @@ export interface SlidePatchApplyResult {
   diff?: DiffResult;
   verificationScan?: ScanResult;
   reason: string;
+}
+
+export interface SlidePatchRollbackResult {
+  schemaVersion: "1.0.0";
+  status: "rolled_back" | "rejected" | "failed";
+  targetPath: string;
+  targetHash: string;
+  snapshot: SlidePatchSnapshot;
+  verificationScan?: ScanResult;
+  reason: string;
+}
+
+export function defaultSlideSnapshotPath(targetPath: string, targetHash: string): string {
+  const resolved = path.resolve(targetPath);
+  return path.join(
+    path.dirname(resolved),
+    ".slidex",
+    `${path.basename(resolved)}.${targetHash.slice(0, 12)}.${randomUUID()}.snapshot.pptx`
+  );
 }
 
 function sha256(bytes: Uint8Array): string {
@@ -262,11 +285,17 @@ function rejectedResult(
 export async function applySlidePatchSet(
   baseScan: ScanResult,
   patchSet: XrayPatchSet,
-  options: ScanOptions = {}
+  options: SlidePatchApplyOptions = {}
 ): Promise<SlidePatchApplyResult> {
   const targetPath = path.resolve(patchSet.targetPath);
   const sourceBytes = await readFile(targetPath);
   const sourceHash = sha256(sourceBytes);
+  const snapshotPath = options.snapshotPath ? path.resolve(options.snapshotPath) : targetPath;
+  const persistSnapshot = snapshotPath !== targetPath;
+  const scanOptions: ScanOptions = {
+    includeHidden: options.includeHidden,
+    safeMargin: options.safeMargin
+  };
   const validation = validateSlidePatchSet(baseScan, patchSet);
   if (sourceHash !== patchSet.targetHash || sourceHash !== baseScan.targetHash) {
     validation.valid = false;
@@ -302,14 +331,18 @@ export async function applySlidePatchSet(
     files[entryPath] = strToU8(xml);
   }
   const patchedBytes = zipSync(files);
+  if (persistSnapshot) {
+    await mkdir(path.dirname(snapshotPath), { recursive: true });
+    await writeFile(snapshotPath, sourceBytes, { flag: "wx" });
+  }
   await atomicReplace(targetPath, patchedBytes);
 
   try {
-    const verificationScan = await scanPptx(targetPath, options);
+    const verificationScan = await scanPptx(targetPath, scanOptions);
     const diff = diffScanResults(baseScan, verificationScan);
     if (diff.rollbackRecommended) {
       await atomicReplace(targetPath, sourceBytes);
-      const restoredScan = await scanPptx(targetPath, options);
+      const restoredScan = await scanPptx(targetPath, scanOptions);
       if (restoredScan.targetHash !== sourceHash) {
         return {
           schemaVersion: "1.0.0",
@@ -317,7 +350,7 @@ export async function applySlidePatchSet(
           targetPath,
           targetHash: restoredScan.targetHash,
           validation,
-          snapshot: { path: targetPath, hash: sourceHash, size: sourceBytes.byteLength },
+          snapshot: { path: snapshotPath, hash: sourceHash, size: sourceBytes.byteLength },
           diff,
           verificationScan: restoredScan,
           reason: "Rollback completed but the restored file hash did not match the snapshot."
@@ -329,7 +362,7 @@ export async function applySlidePatchSet(
         targetPath,
         targetHash: restoredScan.targetHash,
         validation,
-        snapshot: { path: targetPath, hash: sourceHash, size: sourceBytes.byteLength },
+        snapshot: { path: snapshotPath, hash: sourceHash, size: sourceBytes.byteLength },
         diff,
         verificationScan: restoredScan,
         reason: "The patch was rolled back because the verification scan introduced a regression."
@@ -342,23 +375,98 @@ export async function applySlidePatchSet(
       targetPath,
       targetHash: verificationScan.targetHash,
       validation,
-      snapshot: { path: targetPath, hash: sourceHash, size: sourceBytes.byteLength },
+      snapshot: { path: snapshotPath, hash: sourceHash, size: sourceBytes.byteLength },
       diff,
       verificationScan,
       reason: "The patch passed the post-apply scan and diff gate."
     };
   } catch (error: unknown) {
     await atomicReplace(targetPath, sourceBytes);
-    const restoredScan = await scanPptx(targetPath, options);
+    const restoredScan = await scanPptx(targetPath, scanOptions);
     return {
       schemaVersion: "1.0.0",
       status: "rolled_back",
       targetPath,
       targetHash: restoredScan.targetHash,
       validation,
-      snapshot: { path: targetPath, hash: sourceHash, size: sourceBytes.byteLength },
+      snapshot: { path: snapshotPath, hash: sourceHash, size: sourceBytes.byteLength },
       verificationScan: restoredScan,
       reason: `The patch was rolled back after verification failed: ${error instanceof Error ? error.message : String(error)}`
     };
   }
+}
+
+export async function rollbackSlidePatch(
+  applied: SlidePatchApplyResult,
+  options: ScanOptions = {}
+): Promise<SlidePatchRollbackResult> {
+  const targetPath = path.resolve(applied.targetPath);
+  const currentBytes = await readFile(targetPath);
+  const currentHash = sha256(currentBytes);
+  if (applied.status !== "applied") {
+    return {
+      schemaVersion: "1.0.0",
+      status: "rejected",
+      targetPath,
+      targetHash: currentHash,
+      snapshot: applied.snapshot,
+      reason: "Only a successfully applied patch result can be rolled back."
+    };
+  }
+  if (currentHash !== applied.targetHash) {
+    return {
+      schemaVersion: "1.0.0",
+      status: "rejected",
+      targetPath,
+      targetHash: currentHash,
+      snapshot: applied.snapshot,
+      reason: "The target PPTX changed after apply; rollback was rejected to avoid overwriting newer work."
+    };
+  }
+
+  const snapshotPath = path.resolve(applied.snapshot.path);
+  if (snapshotPath === targetPath) {
+    return {
+      schemaVersion: "1.0.0",
+      status: "rejected",
+      targetPath,
+      targetHash: currentHash,
+      snapshot: applied.snapshot,
+      reason: "The apply result does not reference a persisted snapshot."
+    };
+  }
+  const snapshotBytes = await readFile(snapshotPath);
+  if (sha256(snapshotBytes) !== applied.snapshot.hash || snapshotBytes.byteLength !== applied.snapshot.size) {
+    return {
+      schemaVersion: "1.0.0",
+      status: "rejected",
+      targetPath,
+      targetHash: currentHash,
+      snapshot: applied.snapshot,
+      reason: "The persisted snapshot does not match the recorded hash and size."
+    };
+  }
+
+  await atomicReplace(targetPath, snapshotBytes);
+  const verificationScan = await scanPptx(targetPath, options);
+  if (verificationScan.targetHash !== applied.snapshot.hash) {
+    return {
+      schemaVersion: "1.0.0",
+      status: "failed",
+      targetPath,
+      targetHash: verificationScan.targetHash,
+      snapshot: applied.snapshot,
+      verificationScan,
+      reason: "Rollback changed the file but the restored hash did not match the snapshot."
+    };
+  }
+  return {
+    schemaVersion: "1.0.0",
+    status: "rolled_back",
+    targetPath,
+    targetHash: verificationScan.targetHash,
+    snapshot: applied.snapshot,
+    verificationScan,
+    reason: "The exact snapshot was restored and verified by rescan."
+  };
 }

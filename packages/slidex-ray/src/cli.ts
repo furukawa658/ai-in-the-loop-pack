@@ -1,6 +1,12 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { diffScanResults, type ScanResult } from "@ai-in-the-loop/xray-core";
+import { diffScanResults, type ScanResult, type XrayPatchSet } from "@ai-in-the-loop/xray-core";
+import {
+  applySlidePatchSet,
+  defaultSlideSnapshotPath,
+  rollbackSlidePatch,
+  type SlidePatchApplyResult
+} from "./patch.js";
 import { scanPptx } from "./scanner.js";
 
 function flagValue(argumentsList: string[], flag: string): string | undefined {
@@ -12,12 +18,28 @@ function usage(): string {
   return [
     "Usage:",
     "  slidex-ray scan <deck.pptx> [--json <report.json>] [--fail-on-error]",
-    "  slidex-ray diff <before.json> <after.json> [--fail-on-regressed]"
+    "  slidex-ray diff <before.json> <after.json> [--fail-on-regressed]",
+    "  slidex-ray apply-patch <scan.json> <patch-set.json> [--snapshot <snapshot.pptx>]",
+    "  slidex-ray rollback <apply-result.json>",
+    "  slidex-ray heal <scan.json> <patch-set.json> [--max-attempts 1] [--snapshot <snapshot.pptx>]"
   ].join("\n");
 }
 
-async function readScanReport(reportPath: string): Promise<ScanResult> {
-  return JSON.parse(await readFile(path.resolve(reportPath), "utf8")) as ScanResult;
+async function readJson<T>(reportPath: string): Promise<T> {
+  return JSON.parse(await readFile(path.resolve(reportPath), "utf8")) as T;
+}
+
+async function readPatchInputs(
+  scanPath: string,
+  patchSetPath: string,
+  requestedSnapshotPath?: string
+): Promise<{ baseScan: ScanResult; patchSet: XrayPatchSet; snapshotPath: string }> {
+  const baseScan = await readJson<ScanResult>(scanPath);
+  const patchSet = await readJson<XrayPatchSet>(patchSetPath);
+  const snapshotPath = requestedSnapshotPath
+    ? path.resolve(requestedSnapshotPath)
+    : defaultSlideSnapshotPath(patchSet.targetPath, patchSet.targetHash);
+  return { baseScan, patchSet, snapshotPath };
 }
 
 async function main(): Promise<void> {
@@ -54,9 +76,51 @@ async function main(): Promise<void> {
     if (!basePath || !targetPath) {
       throw new Error("diff requires <before.json> <after.json>.");
     }
-    const result = diffScanResults(await readScanReport(basePath), await readScanReport(targetPath));
+    const result = diffScanResults(await readJson<ScanResult>(basePath), await readJson<ScanResult>(targetPath));
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     if (argumentsList.includes("--fail-on-regressed") && result.regressed.length > 0) {
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  if (command === "apply-patch" || command === "heal") {
+    const scanPath = argumentsList[0];
+    const patchSetPath = argumentsList[1];
+    if (!scanPath || !patchSetPath) {
+      throw new Error(`${command} requires <scan.json> <patch-set.json>.`);
+    }
+    if (command === "heal") {
+      const maxAttempts = Number(flagValue(argumentsList, "--max-attempts") ?? "1");
+      if (!Number.isInteger(maxAttempts) || maxAttempts !== 1) {
+        throw new Error("heal supports exactly one patch attempt in this release; use --max-attempts 1.");
+      }
+    }
+    const { baseScan, patchSet, snapshotPath } = await readPatchInputs(
+      scanPath,
+      patchSetPath,
+      flagValue(argumentsList, "--snapshot")
+    );
+    const result = await applySlidePatchSet(baseScan, patchSet, {
+      includeHidden: true,
+      snapshotPath
+    });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    if (result.status !== "applied") {
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  if (command === "rollback") {
+    const resultPath = argumentsList[0];
+    if (!resultPath) {
+      throw new Error("rollback requires <apply-result.json>.");
+    }
+    const applied = await readJson<SlidePatchApplyResult>(resultPath);
+    const result = await rollbackSlidePatch(applied, { includeHidden: true });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    if (result.status !== "rolled_back") {
       process.exitCode = 1;
     }
     return;
