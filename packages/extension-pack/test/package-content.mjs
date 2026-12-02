@@ -57,9 +57,9 @@ const manifestEntry = names.find((name) => name.toLowerCase() === "extension/pac
 const manifest = JSON.parse(strFromU8(files[manifestEntry]));
 assert.equal(manifest.name, "ai-in-the-loop-pack");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.3.0");
-assert.equal(manifest.extensionPack.length, 3);
+assert.equal(manifest.version, "0.4.0");
+assert.equal(manifest.extensionPack.length, 4);
 assert.equal(new Set(manifest.extensionPack).size, manifest.extensionPack.length, "Duplicate extension IDs are not allowed");
-assert.deepEqual(manifest.extensionPack, ["ShunsukeF.slidex-ray", "ShunsukeF.sheet-xray", "ShunsukeF.doc-xray"]);
+assert.deepEqual(manifest.extensionPack, ["ShunsukeF.slidex-ray", "ShunsukeF.sheet-xray", "ShunsukeF.doc-xray", "ShunsukeF.pipe-xray"]);
 assert.ok(manifest.extensionPack.every((id) => id.startsWith("ShunsukeF.")), "Pack members must use the expected publisher");
 console.log(JSON.stringify({ vsixPath, entryCount: names.length, version: manifest.version, extensionPack: manifest.extensionPack, iconDimensions }, null, 2));
