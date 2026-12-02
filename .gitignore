@@ -3,6 +3,7 @@ dist/
 dist-ts/
 *.vsix
 .xray/
+.slidex/
 .DS_Store
 .vscode-test/
 coverage/

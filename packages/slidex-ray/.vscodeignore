@@ -4,6 +4,7 @@ node_modules/**
 src/**
 test/**
 dist-ts/**
+.slidex/**
 build.mjs
 tsconfig.json
 package-lock.json

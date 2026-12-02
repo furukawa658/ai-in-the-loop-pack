@@ -66,4 +66,8 @@ const manifest = JSON.parse(manifestText);
 assert.equal(manifest.name, "slidex-ray");
 assert.equal(manifest.publisher, "ShunsukeF");
 assert.equal(manifest.main, "./dist/extension.cjs");
+assert.ok(
+  manifest.contributes.commands.some((command) => command.command === "slidexRay.previewSafeMarginRepair"),
+  "Missing safe-margin preview command"
+);
 console.log(JSON.stringify({ vsixPath, entryCount: names.length, version: manifest.version, iconDimensions }, null, 2));
