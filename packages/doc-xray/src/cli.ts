@@ -3,7 +3,7 @@ import path from "node:path";
 import { diffScanResults } from "@ai-in-the-loop/xray-core";
 import { readFile } from "node:fs/promises";
 import type { ScanResult } from "@ai-in-the-loop/xray-core";
-import { scanMarkdown } from "./scanner.js";
+import { scanDocument } from "./scanner.js";
 
 function flagValue(argumentsList: string[], flag: string): string | undefined {
   const index = argumentsList.indexOf(flag);
@@ -13,7 +13,7 @@ function flagValue(argumentsList: string[], flag: string): string | undefined {
 function usage(): string {
   return [
     "Usage:",
-    "  doc-xray scan <document.md> [--json <report.json>] [--max-bytes <bytes>] [--fail-on-error]",
+    "  doc-xray scan <document.md|document.docx> [--json <report.json>] [--max-bytes <bytes>] [--fail-on-error]",
     "  doc-xray diff <before.json> <after.json> [--fail-on-regressed]"
   ].join("\n");
 }
@@ -36,7 +36,7 @@ async function main(): Promise<void> {
     if (maxBytesRaw && (!Number.isInteger(maxBytes) || (maxBytes ?? 0) <= 0)) {
       throw new Error("--max-bytes must be a positive integer.");
     }
-    const result = await scanMarkdown(targetPath, { maxBytes });
+    const result = await scanDocument(targetPath, { maxBytes });
     const output = `${JSON.stringify(result, null, 2)}\n`;
     const outputPath = flagValue(argumentsList, "--json");
     if (outputPath) {

@@ -2,7 +2,7 @@
 
 [English version](README.md)
 
-DOC-X-RAY v0.1は、元fileを変更せずMarkdown構造をscanする。document・blockの安定IDをCLIとstdio MCPで返す。
+DOC-X-RAY v0.1は、元fileを変更せずMarkdownとDOCX構造をscanする。document、block、section、paragraph、table、header、footer、image、relationshipの安定IDをCLIとstdio MCPで返す。
 
 ## 検出対象
 
@@ -10,6 +10,7 @@ DOC-X-RAY v0.1は、元fileを変更せずMarkdown構造をscanする。document
 - 明示IDまたは生成IDの重複。
 - 存在しないlocal anchor link。
 - GFM tableのdelimiterおよびrow column count不一致。
+- DOCXのbroken relationshipとinvalid numbering reference。
 - 各findingのsource identityとline evidence。
 
 code fence、external link、未対応document formatはMarkdown構造として解析しない。
@@ -26,7 +27,7 @@ MCP toolは`docx_scan`、`docx_scan_workspace`、`docx_diff_scans`。
 
 ## 安全性
 
-scanはread-onlyである。Markdownの書換え、semantic推定、browser描画、text変更は行わない。設定上限を超える入力はparse前に拒否する。
+scanはread-onlyである。Markdownの書換え、DOCX変更、semantic推定、browser描画、text変更は行わない。byte、entry、展開size、entityの設定上限を超えた入力は信頼済みparse前に拒否する。
 
 ## Source
 

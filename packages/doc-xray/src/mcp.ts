@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
 import { diffScanResults, type ScanResult } from "@ai-in-the-loop/xray-core";
-import { scanMarkdown } from "./scanner.js";
+import { scanDocument } from "./scanner.js";
 
 interface Request {
   jsonrpc: "2.0";
@@ -22,7 +22,7 @@ async function listMarkdown(root: string): Promise<string[]> {
       if (entry.name.startsWith(".") || ["node_modules", "dist"].includes(entry.name)) continue;
       const fullPath = path.join(directory, entry.name);
       if (entry.isDirectory()) await visit(fullPath);
-      else if (entry.isFile() && path.extname(entry.name).toLowerCase() === ".md") result.push(fullPath);
+      else if (entry.isFile() && [".md", ".docx"].includes(path.extname(entry.name).toLowerCase())) result.push(fullPath);
     }
   }
   await visit(root);
@@ -31,7 +31,7 @@ async function listMarkdown(root: string): Promise<string[]> {
 
 function definitions(): unknown[] {
   return [
-    { name: "docx_scan", description: "Scan Markdown structure and return normalized blocks and findings.", inputSchema: { type: "object", required: ["filePath"], properties: { filePath: { type: "string" }, maxBytes: { type: "number" } } } },
+    { name: "docx_scan", description: "Scan Markdown or DOCX structure and return normalized blocks and findings.", inputSchema: { type: "object", required: ["filePath"], properties: { filePath: { type: "string" }, maxBytes: { type: "number" }, maxArchiveEntries: { type: "number" }, maxExpandedBytes: { type: "number" }, maxXmlEntities: { type: "number" } } } },
     { name: "docx_scan_workspace", description: "Find and scan Markdown files below a workspace root.", inputSchema: { type: "object", properties: { workspaceRoot: { type: "string" }, maxFiles: { type: "number", default: 20, minimum: 1, maximum: 100 } } } },
     { name: "docx_diff_scans", description: "Compare two DOC-X-RAY JSON scan reports.", inputSchema: { type: "object", required: ["baseReportPath", "targetReportPath"], properties: { baseReportPath: { type: "string" }, targetReportPath: { type: "string" } } } }
   ];
@@ -45,14 +45,19 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<un
   if (name === "docx_scan") {
     const filePath = String(args.filePath ?? "");
     if (!filePath) throw new Error("filePath is required.");
-    return scanMarkdown(filePath, { maxBytes: typeof args.maxBytes === "number" ? args.maxBytes : undefined });
+    return scanDocument(filePath, {
+      maxBytes: typeof args.maxBytes === "number" ? args.maxBytes : undefined,
+      maxArchiveEntries: typeof args.maxArchiveEntries === "number" ? args.maxArchiveEntries : undefined,
+      maxExpandedBytes: typeof args.maxExpandedBytes === "number" ? args.maxExpandedBytes : undefined,
+      maxXmlEntities: typeof args.maxXmlEntities === "number" ? args.maxXmlEntities : undefined
+    });
   }
   if (name === "docx_scan_workspace") {
     const root = path.resolve(String(args.workspaceRoot ?? process.env.DOCX_WORKSPACE_ROOT ?? process.cwd()));
     const maxFiles = typeof args.maxFiles === "number" ? Math.max(1, Math.min(100, args.maxFiles)) : 20;
     const files = await listMarkdown(root);
     const results: ScanResult[] = [];
-    for (const file of files.slice(0, maxFiles)) results.push(await scanMarkdown(file));
+    for (const file of files.slice(0, maxFiles)) results.push(await scanDocument(file));
     return { workspaceRoot: root, discoveredCount: files.length, scannedCount: results.length, results };
   }
   if (name === "docx_diff_scans") {
