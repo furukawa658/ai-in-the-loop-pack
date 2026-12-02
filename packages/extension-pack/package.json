@@ -15,7 +15,7 @@
   "categories": ["Extension Packs", "AI", "Testing"],
   "keywords": ["ai-in-the-loop", "xray", "self-healing", "mcp"],
   "icon": "media/ai-in-the-loop-pack.jpg",
-  "extensionPack": [],
+  "extensionPack": ["ShunsukeF.slidex-ray"],
   "scripts": {
     "package": "vsce package --no-dependencies"
   },
