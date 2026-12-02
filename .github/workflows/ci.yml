@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'feature/**']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - name: Package SLIDEX-RAY
+        run: npm run package --workspace slidex-ray
+      - name: Verify VSIX contents
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/slidex-ray -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/slidex-ray/test/package-content.mjs "$VSIX_FILE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slidex-ray-vsix-${{ matrix.os }}
+          path: packages/slidex-ray/*.vsix
+          if-no-files-found: error

@@ -142,7 +142,10 @@ export function activate(context: vscode.ExtensionContext): void {
         "SLIDEX-RAY",
         process.execPath,
         [context.asAbsolutePath(path.join("dist", "mcp.cjs"))],
-        { SLIDEX_WORKSPACE_ROOT: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? "" },
+        {
+          ELECTRON_RUN_AS_NODE: "1",
+          SLIDEX_WORKSPACE_ROOT: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? ""
+        },
         String(context.extension.packageJSON.version)
       )
     ]

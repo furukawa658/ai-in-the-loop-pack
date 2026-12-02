@@ -117,6 +117,7 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
   throw new Error(`Unknown tool: ${name}`);
 }
 
+process.stdin.setEncoding("utf8");
 const input = readline.createInterface({ input: process.stdin, terminal: false });
 input.on("line", async (line: string) => {
   if (!line.trim()) {
