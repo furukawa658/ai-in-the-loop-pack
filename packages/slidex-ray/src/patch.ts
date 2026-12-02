@@ -1,12 +1,18 @@
+import { createHash, randomUUID } from "node:crypto";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { diffScanResults } from "@ai-in-the-loop/xray-core";
 import type {
   ArtifactShape,
+  DiffResult,
   PatchValidationIssue,
   PatchValidationResult,
   ScanResult,
   XrayPatch,
   XrayPatchSet
 } from "@ai-in-the-loop/xray-core";
+import { scanPptx, type ScanOptions } from "./scanner.js";
 
 const SUPPORTED_OPERATIONS = new Set(["move_shape", "resize_shape"]);
 const SUPPORTED_ANOMALIES = new Set(["SAFE_MARGIN_VIOLATION", "SHAPE_OVERLAP"]);
@@ -133,4 +139,226 @@ export function validateSlidePatchSet(scan: ScanResult, patchSet: XrayPatchSet):
   }
 
   return { valid: issues.length === 0, issues };
+}
+
+export interface SlidePatchSnapshot {
+  path: string;
+  hash: string;
+  size: number;
+}
+
+export interface SlidePatchApplyResult {
+  schemaVersion: "1.0.0";
+  status: "applied" | "rolled_back" | "rejected" | "failed";
+  targetPath: string;
+  targetHash: string;
+  validation: PatchValidationResult;
+  snapshot: SlidePatchSnapshot;
+  diff?: DiffResult;
+  verificationScan?: ScanResult;
+  reason: string;
+}
+
+function sha256(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function rawShapeId(targetId: string): string {
+  const match = targetId.match(/-sh(.+)$/);
+  if (!match?.[1]) {
+    throw new Error(`Cannot derive OpenXML shape ID from ${targetId}.`);
+  }
+  return match[1];
+}
+
+function emu(value: number, canvasSize: number): number {
+  return Math.round(value * canvasSize);
+}
+
+function patchShapeXml(
+  slideXml: string,
+  patch: XrayPatch,
+  target: ArtifactShape,
+  canvasWidth: number,
+  canvasHeight: number
+): string {
+  const shapeId = rawShapeId(target.id);
+  const idPattern = new RegExp(`<p:cNvPr\\b[^>]*\\bid="${escapeRegExp(shapeId)}"`);
+  let matchedShapes = 0;
+  const shapePattern = /<p:sp\b[^>]*>[\s\S]*?<\/p:sp>/g;
+  const patched = slideXml.replace(shapePattern, (shapeXml) => {
+    if (!idPattern.test(shapeXml)) {
+      return shapeXml;
+    }
+    matchedShapes += 1;
+
+    if (patch.op === "move_shape") {
+      const x = emu(patch.arguments.x as number, canvasWidth);
+      const y = emu(patch.arguments.y as number, canvasHeight);
+      const withOffset = shapeXml.replace(
+        /<a:off\b[^>]*\/>/,
+        `<a:off x="${x}" y="${y}"/>`
+      );
+      if (withOffset === shapeXml) {
+        throw new Error(`Shape ${target.id} has no writable offset.`);
+      }
+      return withOffset;
+    }
+
+    const width = emu(patch.arguments.w as number, canvasWidth);
+    const height = emu(patch.arguments.h as number, canvasHeight);
+    const withExtent = shapeXml.replace(
+      /<a:ext\b[^>]*\/>/,
+      `<a:ext cx="${width}" cy="${height}"/>`
+    );
+    if (withExtent === shapeXml) {
+      throw new Error(`Shape ${target.id} has no writable extent.`);
+    }
+    return withExtent;
+  });
+
+  if (matchedShapes !== 1) {
+    throw new Error(`Expected one writable shape for ${target.id}, found ${matchedShapes}.`);
+  }
+  return patched;
+}
+
+async function atomicReplace(targetPath: string, bytes: Uint8Array): Promise<void> {
+  const directory = path.dirname(targetPath);
+  const temporaryPath = path.join(directory, `.${path.basename(targetPath)}.${randomUUID()}.tmp`);
+  await writeFile(temporaryPath, bytes, { flag: "wx" });
+  try {
+    await rename(temporaryPath, targetPath);
+  } finally {
+    await rm(temporaryPath, { force: true });
+  }
+}
+
+function rejectedResult(
+  targetPath: string,
+  sourceBytes: Uint8Array,
+  validation: PatchValidationResult,
+  reason: string
+): SlidePatchApplyResult {
+  return {
+    schemaVersion: "1.0.0",
+    status: "rejected",
+    targetPath,
+    targetHash: sha256(sourceBytes),
+    validation,
+    snapshot: {
+      path: targetPath,
+      hash: sha256(sourceBytes),
+      size: sourceBytes.byteLength
+    },
+    reason
+  };
+}
+
+export async function applySlidePatchSet(
+  baseScan: ScanResult,
+  patchSet: XrayPatchSet,
+  options: ScanOptions = {}
+): Promise<SlidePatchApplyResult> {
+  const targetPath = path.resolve(patchSet.targetPath);
+  const sourceBytes = await readFile(targetPath);
+  const sourceHash = sha256(sourceBytes);
+  const validation = validateSlidePatchSet(baseScan, patchSet);
+  if (sourceHash !== patchSet.targetHash || sourceHash !== baseScan.targetHash) {
+    validation.valid = false;
+    validation.issues.push(issue("STALE_CURRENT_FILE", "The PPTX changed after the patch set was prepared."));
+  }
+  if (!validation.valid) {
+    return rejectedResult(targetPath, sourceBytes, validation, "Patch set validation failed; the PPTX was not changed.");
+  }
+  if (!baseScan.canvas) {
+    throw new Error("The scan result does not contain canvas dimensions.");
+  }
+
+  const files = unzipSync(sourceBytes) as Record<string, Uint8Array>;
+  const slideXmlByPath = new Map<string, string>();
+  for (const patch of patchSet.patches) {
+    const unit = baseScan.units.find((candidate) => candidate.index === patch.unitIndex);
+    const target = unit?.shapes.find((candidate) => candidate.id === patch.targetId);
+    if (!unit || !target) {
+      throw new Error(`Validated patch target ${patch.targetId} is unavailable.`);
+    }
+    const originalXml = slideXmlByPath.get(unit.sourcePath)
+      ?? strFromU8(files[unit.sourcePath] ?? new Uint8Array());
+    if (originalXml.length === 0) {
+      throw new Error(`The PPTX is missing ${unit.sourcePath}.`);
+    }
+    slideXmlByPath.set(
+      unit.sourcePath,
+      patchShapeXml(originalXml, patch, target, baseScan.canvas.width, baseScan.canvas.height)
+    );
+  }
+
+  for (const [entryPath, xml] of slideXmlByPath) {
+    files[entryPath] = strToU8(xml);
+  }
+  const patchedBytes = zipSync(files);
+  await atomicReplace(targetPath, patchedBytes);
+
+  try {
+    const verificationScan = await scanPptx(targetPath, options);
+    const diff = diffScanResults(baseScan, verificationScan);
+    if (diff.rollbackRecommended) {
+      await atomicReplace(targetPath, sourceBytes);
+      const restoredScan = await scanPptx(targetPath, options);
+      if (restoredScan.targetHash !== sourceHash) {
+        return {
+          schemaVersion: "1.0.0",
+          status: "failed",
+          targetPath,
+          targetHash: restoredScan.targetHash,
+          validation,
+          snapshot: { path: targetPath, hash: sourceHash, size: sourceBytes.byteLength },
+          diff,
+          verificationScan: restoredScan,
+          reason: "Rollback completed but the restored file hash did not match the snapshot."
+        };
+      }
+      return {
+        schemaVersion: "1.0.0",
+        status: "rolled_back",
+        targetPath,
+        targetHash: restoredScan.targetHash,
+        validation,
+        snapshot: { path: targetPath, hash: sourceHash, size: sourceBytes.byteLength },
+        diff,
+        verificationScan: restoredScan,
+        reason: "The patch was rolled back because the verification scan introduced a regression."
+      };
+    }
+
+    return {
+      schemaVersion: "1.0.0",
+      status: "applied",
+      targetPath,
+      targetHash: verificationScan.targetHash,
+      validation,
+      snapshot: { path: targetPath, hash: sourceHash, size: sourceBytes.byteLength },
+      diff,
+      verificationScan,
+      reason: "The patch passed the post-apply scan and diff gate."
+    };
+  } catch (error: unknown) {
+    await atomicReplace(targetPath, sourceBytes);
+    const restoredScan = await scanPptx(targetPath, options);
+    return {
+      schemaVersion: "1.0.0",
+      status: "rolled_back",
+      targetPath,
+      targetHash: restoredScan.targetHash,
+      validation,
+      snapshot: { path: targetPath, hash: sourceHash, size: sourceBytes.byteLength },
+      verificationScan: restoredScan,
+      reason: `The patch was rolled back after verification failed: ${error instanceof Error ? error.message : String(error)}`
+    };
+  }
 }

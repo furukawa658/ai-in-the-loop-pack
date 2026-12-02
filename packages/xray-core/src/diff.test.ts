@@ -32,3 +32,10 @@ test("diff keeps target ID boundaries collision-free", () => {
   assert.equal(diff.resolved.length, 1);
   assert.equal(diff.regressed.length, 1);
 });
+
+test("diff recommends rollback when an error is replaced by a new error", () => {
+  const diff = diffScanResults(result(["s1-sh1"], "before"), result(["s1-sh2"], "after"));
+  assert.equal(diff.resolved.length, 1);
+  assert.equal(diff.regressed.length, 1);
+  assert.equal(diff.rollbackRecommended, true);
+});

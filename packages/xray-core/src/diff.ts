@@ -82,7 +82,7 @@ export function diffScanResults(base: ScanResult, target: ScanResult): DiffResul
   const introducedErrors = regressed.filter((anomaly) => anomaly.severity === "error").length;
   const targetErrors = target.summary.errorCount;
   const rollbackRecommended = targetErrors > base.summary.errorCount
-    || (introducedErrors > 0 && resolved.length === 0);
+    || introducedErrors > 0;
 
   return {
     schemaVersion: "1.0.0",
@@ -93,7 +93,7 @@ export function diffScanResults(base: ScanResult, target: ScanResult): DiffResul
     regressed,
     rollbackRecommended,
     reason: rollbackRecommended
-      ? "Target scan introduced regressions without equivalent resolution."
+      ? "Target scan introduced a rollback-triggering regression."
       : "No rollback-triggering regression was detected."
   };
 }
