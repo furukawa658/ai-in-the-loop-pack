@@ -1,0 +1,10 @@
+.github/**
+.git/**
+node_modules/**
+src/**
+test/**
+dist-ts/**
+build.mjs
+tsconfig.json
+package-lock.json
+*.vsix

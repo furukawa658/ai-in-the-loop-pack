@@ -15,7 +15,16 @@ DOC-X-RAY v0.1 scans Markdown and DOCX structure without modifying the source fi
 
 Code fences, external links, and unsupported document formats are not parsed as Markdown structure.
 
-## Interfaces
+## VS Code Commands
+
+- `DOC-X-RAY: Scan Active Document`
+- `DOC-X-RAY: Scan Workspace`
+- `DOC-X-RAY: Copy AI Report`
+- `DOC-X-RAY: Save AI Report`
+
+Findings appear in VS Code Problems. The extension scans saved Markdown and DOCX files and discovers its local stdio MCP server automatically.
+
+## CLI
 
 ```powershell
 node dist/cli.cjs scan .\guide.md

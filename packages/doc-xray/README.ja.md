@@ -15,7 +15,16 @@ DOC-X-RAY v0.1は、元fileを変更せずMarkdownとDOCX構造をscanする。d
 
 code fence、external link、未対応document formatはMarkdown構造として解析しない。
 
-## Interface
+## VS Codeコマンド
+
+- `DOC-X-RAY: Scan Active Document`
+- `DOC-X-RAY: Scan Workspace`
+- `DOC-X-RAY: Copy AI Report`
+- `DOC-X-RAY: Save AI Report`
+
+findingはVS Code Problemsへ表示する。extensionは保存後のMarkdown・DOCXをscanし、local stdio MCP serverを自動認識する。
+
+## CLI
 
 ```powershell
 node dist/cli.cjs scan .\guide.md

@@ -16,6 +16,7 @@
     "test": "npm run build --workspace @ai-in-the-loop/xray-core && npm run test --workspace @ai-in-the-loop/xray-core && npm run test --workspace slidex-ray && npm run test --workspace sheet-xray && npm run test --workspace doc-xray",
     "package:slidex-ray": "npm --prefix packages/slidex-ray run package",
     "package:sheet-xray": "npm run package --workspace sheet-xray",
+    "package:doc-xray": "npm run package --workspace doc-xray",
     "package:extension-pack": "npm run package --workspace ai-in-the-loop-pack"
   }
 }

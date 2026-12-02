@@ -41,7 +41,7 @@ Version 0.1 exposed `scan` and `diff`. The v0.2 candidate adds `apply`, explicit
 | --- | --- | --- |
 | SLIDEX-RAY | `.pptx` | v0.2 release candidate |
 | SHEET-X-RAY | `.xlsx`, CSV | v0.1 extension release candidate |
-| DOC-X-RAY | `.docx`, PDF, Markdown | Designed, not implemented |
+| DOC-X-RAY | `.docx`, Markdown; PDF planned | v0.1 extension release candidate |
 | PIPE-X-RAY | GitHub Actions, GitLab CI, and similar tools | Designed, not implemented |
 | AI-IN-THE-LOOP PACK | X-ray extension suite | Distributed after individual extensions are published |
 
