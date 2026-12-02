@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { scanMarkdown } from "../src/scanner.js";
+import { createFixtureMarkdown } from "./fixture.js";
+
+const hash = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
+
+test("scans Markdown structure without modifying it", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-"));
+  try {
+    const targetPath = await createFixtureMarkdown(path.join(temporary, "fixture.md"));
+    const before = await readFile(targetPath);
+    const result = await scanMarkdown(targetPath);
+    assert.equal(hash(await readFile(targetPath)), hash(before));
+    assert.equal(result.targetHash, hash(before));
+    assert.equal(result.units.length, 1);
+    assert.ok(result.units[0]?.shapes.some((shape) => shape.id === "md-l1"));
+    const codes = new Set(result.anomalies.map((anomaly) => anomaly.code));
+    for (const code of ["HEADING_LEVEL_JUMP", "DUPLICATE_HEADING_ID", "BROKEN_INTERNAL_LINK", "MALFORMED_TABLE"]) {
+      assert.ok(codes.has(code), code);
+    }
+    assert.equal(result.anomalies.some((anomaly) => anomaly.message.includes("Not a heading")), false);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("rejects oversized Markdown input without changing it", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-"));
+  try {
+    const targetPath = path.join(temporary, "large.md");
+    const content = "#x\n".repeat(2_100);
+    await writeFile(targetPath, content, "utf8");
+    const before = await readFile(targetPath);
+    await assert.rejects(scanMarkdown(targetPath, { maxBytes: 1_000 }), /size limit/i);
+    assert.equal(hash(await readFile(targetPath)), hash(before));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,262 @@
+import { createHash, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import type {
+  ArtifactShape,
+  ArtifactUnit,
+  EvidenceValue,
+  ScanResult,
+  XrayAnomaly
+} from "@ai-in-the-loop/xray-core";
+
+export interface MarkdownScanOptions {
+  maxBytes?: number;
+}
+
+interface BlockShape extends ArtifactShape {
+  line: number;
+  endLine: number;
+}
+
+interface HeadingBlock extends BlockShape {
+  headingLevel: number;
+  headingId: string;
+}
+
+const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
+
+function slug(text: string): string {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\{#([^}]+)\}\s*$/, "")
+    .replace(/[`*_~]/g, "")
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .trim()
+    .replace(/\s+/g, "-") || "section";
+}
+
+function explicitId(text: string): string | undefined {
+  return /\{#([^}]+)\}\s*$/.exec(text)?.[1]?.trim();
+}
+
+function cells(line: string): string[] {
+  const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  const result: string[] = [];
+  let current = "";
+  let escaped = false;
+  for (const char of trimmed) {
+    if (escaped) {
+      current += char;
+      escaped = false;
+    } else if (char === "\\") {
+      escaped = true;
+    } else if (char === "|") {
+      result.push(current.trim());
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+function isTableDelimiter(line: string): boolean {
+  const values = cells(line);
+  return values.length >= 1 && values.every((value) => /^:?-{3,}:?$/.test(value));
+}
+
+function anomaly(
+  sequence: { value: number },
+  code: string,
+  severity: "error" | "warning",
+  targetIds: string[],
+  message: string,
+  evidence: Record<string, EvidenceValue>
+): XrayAnomaly {
+  sequence.value += 1;
+  return {
+    id: `md-anomaly-${sequence.value}`,
+    code,
+    severity,
+    unitIndex: 1,
+    targetIds,
+    message,
+    evidence
+  };
+}
+
+export async function scanMarkdown(targetPath: string, options: MarkdownScanOptions = {}): Promise<ScanResult> {
+  const resolvedPath = path.resolve(targetPath);
+  const bytes = await readFile(resolvedPath);
+  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  if (bytes.byteLength > maxBytes) {
+    throw new Error(`Markdown size ${bytes.byteLength} exceeds the ${maxBytes}-byte size limit.`);
+  }
+  const content = bytes.toString("utf8");
+  const lines = content.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const blocks: BlockShape[] = [];
+  const headings: HeadingBlock[] = [];
+  const anomalies: XrayAnomaly[] = [];
+  const sequence = { value: 0 };
+  const headingIds = new Map<string, HeadingBlock>();
+  let previousHeadingLevel = 0;
+  let fence: { marker: string; length: number } | undefined;
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (fenceMatch?.[1]) {
+      if (!fence) {
+        fence = { marker: fenceMatch[1][0]!, length: fenceMatch[1].length };
+        blocks.push({ id: `md-l${index + 1}`, name: `Code block ${index + 1}`, kind: "other", unitIndex: 1, box: { x: 0, y: 0, w: 0, h: 0 }, text: line, line: index + 1, endLine: index + 1, metrics: { line: index + 1, type: "fence" } });
+      } else if (fence.marker === fenceMatch[1][0] && fenceMatch[1].length >= fence.length) {
+        fence = undefined;
+      }
+      continue;
+    }
+    if (fence) {
+      continue;
+    }
+
+    const headingMatch = /^(#{1,6})\s+(.+?)\s*$/.exec(line);
+    if (headingMatch?.[1] && headingMatch[2]) {
+      const level = headingMatch[1].length;
+      const text = headingMatch[2].replace(/\s+#+\s*$/, "");
+      const id = explicitId(text) ?? slug(text);
+      const block: HeadingBlock = {
+        id: `md-l${index + 1}`,
+        name: text.replace(/\s*\{#[^}]+\}\s*$/, ""),
+        kind: "text",
+        unitIndex: 1,
+        box: { x: 0, y: 0, w: 0, h: 0 },
+        text,
+        line: index + 1,
+        endLine: index + 1,
+        headingLevel: level,
+        headingId: id,
+        metrics: { line: index + 1, headingLevel: level, headingId: id }
+      };
+      blocks.push(block);
+      headings.push(block);
+      if (previousHeadingLevel > 0 && level > previousHeadingLevel + 1) {
+        anomalies.push(anomaly(
+          sequence,
+          "HEADING_LEVEL_JUMP",
+          "warning",
+          [block.id],
+          `Heading level jumps from ${previousHeadingLevel} to ${level}.`,
+          { line: block.line, previousLevel: previousHeadingLevel, level, headingId: id }
+        ));
+      }
+      previousHeadingLevel = level;
+      const duplicate = headingIds.get(id);
+      if (duplicate) {
+        anomalies.push(anomaly(
+          sequence,
+          "DUPLICATE_HEADING_ID",
+          "error",
+          [duplicate.id, block.id],
+          `Heading ID ${id} is duplicated.`,
+          { headingId: id, firstLine: duplicate.line, secondLine: block.line }
+        ));
+      } else {
+        headingIds.set(id, block);
+      }
+      continue;
+    }
+
+    if (line.trim().includes("|") && index + 1 < lines.length && !fence && isTableDelimiter(lines[index + 1] ?? "")) {
+      const headerCells = cells(line);
+      const delimiterCells = cells(lines[index + 1] ?? "");
+      const tableId = `md-l${index + 1}`;
+      blocks.push({ id: tableId, name: `Table ${index + 1}`, kind: "other", unitIndex: 1, box: { x: 0, y: 0, w: 0, h: 0 }, text: line, line: index + 1, endLine: index + 2, metrics: { line: index + 1, columns: headerCells.length, type: "table" } });
+      let row = index + 2;
+      while (row < lines.length && (lines[row] ?? "").trim().includes("|") && !(lines[row] ?? "").trim().startsWith("#")) {
+        const rowCells = cells(lines[row] ?? "");
+        if (rowCells.length !== headerCells.length) {
+          anomalies.push(anomaly(
+            sequence,
+            "MALFORMED_TABLE",
+            "error",
+            [tableId],
+            `Table row ${row + 1} has ${rowCells.length} cells; expected ${headerCells.length}.`,
+            { line: row + 1, expectedColumns: headerCells.length, actualColumns: rowCells.length }
+          ));
+        }
+        row += 1;
+      }
+      if (delimiterCells.length !== headerCells.length) {
+        anomalies.push(anomaly(
+          sequence,
+          "MALFORMED_TABLE",
+          "error",
+          [tableId],
+          `Table delimiter has ${delimiterCells.length} cells; expected ${headerCells.length}.`,
+          { line: index + 2, expectedColumns: headerCells.length, actualColumns: delimiterCells.length }
+        ));
+      }
+      index = row - 1;
+      continue;
+    }
+
+    if (line.trim()) {
+      blocks.push({ id: `md-l${index + 1}`, name: `Line ${index + 1}`, kind: "text", unitIndex: 1, box: { x: 0, y: 0, w: 0, h: 0 }, text: line, line: index + 1, endLine: index + 1, metrics: { line: index + 1, type: "paragraph" } });
+    }
+  }
+
+  fence = undefined;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (fenceMatch?.[1]) {
+      if (!fence) {
+        fence = { marker: fenceMatch[1][0]!, length: fenceMatch[1].length };
+      } else if (fence.marker === fenceMatch[1][0] && fenceMatch[1].length >= fence.length) {
+        fence = undefined;
+      }
+      continue;
+    }
+    if (fence) {
+      continue;
+    }
+    for (const match of line.matchAll(/\[[^\]]+\]\(#([^)\s]+)\)/g)) {
+      const anchor = decodeURIComponent(match[1] ?? "");
+      if (!headingIds.has(anchor)) {
+        const target = blocks.find((block) => block.line === index + 1)?.id ?? `md-l${index + 1}`;
+        anomalies.push(anomaly(
+          sequence,
+          "BROKEN_INTERNAL_LINK",
+          "error",
+          [target],
+          `Internal link target #${anchor} does not exist.`,
+          { line: index + 1, anchor }
+        ));
+      }
+    }
+  }
+
+  const publicBlocks = blocks.map(({ line: _line, endLine: _endLine, ...block }) => block);
+  const unit: ArtifactUnit = {
+    index: 1,
+    name: path.basename(resolvedPath),
+    hidden: false,
+    sourcePath: path.basename(resolvedPath),
+    shapes: publicBlocks
+  };
+  const errorCount = anomalies.filter((item) => item.severity === "error").length;
+  const warningCount = anomalies.filter((item) => item.severity === "warning").length;
+  return {
+    schemaVersion: "1.0.0",
+    scanId: `docx-${randomUUID()}`,
+    domain: "doc-xray",
+    provider: "markdown",
+    targetPath: resolvedPath,
+    targetHash: createHash("sha256").update(bytes).digest("hex"),
+    scannedAt: new Date().toISOString(),
+    summary: { targetCount: 1, errorCount, warningCount, infoCount: 0 },
+    units: [unit],
+    anomalies
+  };
+}
