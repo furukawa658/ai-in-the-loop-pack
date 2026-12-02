@@ -13,7 +13,16 @@ SHEET-X-RAYは、`.xlsx`とCSVをread-onlyでscanし、workbook、sheet、row、
 - column widthから推定したcell text clipping。
 - 指定時のXLSX hidden worksheet。
 
-## 利用方法
+## VS Codeコマンド
+
+- `SHEET-X-RAY: Scan Active Spreadsheet`
+- `SHEET-X-RAY: Scan Workspace`
+- `SHEET-X-RAY: Copy AI Report`
+- `SHEET-X-RAY: Save AI Report`
+
+scan結果はVS Code Problemsへ表示する。extensionは保存後のXLSX・CSV変更を自動scanし、local stdio MCP serverを認識し、settingでhidden worksheetの対象可否を切り替えられる。
+
+## CLI
 
 ```powershell
 node dist/cli.cjs scan .\book.xlsx --include-hidden
