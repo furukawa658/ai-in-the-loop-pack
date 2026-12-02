@@ -1,7 +1,13 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
-import { diffScanResults, type ScanResult } from "@ai-in-the-loop/xray-core";
+import { diffScanResults, type ScanResult, type XrayPatchSet } from "@ai-in-the-loop/xray-core";
+import {
+  applySlidePatchSet,
+  defaultSlideSnapshotPath,
+  rollbackSlidePatch,
+  type SlidePatchApplyResult
+} from "./patch.js";
 import { scanPptx } from "./scanner.js";
 
 interface JsonRpcRequest {
@@ -71,12 +77,64 @@ function toolDefinitions(): unknown[] {
           targetReportPath: { type: "string" }
         }
       }
+    },
+    {
+      name: "slidex_apply_patch",
+      description: "Validate and apply one bounded PPTX geometry patch set, then rescan and roll back on regression.",
+      inputSchema: {
+        type: "object",
+        required: ["baseReportPath", "patchSetPath"],
+        properties: {
+          baseReportPath: { type: "string" },
+          patchSetPath: { type: "string" },
+          snapshotPath: { type: "string" }
+        }
+      }
+    },
+    {
+      name: "slidex_rollback",
+      description: "Restore a successfully applied PPTX patch from its verified persisted snapshot.",
+      inputSchema: {
+        type: "object",
+        required: ["applyResultPath"],
+        properties: {
+          applyResultPath: { type: "string" }
+        }
+      }
+    },
+    {
+      name: "slidex_heal",
+      description: "Run one explicitly bounded patch, rescan, and rollback cycle.",
+      inputSchema: {
+        type: "object",
+        required: ["baseReportPath", "patchSetPath"],
+        properties: {
+          baseReportPath: { type: "string" },
+          patchSetPath: { type: "string" },
+          snapshotPath: { type: "string" },
+          maxAttempts: { type: "number", const: 1, default: 1 }
+        }
+      }
     }
   ];
 }
 
-async function readReport(reportPath: string): Promise<ScanResult> {
-  return JSON.parse(await readFile(path.resolve(reportPath), "utf8")) as ScanResult;
+async function readJson<T>(reportPath: string): Promise<T> {
+  return JSON.parse(await readFile(path.resolve(reportPath), "utf8")) as T;
+}
+
+async function applyPatchTool(argumentsValue: Record<string, unknown>): Promise<unknown> {
+  const baseReportPath = String(argumentsValue.baseReportPath ?? "");
+  const patchSetPath = String(argumentsValue.patchSetPath ?? "");
+  if (!baseReportPath || !patchSetPath) {
+    throw new Error("baseReportPath and patchSetPath are required.");
+  }
+  const baseScan = await readJson<ScanResult>(baseReportPath);
+  const patchSet = await readJson<XrayPatchSet>(patchSetPath);
+  const snapshotPath = argumentsValue.snapshotPath
+    ? path.resolve(String(argumentsValue.snapshotPath))
+    : defaultSlideSnapshotPath(patchSet.targetPath, patchSet.targetHash);
+  return applySlidePatchSet(baseScan, patchSet, { includeHidden: true, snapshotPath });
 }
 
 async function callTool(name: string, argumentsValue: Record<string, unknown>): Promise<unknown> {
@@ -111,7 +169,27 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
     if (!baseReportPath || !targetReportPath) {
       throw new Error("baseReportPath and targetReportPath are required.");
     }
-    return diffScanResults(await readReport(baseReportPath), await readReport(targetReportPath));
+    return diffScanResults(await readJson<ScanResult>(baseReportPath), await readJson<ScanResult>(targetReportPath));
+  }
+
+  if (name === "slidex_apply_patch") {
+    return applyPatchTool(argumentsValue);
+  }
+
+  if (name === "slidex_rollback") {
+    const applyResultPath = String(argumentsValue.applyResultPath ?? "");
+    if (!applyResultPath) {
+      throw new Error("applyResultPath is required.");
+    }
+    return rollbackSlidePatch(await readJson<SlidePatchApplyResult>(applyResultPath), { includeHidden: true });
+  }
+
+  if (name === "slidex_heal") {
+    const maxAttempts = typeof argumentsValue.maxAttempts === "number" ? argumentsValue.maxAttempts : 1;
+    if (!Number.isInteger(maxAttempts) || maxAttempts !== 1) {
+      throw new Error("slidex_heal supports exactly one patch attempt in this release.");
+    }
+    return applyPatchTool(argumentsValue);
   }
 
   throw new Error(`Unknown tool: ${name}`);
@@ -175,7 +253,13 @@ input.on("line", async (line: string) => {
       id: request.id,
       result: {
         isError: true,
-        content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }]
+        content: [{
+          type: "text",
+          text: JSON.stringify({
+            code: "SLIDEX_TOOL_ERROR",
+            message: error instanceof Error ? error.message : String(error)
+          })
+        }]
       }
     });
   }
