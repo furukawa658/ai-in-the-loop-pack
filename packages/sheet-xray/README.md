@@ -13,7 +13,16 @@ SHEET-X-RAY is a read-only scanner for `.xlsx` and CSV artifacts. It returns sta
 - Estimated cell text clipping from configured column widths.
 - Hidden worksheets in XLSX files when requested.
 
-## Interfaces
+## VS Code Commands
+
+- `SHEET-X-RAY: Scan Active Spreadsheet`
+- `SHEET-X-RAY: Scan Workspace`
+- `SHEET-X-RAY: Copy AI Report`
+- `SHEET-X-RAY: Save AI Report`
+
+Scan findings appear in VS Code Problems. The extension can scan saved XLSX and CSV changes automatically, discover its local stdio MCP server, and include or exclude hidden worksheets through settings.
+
+## CLI
 
 ```powershell
 node dist/cli.cjs scan .\book.xlsx --include-hidden

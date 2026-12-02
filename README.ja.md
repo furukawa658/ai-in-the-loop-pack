@@ -40,7 +40,7 @@ v0.1は `scan` と `diff` を公開した。v0.2 release candidateでは、対�
 | 名称 | 対象 | 状態 |
 | --- | --- | --- |
 | SLIDEX-RAY | `.pptx` | v0.2 release candidate |
-| SHEET-X-RAY | `.xlsx`, CSV | v0.1 scan実装済み、未公開 |
+| SHEET-X-RAY | `.xlsx`, CSV | v0.1 extension release candidate |
 | DOC-X-RAY | `.docx`, PDF, Markdown | 設計済み、未実装 |
 | PIPE-X-RAY | GitHub Actions, GitLab CI等 | 設計済み、未実装 |
 | AI-IN-THE-LOOP PACK | X-ray拡張群 | 個別拡張公開後に配布 |

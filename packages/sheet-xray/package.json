@@ -1,16 +1,75 @@
 {
   "name": "sheet-xray",
   "displayName": "SHEET-X-RAY",
-  "description": "Read-only structural scanner for XLSX and CSV files, with CLI and stdio MCP transport.",
+  "description": "Read-only structural scanner for XLSX and CSV files, with CLI, MCP, and VS Code diagnostics.",
   "version": "0.1.0",
-  "private": true,
+  "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
-  "main": "./dist/cli.cjs",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack#readme",
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": ["AI", "Testing", "Other"],
+  "keywords": ["xlsx", "csv", "spreadsheet", "openxml", "mcp", "ai", "xray", "formula"],
+  "icon": "media/sheet-xray.jpg",
+  "main": "./dist/extension.cjs",
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onMcpServerDefinitionProvider:sheet-xray.local"
+  ],
+  "contributes": {
+    "commands": [
+      { "command": "sheetXray.scanActive", "title": "SHEET-X-RAY: Scan Active Spreadsheet" },
+      { "command": "sheetXray.scanWorkspace", "title": "SHEET-X-RAY: Scan Workspace" },
+      { "command": "sheetXray.copyAiReport", "title": "SHEET-X-RAY: Copy AI Report" },
+      { "command": "sheetXray.saveAiReport", "title": "SHEET-X-RAY: Save AI Report" }
+    ],
+    "mcpServerDefinitionProviders": [
+      { "id": "sheet-xray.local", "label": "SHEET-X-RAY local spreadsheet scanner" }
+    ],
+    "configuration": {
+      "title": "SHEET-X-RAY",
+      "properties": {
+        "sheetXray.autoScanOnSave": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Scan a changed XLSX or CSV file when it is saved."
+        },
+        "sheetXray.includeHidden": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Include hidden worksheets in XLSX scans."
+        },
+        "sheetXray.csvDelimiter": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Optional one-character CSV delimiter override."
+        }
+      }
+    }
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json && node build.mjs",
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js && npm run build && node test/transport.mjs"
+    "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js && npm run build && node test/transport.mjs",
+    "package": "npm run build && vsce package --no-dependencies"
   },
   "dependencies": {
     "@ai-in-the-loop/xray-core": "0.1.0",
@@ -19,6 +78,8 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
     "esbuild": "^0.25.0",
     "typescript": "^5.9.0"
   }
