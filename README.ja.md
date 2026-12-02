@@ -59,6 +59,7 @@ npm run package:slidex-ray
 
 詳細設計と共有会話の構造化内容は次を参照する。
 
+- [製品ロードマップ](docs/product-roadmap.md)
 - [AI-IN-THE-LOOP構想設計](docs/ai-in-the-loop-design.md)
 - [SlideX-ray Marketplace設計](docs/slidex-ray-marketplace-plan.md)
 - [リリースゲート](docs/release-gates.md)
