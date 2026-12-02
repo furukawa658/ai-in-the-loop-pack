@@ -5,7 +5,7 @@ const common = {
   platform: "node",
   target: "node22",
   format: "cjs",
-  sourcemap: true,
+  sourcemap: false,
   logLevel: "info"
 };
 

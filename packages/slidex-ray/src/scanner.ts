@@ -103,7 +103,7 @@ function attributeNumber(node: XmlNode | undefined, key: string, fallback = 0): 
 
 function attributeString(node: XmlNode | undefined, key: string, fallback = ""): string {
   const raw = node?.[`@_${key}`];
-  return raw === undefined ? fallback : String(raw);
+  return raw === undefined || raw === null ? fallback : String(raw);
 }
 
 function round4(value: number): number {
@@ -233,8 +233,11 @@ async function resolveSlides(files: Record<string, Uint8Array>, presentation: Xm
     const slideIdNode = asNode(slideIdValue);
     const relationshipId = attributeString(slideIdNode, "r:id");
     const xmlPath = relationTargets.get(relationshipId);
-    if (!xmlPath || !files[xmlPath]) {
-      continue;
+    if (!xmlPath) {
+      throw new Error(`Invalid PPTX: relationship ${relationshipId || "(missing)"} has no slide target`);
+    }
+    if (!files[xmlPath]) {
+      throw new Error(`Invalid PPTX: relationship ${relationshipId} points to missing ${xmlPath}`);
     }
     const slideXml = parseXml(readZipText(files, xmlPath));
     const hidden = isHiddenSlide(slideXml);

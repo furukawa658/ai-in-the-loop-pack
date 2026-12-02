@@ -1,11 +1,11 @@
 import type { DiffResult, NormalizedBox, ScanResult, XrayAnomaly } from "./types.js";
 
 function shapeKey(anomaly: XrayAnomaly): string {
-  return [...anomaly.targetIds].sort().join("|");
+  return JSON.stringify([...anomaly.targetIds].sort());
 }
 
 function identityKey(anomaly: XrayAnomaly): string {
-  return `${anomaly.unitIndex}::${anomaly.code}::${shapeKey(anomaly)}`;
+  return JSON.stringify([anomaly.unitIndex, anomaly.code, shapeKey(anomaly)]);
 }
 
 function intersectionOverUnion(left: NormalizedBox | undefined, right: NormalizedBox | undefined): number {

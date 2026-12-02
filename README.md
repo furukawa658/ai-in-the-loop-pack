@@ -11,10 +11,8 @@ packages/
   xray-core/       # 共通型、差分、レポート、CLI/MCPの接続契約
   slidex-ray/      # PPTXスキャナとVS Code拡張
   extension-pack/  # 公開済みX-ray拡張を束ねるExtension Pack
-fixtures/
-  pptx/            # 異常を意図的に含む最小PPTX
-  docs/
-  icons/
+docs/              # 設計、リリースゲート、構想整理
+icons/             # 対象ごとの承認済みシリーズアイコン
 ```
 
 ## X-Ray共通ループ
