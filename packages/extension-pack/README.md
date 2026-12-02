@@ -4,8 +4,11 @@
 
 A suite of X-ray extensions for scanning AI-generated or AI-edited artifacts, representing findings as structured data, and guiding verifiable corrections.
 
-Version 0.1.0 of this pack includes the published `ShunsukeF.slidex-ray` extension. It checks slide order, shape coordinates, text density, overflow, overlaps, and margin violations without modifying PPTX files.
+Version 0.2.0 of this pack includes two published extensions:
 
-SLIDEX-RAY provides a CLI, a stdio MCP server, VS Code commands, and Problems diagnostics. See the SLIDEX-RAY Marketplace page for detailed usage.
+- `ShunsukeF.slidex-ray`: scans PPTX layout findings and provides a bounded, reversible geometry repair path.
+- `ShunsukeF.sheet-xray`: scans XLSX and CSV formula, reference, cycle, merge, and clipping findings without modifying source files.
 
-SHEET-X-RAY, DOC-X-RAY, and PIPE-X-RAY will be added to the pack after each extension is published to the Marketplace.
+Both extensions provide CLI and stdio MCP access, VS Code commands, Problems diagnostics, and structured AI reports. See each extension's Marketplace page for detailed usage.
+
+DOC-X-RAY and PIPE-X-RAY will be added after each extension is published and its standalone installation is verified.
