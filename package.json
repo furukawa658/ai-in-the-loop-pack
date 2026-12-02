@@ -11,9 +11,9 @@
     "node": ">=22.5.0"
   },
   "scripts": {
-    "build": "npm run build --workspace @ai-in-the-loop/xray-core && npm run build --workspace slidex-ray",
-    "check": "npm run build --workspace @ai-in-the-loop/xray-core && npm run check --workspace @ai-in-the-loop/xray-core && npm run check --workspace slidex-ray",
-    "test": "npm run build --workspace @ai-in-the-loop/xray-core && npm run test --workspace @ai-in-the-loop/xray-core && npm run test --workspace slidex-ray",
+    "build": "npm run build --workspace @ai-in-the-loop/xray-core && npm run build --workspace slidex-ray && npm run build --workspace sheet-xray",
+    "check": "npm run build --workspace @ai-in-the-loop/xray-core && npm run check --workspace @ai-in-the-loop/xray-core && npm run check --workspace slidex-ray && npm run check --workspace sheet-xray",
+    "test": "npm run build --workspace @ai-in-the-loop/xray-core && npm run test --workspace @ai-in-the-loop/xray-core && npm run test --workspace slidex-ray && npm run test --workspace sheet-xray",
     "package:slidex-ray": "npm --prefix packages/slidex-ray run package",
     "package:extension-pack": "npm run package --workspace ai-in-the-loop-pack"
   }
