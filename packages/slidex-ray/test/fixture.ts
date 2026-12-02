@@ -1,0 +1,102 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { strToU8, zipSync } from "fflate";
+
+const WIDTH = 12_192_000;
+const HEIGHT = 6_858_000;
+const x = (value: number): number => Math.round(WIDTH * value);
+const y = (value: number): number => Math.round(HEIGHT * value);
+
+function shape(id: number, name: string, left: number, top: number, width: number, height: number, text: string, fontPt = 18): string {
+  return `
+<p:sp>
+  <p:nvSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+  <p:spPr>
+    <a:xfrm><a:off x="${x(left)}" y="${y(top)}"/><a:ext cx="${x(width)}" cy="${y(height)}"/></a:xfrm>
+    <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+  </p:spPr>
+  <p:txBody>
+    <a:bodyPr wrap="square" lIns="91440" rIns="91440" tIns="45720" bIns="45720"/>
+    <a:lstStyle/>
+    <a:p><a:r><a:rPr lang="en-US" sz="${fontPt * 100}" dirty="0"/><a:t>${text}</a:t></a:r><a:endParaRPr lang="en-US" sz="${fontPt * 100}"/></a:p>
+  </p:txBody>
+</p:sp>`;
+}
+
+function slide(content: string, hidden = false): string {
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+ xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+ xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"${hidden ? ' show="0"' : ""}>
+ <p:cSld><p:spTree>
+  <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+  <p:grpSpPr/>
+  ${content}
+ </p:spTree></p:cSld>
+</p:sld>`;
+}
+
+function groupOverflow(): string {
+  const groupWidth = x(0.22);
+  const groupHeight = y(0.30);
+  return `
+<p:grpSp>
+ <p:nvGrpSpPr><p:cNvPr id="20" name="GroupContainer"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+ <p:grpSpPr><a:xfrm>
+  <a:off x="${x(0.65)}" y="${y(0.12)}"/><a:ext cx="${groupWidth}" cy="${groupHeight}"/>
+  <a:chOff x="0" y="0"/><a:chExt cx="${groupWidth}" cy="${groupHeight}"/>
+ </a:xfrm></p:grpSpPr>
+ <p:sp>
+  <p:nvSpPr><p:cNvPr id="21" name="OverflowBadge"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+  <p:spPr><a:xfrm><a:off x="${Math.round(groupWidth * 0.78)}" y="${Math.round(groupHeight * 0.65)}"/><a:ext cx="${Math.round(groupWidth * 0.36)}" cy="${Math.round(groupHeight * 0.45)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+  <p:txBody><a:bodyPr wrap="square"/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1200"/><a:t>Overflow</a:t></a:r></a:p></p:txBody>
+ </p:sp>
+</p:grpSp>`;
+}
+
+export async function createFixturePptx(outputPath: string): Promise<string> {
+  const files: Record<string, Uint8Array> = {};
+  files["[Content_Types].xml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+ <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+ <Default Extension="xml" ContentType="application/xml"/>
+ <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-presentationml.presentation.main+xml"/>
+ <Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-presentationml.slide+xml"/>
+ <Override PartName="/ppt/slides/slide2.xml" ContentType="application/vnd.openxmlformats-presentationml.slide+xml"/>
+ <Override PartName="/ppt/slides/slide3.xml" ContentType="application/vnd.openxmlformats-presentationml.slide+xml"/>
+</Types>`);
+  files["_rels/.rels"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+ <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
+</Relationships>`);
+  files["ppt/presentation.xml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
+<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+ <p:sldIdLst>
+  <p:sldId id="256" r:id="rId2"/>
+  <p:sldId id="257" r:id="rId1"/>
+  <p:sldId id="258" r:id="rId3"/>
+ </p:sldIdLst>
+ <p:sldSz cx="${WIDTH}" cy="${HEIGHT}"/>
+</p:presentation>`);
+  files["ppt/_rels/presentation.xml.rels"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+ <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>
+ <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/>
+ <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide3.xml"/>
+</Relationships>`);
+
+  files["ppt/slides/slide1.xml"] = strToU8(slide(
+    shape(2, "CardA", 0.18, 0.20, 0.34, 0.24, "Card A")
+    + shape(3, "CardB", 0.38, 0.25, 0.34, 0.24, "Card B")
+    + shape(4, "MarginWarning", 0.01, 0.84, 0.25, 0.13, "Too close to the edge")
+  ));
+  files["ppt/slides/slide2.xml"] = strToU8(slide(
+    shape(2, "OverflowBox", 0.15, 0.15, 0.50, 0.075, "This deliberately long sentence has too many characters for the small text box and should require several lines beyond the available height.", 18)
+  ));
+  files["ppt/slides/slide3.xml"] = strToU8(slide(groupOverflow(), true));
+
+  const resolved = path.resolve(outputPath);
+  await mkdir(path.dirname(resolved), { recursive: true });
+  await writeFile(resolved, zipSync(files));
+  return resolved;
+}

@@ -1,0 +1,87 @@
+export type XraySeverity = "error" | "warning" | "info";
+
+export interface NormalizedBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  right?: number;
+  bottom?: number;
+}
+
+export interface ArtifactShape {
+  id: string;
+  name: string;
+  kind: "text" | "shape" | "group" | "image" | "other";
+  unitIndex: number;
+  box: NormalizedBox;
+  text?: string;
+  groupPath?: string[];
+  metrics?: Record<string, number | string | boolean | null>;
+}
+
+export interface ArtifactUnit {
+  index: number;
+  name: string;
+  hidden: boolean;
+  sourcePath: string;
+  shapes: ArtifactShape[];
+}
+
+export interface XrayPatch {
+  id: string;
+  signature: string;
+  anomalyId: string;
+  op: string;
+  targetId: string;
+  arguments: Record<string, unknown>;
+  rationale: string;
+}
+
+export type EvidenceValue = number | string | boolean | null | EvidenceValue[] | { [key: string]: EvidenceValue };
+
+export interface XrayAnomaly {
+  id: string;
+  code: string;
+  severity: XraySeverity;
+  unitIndex: number;
+  targetIds: string[];
+  message: string;
+  evidence: Record<string, EvidenceValue>;
+  region?: NormalizedBox;
+  suggestedPatches?: XrayPatch[];
+}
+
+export interface ScanResult {
+  schemaVersion: "1.0.0";
+  scanId: string;
+  domain: string;
+  provider: string;
+  targetPath: string;
+  targetHash: string;
+  scannedAt: string;
+  summary: {
+    targetCount: number;
+    errorCount: number;
+    warningCount: number;
+    infoCount: number;
+  };
+  canvas?: {
+    width: number;
+    height: number;
+    aspectRatio: number;
+  };
+  units: ArtifactUnit[];
+  anomalies: XrayAnomaly[];
+}
+
+export interface DiffResult {
+  schemaVersion: "1.0.0";
+  baseScanId: string;
+  targetScanId: string;
+  resolved: XrayAnomaly[];
+  persisted: XrayAnomaly[];
+  regressed: XrayAnomaly[];
+  rollbackRecommended: boolean;
+  reason: string;
+}

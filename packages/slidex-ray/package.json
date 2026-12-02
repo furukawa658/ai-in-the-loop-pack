@@ -1,0 +1,80 @@
+{
+  "name": "slidex-ray",
+  "displayName": "SLIDEX-RAY",
+  "description": "AI-oriented structural scanner for PowerPoint PPTX files, with CLI, MCP, and VS Code diagnostics.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack#readme",
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": ["AI", "Testing", "Other"],
+  "keywords": ["pptx", "powerpoint", "openxml", "mcp", "ai", "xray", "layout"],
+  "icon": "media/slidex-ray.jpg",
+  "main": "./dist/extension.cjs",
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onMcpServerDefinitionProvider:slidex-ray.local"
+  ],
+  "contributes": {
+    "commands": [
+      { "command": "slidexRay.scanActive", "title": "SLIDEX-RAY: Scan Active PPTX" },
+      { "command": "slidexRay.scanWorkspace", "title": "SLIDEX-RAY: Scan Workspace" },
+      { "command": "slidexRay.copyAiReport", "title": "SLIDEX-RAY: Copy AI Report" },
+      { "command": "slidexRay.saveAiReport", "title": "SLIDEX-RAY: Save AI Report" }
+    ],
+    "mcpServerDefinitionProviders": [
+      { "id": "slidex-ray.local", "label": "SLIDEX-RAY local PPTX scanner" }
+    ],
+    "configuration": {
+      "title": "SLIDEX-RAY",
+      "properties": {
+        "slidexRay.autoScanOnSave": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Scan a changed PPTX file when it is saved."
+        },
+        "slidexRay.safeMargin": {
+          "type": "object",
+          "default": { "left": 0.05, "right": 0.05, "top": 0.06, "bottom": 0.07 },
+          "scope": "resource",
+          "description": "Normalized safe margins used for PPTX diagnostics."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@ai-in-the-loop/xray-core": "0.1.0",
+    "fast-xml-parser": "^5.2.5",
+    "fflate": "^0.8.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
+}

@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { diffScanResults } from "@ai-in-the-loop/xray-core";
+import { scanPptx } from "../src/scanner.js";
+import { createFixturePptx } from "./fixture.js";
+
+test("scans PPTX in display order without modifying the file", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-"));
+  try {
+    const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
+    const before = await readFile(targetPath);
+    const beforeHash = createHash("sha256").update(before).digest("hex");
+
+    const result = await scanPptx(targetPath, { includeHidden: true });
+    const after = await readFile(targetPath);
+    const afterHash = createHash("sha256").update(after).digest("hex");
+
+    assert.equal(afterHash, beforeHash);
+    assert.equal(result.targetHash, beforeHash);
+    assert.equal(result.units.length, 3);
+    assert.equal(result.units[0]?.sourcePath, "ppt/slides/slide2.xml");
+    assert.equal(result.units[1]?.sourcePath, "ppt/slides/slide1.xml");
+    assert.equal(result.units[2]?.hidden, true);
+
+    const codes = new Set(result.anomalies.map((anomaly) => anomaly.code));
+    assert.ok(codes.has("TEXT_BOX_OVERFLOW_ESTIMATED"));
+    assert.ok(codes.has("SHAPE_OVERLAP"));
+    assert.ok(codes.has("SAFE_MARGIN_VIOLATION"));
+    assert.ok(codes.has("GROUP_CHILD_OVERFLOW"));
+
+    const selfDiff = diffScanResults(result, result);
+    assert.equal(selfDiff.regressed.length, 0);
+    assert.equal(selfDiff.resolved.length, 0);
+    assert.equal(selfDiff.rollbackRecommended, false);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
