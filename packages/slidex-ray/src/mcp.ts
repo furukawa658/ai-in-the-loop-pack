@@ -221,7 +221,7 @@ input.on("line", async (line: string) => {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "slidex-ray", version: "0.1.0" }
+          serverInfo: { name: "slidex-ray", version: "0.2.0" }
         }
       });
       return;

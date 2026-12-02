@@ -7,12 +7,14 @@
 - `npm ci`、build、check、testが成功する。
 - PPTX fixture scanで対象ファイルhashが変化しない。
 - 期待する異常codeが検出される。
+- 不正・stale Patchはsource bytesを変更しない。
+- Patchの新規error・検証失敗でsnapshot bytesへ完全復元する。
 
 ## Gate 2: VSIX
 
 - `@vscode/vsce package` が成功する。
 - VSIXに指定アイコン、LICENSE、README、extension、core bundleだけが含まれる。
-- `.xray/`、test fixture、秘密情報、session dataが含まれない。
+- `.xray/`、`.slidex/`、test fixture、秘密情報、session dataが含まれない。
 - `package.json`のrepository、publisher、version、engineが一貫する。
 
 ## Gate 3: Extension Host
@@ -21,7 +23,9 @@
 - Scan Active PPTX commandが動作する。
 - Problemsへfile URI付き診断が出る。
 - Copy AI ReportがScanResult JSONを返す。
-- MCP providerからscan toolが認識される。
+- MCP providerからscan、patch、rollback、bounded heal toolが認識される。
+- Safe-margin Patchのpreview、確認、cancel、apply後Problems更新を確認する。
+- 適用後のCLI/MCP rollbackが元hashを復元する。
 
 ## Gate 4: GitHub
 
@@ -42,4 +46,5 @@
 - パッケージから想定外ファイルを検出した場合。
 - MCPのstdoutへログや非JSONが混ざった場合。
 - GitHub ReleaseとMarketplaceのversionが不一致の場合。
-- 未確認のPPTX書換えがv0.1へ混入した場合。
+- allowlist外のPPTX書換えが候補へ混入した場合。
+- snapshot・restore・再scanのいずれかが失敗した場合。

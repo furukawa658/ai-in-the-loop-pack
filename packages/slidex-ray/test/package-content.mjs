@@ -36,6 +36,7 @@ const required = [
   "extension.vsixmanifest",
   "extension/package.json",
   "extension/readme.md",
+  "extension/readme.ja.md",
   "extension/license.txt",
   "extension/dist/extension.cjs",
   "extension/dist/mcp.cjs",
@@ -55,6 +56,7 @@ const forbidden = [
   "extension/test/",
   "extension/dist-ts/",
   "extension/.xray/",
+  "extension/.slidex/",
   "extension/node_modules/"
 ];
 for (const prefix of forbidden) {
