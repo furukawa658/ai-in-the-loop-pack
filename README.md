@@ -59,6 +59,7 @@ npm run package:slidex-ray
 
 See the following documents for detailed design decisions and the structured concept work:
 
+- [Product Roadmap](docs/product-roadmap.md)
 - [AI-IN-THE-LOOP Concept Design](docs/ai-in-the-loop-design.md)
 - [SlideX-ray Marketplace Plan](docs/slidex-ray-marketplace-plan.md)
 - [Release Gates](docs/release-gates.md)
