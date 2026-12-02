@@ -33,9 +33,28 @@ export interface XrayPatch {
   signature: string;
   anomalyId: string;
   op: string;
+  unitIndex: number;
   targetId: string;
   arguments: Record<string, unknown>;
   rationale: string;
+}
+
+export interface XrayPatchSet {
+  schemaVersion: "1.0.0";
+  targetPath: string;
+  targetHash: string;
+  patches: XrayPatch[];
+}
+
+export interface PatchValidationIssue {
+  code: string;
+  patchId?: string;
+  message: string;
+}
+
+export interface PatchValidationResult {
+  valid: boolean;
+  issues: PatchValidationIssue[];
 }
 
 export type EvidenceValue = number | string | boolean | null | EvidenceValue[] | { [key: string]: EvidenceValue };
