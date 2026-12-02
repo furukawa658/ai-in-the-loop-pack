@@ -13,7 +13,9 @@
     "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js && npm run build && node test/transport.mjs"
   },
   "dependencies": {
-    "@ai-in-the-loop/xray-core": "0.1.0"
+    "@ai-in-the-loop/xray-core": "0.1.0",
+    "fast-xml-parser": "^5.2.5",
+    "fflate": "^0.8.2"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

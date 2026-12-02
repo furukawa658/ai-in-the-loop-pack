@@ -4,8 +4,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { scanMarkdown } from "../src/scanner.js";
-import { createFixtureMarkdown } from "./fixture.js";
+import { scanDocument, scanMarkdown } from "../src/scanner.js";
+import { createEntityDocx, createFixtureDocx, createFixtureMarkdown, createLimitedZip } from "./fixture.js";
 
 const hash = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
 
@@ -24,6 +24,50 @@ test("scans Markdown structure without modifying it", async () => {
       assert.ok(codes.has(code), code);
     }
     assert.equal(result.anomalies.some((anomaly) => anomaly.message.includes("Not a heading")), false);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("scans DOCX parts and detects broken relationships and numbering", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-"));
+  try {
+    const targetPath = await createFixtureDocx(path.join(temporary, "fixture.docx"));
+    const before = await readFile(targetPath);
+    const result = await scanDocument(targetPath);
+    assert.equal(hash(await readFile(targetPath)), hash(before));
+    assert.equal(result.provider, "openxml-docx");
+    assert.ok(result.units[0]?.shapes.some((shape) => shape.id === "docx-p1"));
+    assert.ok(result.units[0]?.shapes.some((shape) => shape.id === "docx-table1"));
+    assert.ok(result.units[0]?.shapes.some((shape) => shape.id === "docx-header1"));
+    assert.ok(result.units[0]?.shapes.some((shape) => shape.id === "docx-footer1"));
+    const codes = new Set(result.anomalies.map((anomaly) => anomaly.code));
+    assert.ok(codes.has("BROKEN_RELATIONSHIP"));
+    assert.ok(codes.has("INVALID_NUMBERING_REFERENCE"));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("rejects DOCX archive entry explosions", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-"));
+  try {
+    const targetPath = await createLimitedZip(path.join(temporary, "limited.docx"));
+    const before = await readFile(targetPath);
+    await assert.rejects(scanDocument(targetPath, { maxArchiveEntries: 128 }), /entry limit/i);
+    assert.equal(hash(await readFile(targetPath)), hash(before));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("rejects XML DOCTYPE and entity declarations in DOCX", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-"));
+  try {
+    const targetPath = await createEntityDocx(path.join(temporary, "entity.docx"));
+    const before = await readFile(targetPath);
+    await assert.rejects(scanDocument(targetPath), /DOCTYPE|entities/i);
+    assert.equal(hash(await readFile(targetPath)), hash(before));
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
