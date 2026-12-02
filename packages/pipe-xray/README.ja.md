@@ -13,7 +13,16 @@ PIPE-X-RAYはGitHub Actionsをread-onlyでscanし、workflow、job、step、depe
 - cache key欠落とdependency入力から導出されないkey。
 - `timeout-minutes`未指定job。
 
-## Interface
+## VS Codeコマンド
+
+- `PIPE-X-RAY: Scan Active Workflow`
+- `PIPE-X-RAY: Scan Workspace`
+- `PIPE-X-RAY: Copy AI Report`
+- `PIPE-X-RAY: Save AI Report`
+
+findingはVS Code Problemsへ表示する。workflow保存時のscanとstdio MCP server公開をlocalだけで行い、GitHub Actionsの実行・通信は行わない。
+
+## CLI
 
 ```powershell
 node dist/cli.cjs scan .\.github\workflows\ci.yml --workspace .
