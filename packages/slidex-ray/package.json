@@ -2,7 +2,7 @@
   "name": "slidex-ray",
   "displayName": "SLIDEX-RAY",
   "description": "AI-oriented structural scanner for PowerPoint PPTX files, with CLI, MCP, and VS Code diagnostics.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "type": "module",

@@ -4,7 +4,7 @@
 
 A monorepo of VS Code extensions, CLIs, and MCP servers that let AI observe, validate, and revise the artifacts it generates or edits.
 
-The first published product is **SLIDEX-RAY**. Version 0.1 scans PPTX files without modifying them and returns slide order, shape coordinates, text density, overflow, overlaps, and margin violations as structured JSON. Automatic PPTX rewriting will be added in v0.2 or later through a verified patch workflow.
+The first published product is **SLIDEX-RAY**. Version 0.1 established read-only PPTX scanning. The v0.2 release candidate adds hash-validated shape position and size patches, snapshot restoration, rescan, diff, rollback, CLI/MCP controls, and a VS Code Quick Fix for safe-margin findings.
 
 ## Repository Structure
 
@@ -33,13 +33,13 @@ Each phase has a specific role:
 - `rollback`: Restore the previous state when regression or expansion is detected.
 - `converge`: Stop when critical findings reach zero or the retry or human-review boundary is reached.
 
-Version 0.1 exposes `scan` and `diff` to Marketplace users. The shared contracts for `apply`, `rollback`, and `heal` are defined in advance.
+Version 0.1 exposed `scan` and `diff`. The v0.2 candidate adds `apply`, explicit rollback, and a one-attempt `heal` path within a domain-specific operation allowlist.
 
 ## Initial Product Lineup
 
 | Product | Target | Status |
 | --- | --- | --- |
-| SLIDEX-RAY | `.pptx` | v0.1 implementation target |
+| SLIDEX-RAY | `.pptx` | v0.2 release candidate |
 | SHEET-X-RAY | `.xlsx`, CSV | Designed, not implemented |
 | DOC-X-RAY | `.docx`, PDF, Markdown | Designed, not implemented |
 | PIPE-X-RAY | GitHub Actions, GitLab CI, and similar tools | Designed, not implemented |

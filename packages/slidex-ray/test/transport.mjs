@@ -11,6 +11,7 @@ import { createFixturePptx } from "../dist-ts/test/fixture.js";
 
 const execFileAsync = promisify(execFile);
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const packageManifest = JSON.parse(await readFile(path.join(packageRoot, "package.json"), "utf8"));
 const fixtureDir = await mkdtemp(path.join(os.tmpdir(), "slidex-transport-"));
 
 function sha256(bytes) {
@@ -87,6 +88,7 @@ try {
   try {
     const initialized = await client.request("initialize", {});
     assert.equal(initialized.result.serverInfo.name, "slidex-ray");
+    assert.equal(initialized.result.serverInfo.version, packageManifest.version);
     const tools = await client.request("tools/list", {});
     for (const name of ["slidex_scan", "slidex_apply_patch", "slidex_rollback", "slidex_heal"]) {
       assert.ok(tools.result.tools.some((tool) => tool.name === name), `Missing MCP tool ${name}`);

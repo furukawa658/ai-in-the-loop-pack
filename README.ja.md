@@ -4,7 +4,7 @@
 
 AIが生成・編集した成果物を、AI自身が観測・検証・再修正できる形に変換するVS Code拡張・CLI・MCPのモノレポである。
 
-最初の公開対象は **SLIDEX-RAY** とする。v0.1はPPTXを読み取り専用でスキャンし、スライド表示順、シェイプ座標、テキスト密度、はみ出し、重なり、余白違反を構造化JSONとしてAIへ返す。PPTXの自動書換えはv0.2以降の検証済みPatch経路で追加する。
+最初の公開対象は **SLIDEX-RAY** とする。v0.1でread-onlyのPPTX scanを公開した。v0.2 release candidateでは、hash検証付きのshape位置・サイズPatch、snapshot復元、再scan、diff、rollback、CLI/MCP操作、safe margin Quick Fixを追加する。
 
 ## リポジトリ構成
 
@@ -33,13 +33,13 @@ scan -> observe -> plan -> apply -> rescan -> diff -> rollback | converge
 - `rollback`: 回帰や膨張が判定された場合に直前状態へ戻す。
 - `converge`: 重大異常がゼロ、または最大試行回数・人間確認条件へ到達する。
 
-v0.1は `scan` と `diff` をMarketplace公開面に含める。`apply`、`rollback`、`heal` は共通契約だけ先に固定する。
+v0.1は `scan` と `diff` を公開した。v0.2 release candidateでは、対象別のoperation allowlist内で`apply`、明示的なrollback、1回だけの`heal`を追加する。
 
 ## 初期ラインナップ
 
 | 名称 | 対象 | 状態 |
 | --- | --- | --- |
-| SLIDEX-RAY | `.pptx` | v0.1実装対象 |
+| SLIDEX-RAY | `.pptx` | v0.2 release candidate |
 | SHEET-X-RAY | `.xlsx`, CSV | 設計済み、未実装 |
 | DOC-X-RAY | `.docx`, PDF, Markdown | 設計済み、未実装 |
 | PIPE-X-RAY | GitHub Actions, GitLab CI等 | 設計済み、未実装 |
