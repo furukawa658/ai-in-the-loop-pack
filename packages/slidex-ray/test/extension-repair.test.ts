@@ -23,6 +23,8 @@ function appliedResult(status: SlidePatchApplyResult["status"], scan: Awaited<Re
   return {
     schemaVersion: "1.0.0",
     status,
+    state: status === "rolled_back" ? "rollback" : "converge",
+    attempts: 1,
     targetPath: scan.targetPath,
     targetHash: scan.targetHash,
     validation: { valid: status !== "rejected", issues: [] },
