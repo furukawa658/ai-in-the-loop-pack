@@ -35,6 +35,7 @@
     "commands": [
       { "command": "slidexRay.scanActive", "title": "SLIDEX-RAY: Scan Active PPTX" },
       { "command": "slidexRay.scanWorkspace", "title": "SLIDEX-RAY: Scan Workspace" },
+      { "command": "slidexRay.previewSafeMarginRepair", "title": "SLIDEX-RAY: Preview Safe-Margin Patch" },
       { "command": "slidexRay.copyAiReport", "title": "SLIDEX-RAY: Copy AI Report" },
       { "command": "slidexRay.saveAiReport", "title": "SLIDEX-RAY: Save AI Report" }
     ],
@@ -62,7 +63,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node build.mjs",
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js dist-ts/test/patch.test.js && npm run build && node test/transport.mjs",
+    "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js dist-ts/test/patch.test.js dist-ts/test/extension-repair.test.js && npm run build && node test/transport.mjs",
     "package": "npm run build && vsce package --no-dependencies"
   },
   "dependencies": {

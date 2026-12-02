@@ -1,10 +1,18 @@
 import * as vscode from "vscode";
 import path from "node:path";
 import { renderScanMarkdown, type ScanResult, type XrayAnomaly } from "@ai-in-the-loop/xray-core";
+import { runSafeMarginRepair, type RepairWorkflowResult } from "./extension-repair.js";
+import { applySlidePatchSet, defaultSlideSnapshotPath } from "./patch.js";
 import { scanPptx } from "./scanner.js";
 
 const diagnostics = new Map<string, ScanResult>();
+const diagnosticMetadata = new WeakMap<vscode.Diagnostic, SlidexDiagnosticData>();
 let diagnosticCollection: vscode.DiagnosticCollection;
+
+interface SlidexDiagnosticData {
+  anomalyId: string;
+  scanId: string;
+}
 
 function anomalySeverity(severity: XrayAnomaly["severity"]): vscode.DiagnosticSeverity {
   if (severity === "error") {
@@ -25,6 +33,7 @@ function updateDiagnostics(uri: vscode.Uri, result: ScanResult): void {
     );
     diagnostic.source = "SLIDEX-RAY";
     diagnostic.code = anomaly.code;
+    diagnosticMetadata.set(diagnostic, { anomalyId: anomaly.id, scanId: result.scanId });
     return diagnostic;
   });
   diagnosticCollection.set(uri, items);
@@ -83,6 +92,62 @@ async function latestResult(): Promise<ScanResult | undefined> {
   return selected ? scanUri(selected) : undefined;
 }
 
+function showRepairNotification(result: RepairWorkflowResult): void {
+  if (result.notification === "info") {
+    void vscode.window.showInformationMessage(result.message);
+  } else if (result.notification === "warning") {
+    void vscode.window.showWarningMessage(result.message);
+  } else if (result.notification === "error") {
+    void vscode.window.showErrorMessage(result.message);
+  }
+}
+
+async function previewSafeMarginRepair(uri: vscode.Uri, requestedAnomalyId?: string): Promise<void> {
+  const scan = diagnostics.get(uri.fsPath) ?? await scanUri(uri, true);
+  if (!scan) {
+    return;
+  }
+  const candidates = scan.anomalies.filter((anomaly) => anomaly.code === "SAFE_MARGIN_VIOLATION");
+  if (candidates.length === 0) {
+    void vscode.window.showInformationMessage("SLIDEX-RAY found no safe-margin diagnostics that support a Quick Fix.");
+    return;
+  }
+
+  let anomalyId = requestedAnomalyId;
+  if (!anomalyId) {
+    if (candidates.length === 1) {
+      anomalyId = candidates[0]?.id;
+    } else {
+      const selected = await vscode.window.showQuickPick(candidates.map((anomaly) => ({
+        label: anomaly.message,
+        description: `Slide ${anomaly.unitIndex}`,
+        anomalyId: anomaly.id
+      })), { placeHolder: "Select a safe-margin finding to preview" });
+      anomalyId = selected?.anomalyId;
+    }
+  }
+  if (!anomalyId) {
+    return;
+  }
+
+  const result = await runSafeMarginRepair(scan, anomalyId, safeMargin(), {
+    confirm: async (preview) => (await vscode.window.showInformationMessage(
+      preview,
+      { modal: true },
+      "Apply Patch"
+    )) === "Apply Patch",
+    apply: async (patchSet) => applySlidePatchSet(scan, patchSet, {
+      includeHidden: true,
+      safeMargin: safeMargin(),
+      snapshotPath: defaultSlideSnapshotPath(scan.targetPath, scan.targetHash)
+    })
+  });
+  if (result.applyResult?.verificationScan) {
+    updateDiagnostics(uri, result.applyResult.verificationScan);
+  }
+  showRepairNotification(result);
+}
+
 async function scanWorkspace(): Promise<void> {
   if (!vscode.workspace.workspaceFolders?.length) {
     void vscode.window.showWarningMessage("Open a workspace before scanning PPTX files.");
@@ -110,6 +175,15 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   }));
   context.subscriptions.push(vscode.commands.registerCommand("slidexRay.scanWorkspace", scanWorkspace));
+  context.subscriptions.push(vscode.commands.registerCommand("slidexRay.previewSafeMarginRepair", async (
+    uriValue?: vscode.Uri,
+    anomalyId?: string
+  ) => {
+    const uri = uriValue ?? await selectActivePptx();
+    if (uri) {
+      await previewSafeMarginRepair(uri, anomalyId);
+    }
+  }));
   context.subscriptions.push(vscode.commands.registerCommand("slidexRay.copyAiReport", async () => {
     const result = await latestResult();
     if (result) {
@@ -135,6 +209,38 @@ export function activate(context: vscode.ExtensionContext): void {
     await vscode.workspace.fs.writeFile(target, Buffer.from(content, "utf8"));
     void vscode.window.showTextDocument(target);
   }));
+
+  const codeActions = vscode.languages.registerCodeActionsProvider(
+    { scheme: "file", pattern: "**/*.pptx" },
+    {
+      provideCodeActions: (_document, _range, codeActionContext) => {
+        const actions: vscode.CodeAction[] = [];
+        for (const diagnostic of codeActionContext.diagnostics) {
+          const data = diagnosticMetadata.get(diagnostic);
+          if (diagnostic.source !== "SLIDEX-RAY"
+            || diagnostic.code !== "SAFE_MARGIN_VIOLATION"
+            || !data?.anomalyId) {
+            continue;
+          }
+          const action = new vscode.CodeAction(
+            "Preview safe-margin correction",
+            vscode.CodeActionKind.QuickFix
+          );
+          action.diagnostics = [diagnostic];
+          action.isPreferred = true;
+          action.command = {
+            title: "Preview safe-margin correction",
+            command: "slidexRay.previewSafeMarginRepair",
+            arguments: [_document.uri, data.anomalyId]
+          };
+          actions.push(action);
+        }
+        return actions;
+      }
+    },
+    { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }
+  );
+  context.subscriptions.push(codeActions);
 
   const provider: vscode.McpServerDefinitionProvider<vscode.McpStdioServerDefinition> = {
     provideMcpServerDefinitions: () => [

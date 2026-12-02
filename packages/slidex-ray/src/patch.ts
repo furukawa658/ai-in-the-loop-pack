@@ -141,6 +141,56 @@ export function validateSlidePatchSet(scan: ScanResult, patchSet: XrayPatchSet):
   return { valid: issues.length === 0, issues };
 }
 
+export interface SafeMargin {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+export function createSafeMarginPatchSet(
+  scan: ScanResult,
+  anomalyId: string,
+  margin: SafeMargin
+): XrayPatchSet {
+  const anomaly = scan.anomalies.find((candidate) => candidate.id === anomalyId);
+  if (!anomaly || anomaly.code !== "SAFE_MARGIN_VIOLATION") {
+    throw new Error("The requested diagnostic is not a supported safe-margin finding.");
+  }
+  if (anomaly.targetIds.length !== 1) {
+    throw new Error("The safe-margin finding does not identify exactly one target shape.");
+  }
+  const targetId = anomaly.targetIds[0];
+  const shape = scan.units
+    .find((unit) => unit.index === anomaly.unitIndex)
+    ?.shapes.find((candidate) => candidate.id === targetId);
+  if (!shape || (shape.groupPath?.length ?? 0) > 0) {
+    throw new Error("The safe-margin finding does not target a supported non-group shape.");
+  }
+  const maxX = 1 - margin.right - shape.box.w;
+  const maxY = 1 - margin.bottom - shape.box.h;
+  if (maxX < margin.left || maxY < margin.top) {
+    throw new Error("The target shape is too large to fit inside the configured safe margin.");
+  }
+  const x = Math.round(Math.max(margin.left, Math.min(shape.box.x, maxX)) * 10_000) / 10_000;
+  const y = Math.round(Math.max(margin.top, Math.min(shape.box.y, maxY)) * 10_000) / 10_000;
+  return {
+    schemaVersion: "1.0.0",
+    targetPath: scan.targetPath,
+    targetHash: scan.targetHash,
+    patches: [{
+      id: `safe-margin-${anomaly.id}`,
+      signature: `move_shape:${scan.targetHash}:${anomaly.unitIndex}:${shape.id}`,
+      anomalyId: anomaly.id,
+      op: "move_shape",
+      unitIndex: anomaly.unitIndex,
+      targetId: shape.id,
+      arguments: { x, y },
+      rationale: "Move the shape to the nearest position inside the configured safe margin."
+    }]
+  };
+}
+
 export interface SlidePatchSnapshot {
   path: string;
   hash: string;
