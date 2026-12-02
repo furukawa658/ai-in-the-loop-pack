@@ -17,6 +17,7 @@
     "package:slidex-ray": "npm --prefix packages/slidex-ray run package",
     "package:sheet-xray": "npm run package --workspace sheet-xray",
     "package:doc-xray": "npm run package --workspace doc-xray",
+    "package:pipe-xray": "npm run package --workspace pipe-xray",
     "package:extension-pack": "npm run package --workspace ai-in-the-loop-pack"
   }
 }

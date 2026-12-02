@@ -1,16 +1,45 @@
 {
   "name": "pipe-xray",
   "displayName": "PIPE-X-RAY",
-  "description": "Read-only GitHub Actions workflow scanner with CLI and stdio MCP transport.",
+  "description": "Read-only GitHub Actions workflow scanner with CLI, MCP, and VS Code diagnostics.",
   "version": "0.1.0",
-  "private": true,
+  "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
-  "main": "./dist/cli.cjs",
+  "repository": { "type": "git", "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git" },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack#readme",
+  "bugs": { "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues" },
+  "engines": { "vscode": "^1.102.0" },
+  "categories": ["AI", "Testing", "Other"],
+  "keywords": ["github-actions", "ci", "workflow", "yaml", "mcp", "ai", "xray"],
+  "icon": "media/pipe-xray.jpg",
+  "main": "./dist/extension.cjs",
+  "extensionKind": ["workspace"],
+  "capabilities": { "untrustedWorkspaces": { "supported": false } },
+  "activationEvents": ["onStartupFinished", "onMcpServerDefinitionProvider:pipe-xray.local"],
+  "contributes": {
+    "commands": [
+      { "command": "pipeXray.scanActive", "title": "PIPE-X-RAY: Scan Active Workflow" },
+      { "command": "pipeXray.scanWorkspace", "title": "PIPE-X-RAY: Scan Workspace" },
+      { "command": "pipeXray.copyAiReport", "title": "PIPE-X-RAY: Copy AI Report" },
+      { "command": "pipeXray.saveAiReport", "title": "PIPE-X-RAY: Save AI Report" }
+    ],
+    "mcpServerDefinitionProviders": [
+      { "id": "pipe-xray.local", "label": "PIPE-X-RAY local GitHub Actions scanner" }
+    ],
+    "configuration": {
+      "title": "PIPE-X-RAY",
+      "properties": {
+        "pipeXray.autoScanOnSave": { "type": "boolean", "default": true, "scope": "resource", "description": "Scan a changed workflow when it is saved." },
+        "pipeXray.maxBytes": { "type": "number", "default": 2097152, "minimum": 1, "scope": "resource", "description": "Maximum workflow file size in bytes." }
+      }
+    }
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json && node build.mjs",
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js && npm run build && node test/transport.mjs"
+    "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js && npm run build && node test/transport.mjs",
+    "package": "npm run build && vsce package --no-dependencies"
   },
   "dependencies": {
     "@ai-in-the-loop/xray-core": "0.1.0",
@@ -18,6 +47,8 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
     "esbuild": "^0.25.0",
     "typescript": "^5.9.0"
   }

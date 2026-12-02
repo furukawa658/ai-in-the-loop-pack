@@ -13,7 +13,16 @@ PIPE-X-RAY is a read-only GitHub Actions scanner. It normalizes workflows, jobs,
 - Missing cache keys and cache keys not derived from dependency inputs.
 - Jobs without `timeout-minutes`.
 
-## Interfaces
+## VS Code Commands
+
+- `PIPE-X-RAY: Scan Active Workflow`
+- `PIPE-X-RAY: Scan Workspace`
+- `PIPE-X-RAY: Copy AI Report`
+- `PIPE-X-RAY: Save AI Report`
+
+Findings appear in VS Code Problems. The extension scans saved workflow files locally and exposes its stdio MCP server without executing or contacting GitHub Actions.
+
+## CLI
 
 ```powershell
 node dist/cli.cjs scan .\.github\workflows\ci.yml --workspace .
