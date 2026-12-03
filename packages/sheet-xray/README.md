@@ -1,28 +1,104 @@
 # SHEET-X-RAY
 
-[Japanese version](README.ja.md)
+[![Version](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.sheet-xray?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.sheet-xray)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray)
+[![Publish](https://github.com/furukawa658/ai-in-the-loop-pack/actions/workflows/publish-sheet-xray.yml/badge.svg)](https://github.com/furukawa658/ai-in-the-loop-pack/actions/workflows/publish-sheet-xray.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
-SHEET-X-RAY is a read-only scanner for `.xlsx` and CSV artifacts. It returns stable workbook, sheet, row, and cell identities with structured formula and layout findings through a CLI and stdio MCP server.
+**Make spreadsheets readable, verifiable, and safe for AI agents and CI pipelines.** SHEET-X-RAY is a read-only structural linter for `.xlsx` and `.csv` files. It surfaces formula errors, broken references, merge collisions, and estimated layout defects through VS Code Problems, CLI, and MCP.
 
-## Detects
+[Japanese README](README.ja.md)
 
-- Formula error tokens such as `#REF!`, `#VALUE!`, `#DIV/0!`, and `#N/A`.
-- Missing sheet references from formulas.
-- Statically detectable circular references.
-- Content collisions inside merged ranges.
-- Estimated cell text clipping from configured column widths.
-- Hidden worksheets in XLSX files when requested.
+![Illustrative VS Code Problems view generated from SHEET-X-RAY findings](media/demo-problems.png)
+
+## Why SHEET-X-RAY?
+
+Spreadsheets combine binary packaging, XML, formulas, merged ranges, and display metadata. Silent defects can break downstream data pipelines or give an AI agent incomplete evidence. SHEET-X-RAY inspects that structure locally without opening Excel or executing macros.
+
+- **Guardrail for AI agents:** expose deterministic workbook, sheet, cell, formula, reference, and anomaly identities to Copilot, Claude, Cursor, Cline, or another MCP client.
+- **Native VS Code diagnostics:** scan active files, scan the workspace, or automatically rescan saved XLSX and CSV files.
+- **Regression checks for PRs and CI:** save structured JSON scans and compare before/after reports with `sheetx_diff_scans` or the CLI `diff` command.
+
+## Use Cases
+
+1. Validate a workbook before providing it to an AI agent.
+2. Review formula and layout regressions in pull requests or delivery checks.
+3. Rescan an AI-edited spreadsheet and confirm that existing findings were resolved without changing the source file.
+
+## What It Detects
+
+| Category | Checks |
+| --- | --- |
+| Formula integrity | Error tokens including `#REF!`, `#VALUE!`, `#DIV/0!`, and `#N/A`; missing sheet references; statically detectable circular references |
+| Layout and merging | Content collisions inside merged cell ranges |
+| Visibility and clipping | Estimated text clipping from column metadata; hidden XLSX worksheets when included |
 
 ## VS Code Commands
+
+Open the Command Palette and run:
 
 - `SHEET-X-RAY: Scan Active Spreadsheet`
 - `SHEET-X-RAY: Scan Workspace`
 - `SHEET-X-RAY: Copy AI Report`
 - `SHEET-X-RAY: Save AI Report`
 
-Scan findings appear in VS Code Problems. The extension can scan saved XLSX and CSV changes automatically, discover its local stdio MCP server, and include or exclude hidden worksheets through settings.
+Findings appear in VS Code **Problems**. `sheetXray.autoScanOnSave` is enabled by default; `sheetXray.includeHidden` and `sheetXray.csvDelimiter` control scan behavior.
+
+## MCP Integration
+
+Installing the extension contributes a local stdio MCP server to compatible VS Code clients. It exposes:
+
+- `sheetx_scan`: scan one XLSX or CSV file.
+- `sheetx_scan_workspace`: discover and scan spreadsheets below a workspace root.
+- `sheetx_diff_scans`: compare two saved SHEET-X-RAY reports.
+
+A standalone MCP client can launch the bundled server from the extension or build directory:
+
+```json
+{
+  "mcpServers": {
+    "sheet-xray": {
+      "command": "node",
+      "args": ["C:\\path\\to\\sheet-xray\\dist\\mcp.cjs"]
+    }
+  }
+}
+```
+
+Replace the `args` path with the absolute path to `dist/mcp.cjs` in your extension installation or cloned repository.
+
+![Illustrative MCP result generated from SHEET-X-RAY output](media/demo-mcp.png)
+
+## Example Finding
+
+The scanner returns its normalized units and anomalies together. This excerpt comes from an actual scan fixture:
+
+```json
+{
+  "summary": {
+    "targetCount": 2,
+    "errorCount": 4,
+    "warningCount": 1
+  },
+  "anomalies": [
+    {
+      "code": "FORMULA_ERROR",
+      "severity": "error",
+      "targetIds": ["s1-cC1"],
+      "message": "Data!C1 contains #REF!.",
+      "evidence": {
+        "address": "C1",
+        "formula": "Missing!A1",
+        "errorCode": "#REF!"
+      }
+    }
+  ]
+}
+```
 
 ## CLI
+
+From a built repository checkout or packaged server directory:
 
 ```powershell
 node dist/cli.cjs scan .\book.xlsx --include-hidden
@@ -30,22 +106,19 @@ node dist/cli.cjs scan .\data.csv --delimiter ","
 node dist/cli.cjs diff .\before.json .\after.json
 ```
 
-MCP tools:
+## Safety and Limitations
 
-- `sheetx_scan`
-- `sheetx_scan_workspace`
-- `sheetx_diff_scans`
+- Scanning is read-only. It does not modify values or styles, recalculate formulas, resolve external connections, open macros, or upload source data.
+- XLSX and CSV parsing runs locally. No telemetry is sent by the scanner.
+- Text clipping is a static estimate based on character width and column metadata. SHEET-X-RAY does not claim pixel-exact Excel rendering parity.
+- Statically detectable formula defects are reported from the stored workbook structure; SHEET-X-RAY is not an Excel calculation engine.
 
-## Safety
+## AI-IN-THE-LOOP PACK
 
-Scanning does not modify the source file, recalculate formulas, resolve external connections, open macros, or change values and styles. CSV parsing is local and accepts an explicit delimiter override.
+SHEET-X-RAY is part of [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack), with companion scanners for presentations, documents, and CI workflows.
 
-Text clipping is an estimate based on character width and column metadata. SHEET-X-RAY does not claim Excel rendering parity.
-
-## Source
-
-[ai-in-the-loop-pack](https://github.com/furukawa658/ai-in-the-loop-pack)
+Report a defect or request a feature in [GitHub Issues](https://github.com/furukawa658/ai-in-the-loop-pack/issues).
 
 ## License
 
-Apache License 2.0.
+[Apache License 2.0](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)

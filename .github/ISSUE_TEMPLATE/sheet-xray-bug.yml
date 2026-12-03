@@ -1,0 +1,54 @@
+name: SHEET-X-RAY bug report
+description: Report a reproducible problem with SHEET-X-RAY
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not attach confidential workbook contents. Reduce the reproduction to the smallest non-sensitive XLSX or CSV file possible.
+  - type: input
+    id: version
+    attributes:
+      label: Extension version
+      placeholder: 0.1.1
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      options:
+        - VS Code extension
+        - CLI
+        - MCP
+        - GitHub Actions or CI
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: Describe the expected scan or diagnostic behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Include the finding, command, or MCP response that demonstrates the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: List deterministic steps and note whether the problem reproduces without macros or external links.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs and sanitized artifacts
+      description: Include the relevant log, report excerpt, VS Code version, operating system, and a minimized artifact when allowed.
+      render: shell

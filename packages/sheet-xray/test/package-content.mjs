@@ -38,7 +38,9 @@ const required = [
   "extension/dist/extension.cjs",
   "extension/dist/mcp.cjs",
   "extension/dist/cli.cjs",
-  "extension/media/sheet-xray.jpg"
+  "extension/media/sheet-xray.jpg",
+  "extension/media/demo-problems.png",
+  "extension/media/demo-mcp.png"
 ];
 for (const expected of required) {
   assert.ok(namesLower.includes(expected.toLowerCase()), `Missing required VSIX entry: ${expected}`);
@@ -52,9 +54,10 @@ for (const prefix of ["extension/src/", "extension/test/", "extension/dist-ts/",
 }
 
 const manifest = JSON.parse(strFromU8(files["extension/package.json"]));
+const sourceManifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
 assert.equal(manifest.name, "sheet-xray");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.1.0");
+assert.equal(manifest.version, sourceManifest.version);
 assert.equal(manifest.main, "./dist/extension.cjs");
 assert.ok(manifest.contributes.commands.some((command) => command.command === "sheetXray.scanActive"));
 assert.ok(manifest.contributes.commands.some((command) => command.command === "sheetXray.saveAiReport"));
