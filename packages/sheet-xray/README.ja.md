@@ -9,7 +9,7 @@
 
 [English README](README.md)
 
-![SHEET-X-RAYの検出結果を再現したVS Code問題パネル例](media/demo-problems.png)
+![SHEET-X-RAYの検出結果を再現したVS Code問題パネル例](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/sheet-xray/media/demo-problems.png)
 
 ## なぜSHEET-X-RAYが必要か
 
@@ -67,7 +67,7 @@
 
 `args`のパスを、拡張機能のインストール先またはcloneしたリポジトリ内にある`dist/mcp.cjs`の絶対パスへ置き換える。
 
-![SHEET-X-RAY出力を再現したMCP結果例](media/demo-mcp.png)
+![SHEET-X-RAY出力を再現したMCP結果例](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/sheet-xray/media/demo-mcp.png)
 
 ## 出力例
 

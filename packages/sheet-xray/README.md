@@ -9,7 +9,7 @@
 
 [Japanese README](README.ja.md)
 
-![Illustrative VS Code Problems view generated from SHEET-X-RAY findings](media/demo-problems.png)
+![Illustrative VS Code Problems view generated from SHEET-X-RAY findings](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/sheet-xray/media/demo-problems.png)
 
 ## Why SHEET-X-RAY?
 
@@ -67,7 +67,7 @@ A standalone MCP client can launch the bundled server from the extension or buil
 
 Replace the `args` path with the absolute path to `dist/mcp.cjs` in your extension installation or cloned repository.
 
-![Illustrative MCP result generated from SHEET-X-RAY output](media/demo-mcp.png)
+![Illustrative MCP result generated from SHEET-X-RAY output](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/sheet-xray/media/demo-mcp.png)
 
 ## Example Finding
 

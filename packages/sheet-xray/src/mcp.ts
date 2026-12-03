@@ -140,7 +140,7 @@ input.on("line", async (line: string) => {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "sheet-xray", version: "0.1.1" }
+          serverInfo: { name: "sheet-xray", version: "0.1.2" }
         }
       });
       return;
