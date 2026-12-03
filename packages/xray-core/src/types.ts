@@ -96,6 +96,19 @@ export interface PatchLifecycleResult<TSnapshot extends PatchSnapshot = PatchSna
 
 export type EvidenceValue = number | string | boolean | null | EvidenceValue[] | { [key: string]: EvidenceValue };
 
+export interface SourceLocation {
+  line: number;
+  column: number;
+  endLine?: number;
+  endColumn?: number;
+}
+
+export interface RemediationHint {
+  strategy: string;
+  targetField: string;
+  exampleSnippet?: string;
+}
+
 export interface XrayAnomaly {
   id: string;
   code: string;
@@ -105,6 +118,10 @@ export interface XrayAnomaly {
   message: string;
   evidence: Record<string, EvidenceValue>;
   region?: NormalizedBox;
+  location?: SourceLocation;
+  remediationHint?: string;
+  remediation?: RemediationHint;
+  cwe?: string;
   suggestedPatches?: XrayPatch[];
 }
 

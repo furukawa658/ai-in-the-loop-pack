@@ -25,6 +25,9 @@ try {
   const file = await createFixtureWorkflow(path.join(temporary, ".github", "workflows", "ci.yml"));
   const before = await readFile(file);
   const cli = JSON.parse((await exec(process.execPath, [path.join(root, "dist", "cli.cjs"), "scan", file, "--workspace", temporary])).stdout);
+  const sarif = JSON.parse((await exec(process.execPath, [path.join(root, "dist", "cli.cjs"), "scan", file, "--workspace", temporary, "--format", "sarif"])).stdout);
+  assert.equal(sarif.version, "2.1.0");
+  assert.equal(sarif.runs[0].results.length, cli.anomalies.length);
   const mcp = client();
   try {
     await mcp.request("initialize", {});
@@ -36,6 +39,11 @@ try {
     const workspace = await mcp.request("tools/call", { name: "pipex_scan_workspace", arguments: { workspaceRoot: temporary } });
     const workspaceResult = JSON.parse(workspace.result.content[0].text);
     assert.equal(workspaceResult.scannedCount, 1);
+    assert.ok(listed.result.tools.some((tool) => tool.name === "pipex_explain_rule"));
+    const explanation = await mcp.request("tools/call", { name: "pipex_explain_rule", arguments: { ruleId: "PIPEX-SEC-001" } });
+    assert.equal(JSON.parse(explanation.result.content[0].text).cwe, "CWE-78");
+    const trace = await mcp.request("tools/call", { name: "pipex_trace_dependency", arguments: { filePath: file, workspaceRoot: temporary, jobId: "build" } });
+    assert.deepEqual(JSON.parse(trace.result.content[0].text).downstream, ["test"]);
   } finally { mcp.close(); }
   assert.equal(hash(await readFile(file)), hash(before));
   console.log(JSON.stringify({ status: "passed", anomalyCount: cli.anomalies.length }));

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="title desc">
+  <title id="title">PIPE-X-RAY scan overview</title>
+  <desc id="desc">Example of source diagnostics, findings, a workflow graph, and SARIF output.</desc>
+  <rect width="1280" height="720" fill="#eef1f3"/>
+  <rect x="24" y="24" width="1232" height="672" rx="8" fill="#18212a"/>
+  <rect x="24" y="24" width="1232" height="44" rx="8" fill="#26333f"/>
+  <circle cx="52" cy="46" r="6" fill="#ef6b5b"/><circle cx="74" cy="46" r="6" fill="#efc45b"/><circle cx="96" cy="46" r="6" fill="#56b37a"/>
+  <text x="124" y="52" fill="#dce5ea" font-family="Segoe UI, sans-serif" font-size="15">PIPE-X-RAY - ci.yml</text>
+  <rect x="24" y="68" width="730" height="446" fill="#111820"/>
+  <rect x="24" y="514" width="1232" height="182" fill="#f7f8f9"/>
+  <text x="48" y="104" fill="#70808d" font-family="Consolas, monospace" font-size="16">01  on: [pull_request_target]</text>
+  <text x="48" y="136" fill="#70808d" font-family="Consolas, monospace" font-size="16">02  jobs:</text>
+  <text x="48" y="168" fill="#c8d3da" font-family="Consolas, monospace" font-size="16">03    privileged:</text>
+  <text x="48" y="200" fill="#c8d3da" font-family="Consolas, monospace" font-size="16">04      runs-on: self-hosted</text>
+  <rect x="86" y="208" width="620" height="30" rx="3" fill="#4d252b"/>
+  <text x="48" y="230" fill="#c8d3da" font-family="Consolas, monospace" font-size="16">05      - uses: actions/checkout@v4</text>
+  <text x="48" y="262" fill="#c8d3da" font-family="Consolas, monospace" font-size="16">06        with:</text>
+  <text x="48" y="294" fill="#ff9f91" font-family="Consolas, monospace" font-size="16">07          ref: ${{ github.event.pull_request.head.sha }}</text>
+  <rect x="86" y="302" width="620" height="30" rx="3" fill="#4d252b"/>
+  <text x="48" y="324" fill="#ff9f91" font-family="Consolas, monospace" font-size="16">08      - run: echo "${{ github.event.issue.title }}"</text>
+  <text x="48" y="382" fill="#83c5f6" font-family="Consolas, monospace" font-size="15">PIPEX-SEC-001  Script injection at 8:16</text>
+  <text x="48" y="410" fill="#f3c96b" font-family="Consolas, monospace" font-size="15">PIPEX-SEC-002  Untrusted pull request checkout at 7:16</text>
+  <text x="48" y="438" fill="#f3c96b" font-family="Consolas, monospace" font-size="15">PIPEX-SEC-004  Self-hosted runner exposure at 4:16</text>
+  <rect x="754" y="68" width="502" height="446" fill="#f7f8f9"/>
+  <text x="784" y="106" fill="#202a33" font-family="Segoe UI, sans-serif" font-size="20" font-weight="600">Workflow graph</text>
+  <line x1="850" y1="168" x2="1010" y2="260" stroke="#536b78" stroke-width="3"/>
+  <line x1="1010" y1="260" x2="850" y2="352" stroke="#536b78" stroke-width="3"/>
+  <rect x="784" y="138" width="132" height="62" rx="4" fill="#ffffff" stroke="#87a0ad" stroke-width="2"/>
+  <rect x="950" y="230" width="132" height="62" rx="4" fill="#ffffff" stroke="#87a0ad" stroke-width="2"/>
+  <rect x="784" y="322" width="132" height="62" rx="4" fill="#ffffff" stroke="#87a0ad" stroke-width="2"/>
+  <text x="806" y="175" fill="#202a33" font-family="Segoe UI, sans-serif" font-size="15">checkout</text>
+  <text x="976" y="267" fill="#202a33" font-family="Segoe UI, sans-serif" font-size="15">build</text>
+  <text x="808" y="359" fill="#202a33" font-family="Segoe UI, sans-serif" font-size="15">deploy</text>
+  <text x="784" y="438" fill="#52636d" font-family="Segoe UI, sans-serif" font-size="14">Upstream and downstream traces are exposed over MCP.</text>
+  <text x="48" y="550" fill="#202a33" font-family="Segoe UI, sans-serif" font-size="20" font-weight="600">PROBLEMS</text>
+  <text x="48" y="588" fill="#b4232c" font-family="Consolas, monospace" font-size="16">x  [PIPEX-SEC-001] Untrusted expression is interpolated directly inside run.</text>
+  <text x="48" y="622" fill="#9b6600" font-family="Consolas, monospace" font-size="16">!  [PIPEX-SEC-002] pull_request_target checks out untrusted code.</text>
+  <text x="48" y="656" fill="#3b6978" font-family="Consolas, monospace" font-size="16">i  Quick fixes, SARIF, JSON report diff, and AI remediation context.</text>
+</svg>
