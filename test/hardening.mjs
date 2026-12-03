@@ -9,7 +9,7 @@ const products = [
   { directory: "slidex-ray", id: "ShunsukeF.slidex-ray", mcp: "slidex-ray.local", version: "0.3.0" },
   { directory: "sheet-xray", id: "ShunsukeF.sheet-xray", mcp: "sheet-xray.local", version: "0.1.1" },
   { directory: "doc-xray", id: "ShunsukeF.doc-xray", mcp: "doc-xray.local", version: "0.1.0" },
-  { directory: "pipe-xray", id: "ShunsukeF.pipe-xray", mcp: "pipe-xray.local", version: "0.1.0" }
+  { directory: "pipe-xray", id: "ShunsukeF.pipe-xray", mcp: "pipe-xray.local", version: "0.2.0" }
 ];
 
 async function sourceFiles(directory) {
