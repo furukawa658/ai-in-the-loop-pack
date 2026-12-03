@@ -1,0 +1,45 @@
+name: SHEET-X-RAY feature request
+description: Propose a scanner, CLI, MCP, or VS Code improvement
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case
+      description: Explain who needs the feature, what operation they perform, and what outcome they need.
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Primary surface
+      options:
+        - VS Code extension
+        - CLI
+        - MCP
+        - Marketplace documentation
+        - GitHub Actions or CI
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe observable inputs, outputs, and limitations.
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Read-only and privacy constraints
+      description: State how the proposal affects source files, macros, external links, telemetry, or local processing.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Give concrete checks that prove the feature is complete.
+    validations:
+      required: true
