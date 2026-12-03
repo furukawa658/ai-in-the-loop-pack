@@ -16,7 +16,7 @@ function shape(id: number, name: string, left: number, top: number, width: numbe
     <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
   </p:spPr>
   <p:txBody>
-    <a:bodyPr wrap="square" lIns="91440" rIns="91440" tIns="45720" bIns="45720"/>
+    <a:bodyPr wrap="square" lIns="91440" rIns="91440" tIns="45720" bIns="45720"><a:spAutoFit/><a:sp3d/><a:extLst/></a:bodyPr>
     <a:lstStyle/>
     <a:p><a:r><a:rPr lang="en-US" sz="${fontPt * 100}" dirty="0"/><a:t>${text}</a:t></a:r><a:endParaRPr lang="en-US" sz="${fontPt * 100}"/></a:p>
   </p:txBody>
@@ -44,11 +44,11 @@ function groupOverflow(): string {
  <p:nvGrpSpPr><p:cNvPr id="20" name="GroupContainer"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
  <p:grpSpPr><a:xfrm>
   <a:off x="${x(0.65)}" y="${y(0.12)}"/><a:ext cx="${groupWidth}" cy="${groupHeight}"/>
-  <a:chOff x="0" y="0"/><a:chExt cx="${groupWidth}" cy="${groupHeight}"/>
+  <a:chOff x="0" y="0"/><a:chExt cx="${Math.round(groupWidth / 2)}" cy="${Math.round(groupHeight / 2)}"/>
  </a:xfrm></p:grpSpPr>
  <p:sp>
   <p:nvSpPr><p:cNvPr id="21" name="OverflowBadge"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
-  <p:spPr><a:xfrm><a:off x="${Math.round(groupWidth * 0.78)}" y="${Math.round(groupHeight * 0.65)}"/><a:ext cx="${Math.round(groupWidth * 0.36)}" cy="${Math.round(groupHeight * 0.45)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+  <p:spPr><a:xfrm><a:off x="${Math.round(groupWidth * 0.39)}" y="${Math.round(groupHeight * 0.325)}"/><a:ext cx="${Math.round(groupWidth * 0.18)}" cy="${Math.round(groupHeight * 0.225)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
   <p:txBody><a:bodyPr wrap="square"/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1200"/><a:t>Overflow</a:t></a:r></a:p></p:txBody>
  </p:sp>
 </p:grpSp>`;

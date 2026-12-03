@@ -1,27 +1,51 @@
 # SLIDEX-RAY
 
+[![VS Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.slidex-ray?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.slidex-ray)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE.txt)
+
 [English version](README.md)
 
-SLIDEX-RAYは、PowerPoint `.pptx` の内部構造を読み取り、レイアウト異常を構造化JSON、VS Code Problems、CLI出力、MCP結果として返す拡張機能である。
+**PowerPoint `.pptx` 向けの決定論的な構造lintと安全境界付き修復機能。** SLIDEX-RAYは、AIエージェント、CI、VS Code利用者へ構造化された検出結果と、PowerPointを開かずに実行できるOpenXML修復経路を提供する。
 
-v0.2では、groupに属さないshapeの位置とサイズについて、限定された修正経路を追加した。Patchごとに元ファイルのhashを検証し、snapshotを保存し、対象OpenXMLのgeometryだけを変更した後、再スキャンとdiffを実行する。新規errorや検証失敗が発生した場合は自動で元へ戻す。
+SLIDEX-RAYは[AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)の構成拡張である。
+
+## 解決する課題
+
+生成されたスライドには、文字のはみ出し、図形の重なり、余白違反、親groupから子図形が外れる問題が発生する。SLIDEX-RAYは内部構造を検出結果として返し、検証対象を限定した小さなpatchを適用する。元ファイルは検証成功まで復元可能な状態に保つ。
+
+1. **scan:** 表示順、shape ID、正規化座標、文字metrics、group、異常を抽出する。
+2. **patch:** 明示的な許可リストに含まれるoperationだけを適用する。
+3. **verify:** 再scanと差分分類を行い、新規errorや検証失敗があればrollbackする。
 
 ## 利用できる機能
 
-- PowerPointの実際の表示順を解決する。
-- shape、text、groupのIDと正規化座標を抽出する。
+- PowerPointの表示順を解決し、非表示スライドを分離して出力する。
 - 推定文字あふれ、shape overlap、safe margin違反、group child overflowを検出する。
-- 非表示スライドを区別して出力する。
-- VS Codeからsafe margin修正をプレビューして1件ずつ適用する。
-- CLIとMCPから検証済みの`move_shape`・`resize_shape` PatchSetを適用する。
-- snapshotから正確な元PPTXを明示的に復元する。
-- 2つのscanを解消、残存、新規回帰として比較する。
+- shape、group、座標、text、異常の根拠をJSON、VS Code Problems、CLI、MCPで返す。
+- VS Codeでsafe margin修正をpreviewし、利用者の明示的な確認後だけ適用する。
+- `move_shape`、`resize_shape`でトップレベルshapeの位置・サイズを修正する。
+- `move_group_child`、`resize_group_child`でトップレベルgroup直下の子shapeを修正する。
+- `set_text_autofit`、`shrink_font_size`で文字の収まりを安全に調整する。
+- 修正前後を`resolved`、`persisted`、`regressed`へ分類し、snapshotから元PPTXを完全復元する。
 
 ## 安全な変更範囲
 
-SLIDEX-RAY v0.2が変更できるのは、groupに属さない対象shapeの`x`、`y`、`width`、`height`だけである。
+Patchごとに元PPTXのSHA-256 hashを検証し、指定されたsnapshotを保存して許可済みOpenXML属性だけを変更する。再scan後に回帰が生じた場合はrollbackする。
 
-text、font、color、rotation、z-order、group、slide、chart、media、animation、SmartArt、OLE、slide masterは変更しない。古いhash、未許可target、不正な引数、group target、canvas外の結果は、元ファイルを変更せず拒否する。
+| 対象 | 許可するoperation | 制約 |
+| --- | --- | --- |
+| トップレベルshape | `move_shape`, `resize_shape` | 正規化座標は有限値、サイズは正、slide範囲内 |
+| group直下のchild | `move_group_child`, `resize_group_child` | トップレベルgroupだけ、親の`chOff/chExt`範囲内、nested groupはread-only |
+| トップレベルtext shape | `set_text_autofit`, `shrink_font_size` | `fontScale`は50〜100%、行間削減は0〜20%、font下限は6〜72pt |
+| 変更禁止 | text、font family、color、rotation、z-order、chart、media、SmartArt、OLE、animation、slide構造、master | 変更しない |
+
+group childの座標系は次を指定する。
+
+- `coordinateSpace: "slide"`: 既存shape Patchと同じ正規化slide座標。
+- `coordinateSpace: "group_local"`: 親groupのローカル座標系におけるEMU値。
+
+不正な引数、古いhash、未対応target、nested group、範囲外結果は、元ファイルを変更せず拒否する。`set_text_autofit`は既存のrun font sizeを保持する。`shrink_font_size`は全runの縮小後サイズを先に検査し、1つでも下限未満になれば何も書き換えない。既定のfont下限は10ptである。
 
 ## VS Codeコマンド
 
@@ -31,7 +55,7 @@ text、font、color、rotation、z-order、group、slide、chart、media、anima
 - `SLIDEX-RAY: Copy AI Report`
 - `SLIDEX-RAY: Save AI Report`
 
-`slidexRay.autoScanOnSave`を有効にすると保存後のPPTX変更でProblemsを更新する。safe margin Quick Fixは、変更内容を表示し、利用者が明示的に承認した場合だけ適用する。
+`slidexRay.autoScanOnSave`を有効にすると保存後のPPTX変更でProblemsを更新する。safe margin Quick Fixはpatch内容をpreviewし、利用者の明示的な確認後だけ適用する。
 
 ## MCPツール
 
@@ -42,7 +66,7 @@ text、font、color、rotation、z-order、group、slide、chart、media、anima
 - `slidex_rollback`
 - `slidex_heal`
 
-v0.2の`slidex_heal`はPatchを1回だけ実行する。
+拡張機能をインストールするとVS Codeへlocal MCP serverが登録される。単独クライアントでは、インストール済みまたはbuild済みの`dist/mcp.cjs`を`node`で起動する。`slidex_heal`は1回の明示的なpatch attemptに制限する。
 
 ## CLI
 
@@ -55,22 +79,17 @@ node dist/cli.cjs rollback .\apply-result.json
 node dist/cli.cjs heal .\reports\scan.json .\patch-set.json --max-attempts 1
 ```
 
-## プライバシー
+## プライバシーと制限
 
-- ネットワーク通信を行わない。
-- PPTXをクラウドへ送信しない。
-- テレメトリを収集しない。
-- OpenXMLのZIP/XML処理をローカルだけで行う。
-- 修正snapshotは、保存先指定がない場合はローカルの`.slidex`ディレクトリへ保存する。
+- ネットワーク通信、upload、telemetryは行わない。
+- OpenXMLのZIP/XML処理はlocalだけで行う。
+- snapshotは保存先指定がない場合、localの`.slidex`へ保存する。
+- 文字あふれはfont renderingを使わない高速推定で、結果へ`ESTIMATED`を示す。
+- PowerPoint描画とのpixel単位の完全一致は保証しない。
+- 未対応のPPTX構造はread-onlyのままとする。
 
-## 制限
+## SourceとLicense
 
-文字あふれはfont renderingを行わない高速推定であり、結果コードへ`ESTIMATED`を含める。PowerPointとpixel単位で完全一致する描画保証は行わない。未対応PPTX構造はread-onlyのままとする。
-
-## Source
-
-https://github.com/furukawa658/ai-in-the-loop-pack
-
-## License
+Source: https://github.com/furukawa658/ai-in-the-loop-pack
 
 Apache License 2.0。

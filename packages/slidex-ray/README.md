@@ -1,27 +1,51 @@
 # SLIDEX-RAY
 
+[![VS Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.slidex-ray?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.slidex-ray)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE.txt)
+
 [Japanese version](README.ja.md)
 
-SLIDEX-RAY scans PowerPoint `.pptx` internals and returns layout findings as structured JSON, VS Code Problems, CLI output, and MCP results.
+**Deterministic structural linting and bounded repair for PowerPoint `.pptx` files.** SLIDEX-RAY gives AI agents, CI jobs, and VS Code users structured findings and a verified OpenXML repair path without uploading the presentation or opening PowerPoint.
 
-Version 0.2 adds a bounded repair path for non-group shape position and size. Every patch validates the original file hash, persists a snapshot, applies only the targeted OpenXML geometry, rescans the PPTX, computes a diff, and rolls back on a new error or verification failure.
+SLIDEX-RAY is part of [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack).
+
+## Why SLIDEX-RAY?
+
+Generated slides often contain overflowing text, overlapping shapes, edge violations, or group children outside their parent bounds. SLIDEX-RAY exposes the underlying slide structure and can apply a small, reviewable patch set while preserving the original file until verification succeeds.
+
+1. **Scan:** Resolve slide order, shape IDs, normalized coordinates, text metrics, groups, and structured anomalies.
+2. **Patch:** Apply only an operation in the explicit allowlist.
+3. **Verify:** Rescan, classify the before/after diff, and roll back on a new error or verification failure.
 
 ## Capabilities
 
-- Resolve the actual PowerPoint presentation display order.
-- Extract shape, text, and group IDs with normalized coordinates.
+- Resolve presentation display order and report hidden slides separately.
 - Detect estimated text overflow, shape overlap, safe-margin violations, and group-child overflow.
-- Report hidden slides separately.
-- Preview and apply one safe-margin correction from VS Code.
-- Apply validated `move_shape` and `resize_shape` patch sets through CLI and MCP.
-- Restore the exact source snapshot through explicit rollback.
-- Compare scans as resolved, persisted, or regressed findings.
+- Return shape, group, coordinate, text, and anomaly evidence as JSON, VS Code Problems, CLI output, or MCP results.
+- Preview a safe-margin correction from VS Code and require explicit confirmation before applying it.
+- Repair top-level shape position and size with `move_shape` and `resize_shape`.
+- Repair direct children of top-level groups with `move_group_child` and `resize_group_child`.
+- Apply bounded text fitting with `set_text_autofit` and `shrink_font_size`.
+- Compare scans as `resolved`, `persisted`, or `regressed` and restore an exact persisted snapshot.
 
 ## Safety Boundary
 
-SLIDEX-RAY v0.2 can change only a targeted non-group shape's `x`, `y`, `width`, or `height`.
+Every patch validates the source SHA-256 hash, saves a snapshot when requested, changes only allowed OpenXML attributes, rescans the PPTX, and rolls back when verification introduces a regression.
 
-It does not edit text, fonts, colors, rotation, z-order, groups, slides, charts, media, animations, SmartArt, OLE, or slide masters. Stale hashes, unsupported targets, malformed arguments, group targets, and out-of-bounds results are rejected without changing the source file.
+| Target | Allowed operations | Guardrails |
+| --- | --- | --- |
+| Top-level shapes | `move_shape`, `resize_shape` | Finite normalized coordinates, positive size, and in-slide bounds |
+| Direct group children | `move_group_child`, `resize_group_child` | Top-level group only, parent `chOff/chExt` bounds, nested groups remain read-only |
+| Top-level text shapes | `set_text_autofit`, `shrink_font_size` | `fontScale` 50-100%, line-spacing reduction 0-20%, minimum font size 6-72pt |
+| Read-only | text content, font families, colors, rotation, z-order, charts, media, SmartArt, OLE, animations, slide structure, masters | Never modified |
+
+Group-child coordinates support:
+
+- `coordinateSpace: "slide"`: normalized slide coordinates, matching existing shape patch arguments.
+- `coordinateSpace: "group_local"`: raw EMU coordinates in the parent group's local coordinate system.
+
+Malformed arguments, stale hashes, unsupported targets, nested groups, and out-of-bounds results are rejected without changing the source file. `set_text_autofit` preserves the original run sizes. `shrink_font_size` checks all explicit run sizes before mutating any of them and defaults to a 10pt floor.
 
 ## VS Code Commands
 
@@ -31,7 +55,7 @@ It does not edit text, fonts, colors, rotation, z-order, groups, slides, charts,
 - `SLIDEX-RAY: Copy AI Report`
 - `SLIDEX-RAY: Save AI Report`
 
-`slidexRay.autoScanOnSave` updates Problems when a saved PPTX changes. A safe-margin Quick Fix always shows a patch preview and requires explicit confirmation.
+`slidexRay.autoScanOnSave` refreshes Problems after a PPTX is saved. The safe-margin Quick Fix shows a patch preview and requires explicit confirmation.
 
 ## MCP Tools
 
@@ -42,7 +66,7 @@ It does not edit text, fonts, colors, rotation, z-order, groups, slides, charts,
 - `slidex_rollback`
 - `slidex_heal`
 
-`slidex_heal` is limited to one patch attempt in v0.2.
+Installing the extension contributes the local MCP server to VS Code. A standalone client can start `node dist/mcp.cjs` from an installation or build directory. `slidex_heal` remains limited to one explicit patch attempt.
 
 ## CLI
 
@@ -55,22 +79,17 @@ node dist/cli.cjs rollback .\apply-result.json
 node dist/cli.cjs heal .\reports\scan.json .\patch-set.json --max-attempts 1
 ```
 
-## Privacy
+## Privacy and Limitations
 
-- No network requests.
-- No PPTX upload.
-- No telemetry.
-- Local OpenXML ZIP/XML processing only.
-- Repair snapshots remain in the local `.slidex` directory unless an explicit snapshot path is supplied.
+- No network requests, uploads, or telemetry.
+- OpenXML ZIP/XML processing stays local.
+- Snapshots remain in `.slidex` unless an explicit path is supplied.
+- Text overflow uses a fast estimate without font rendering and remains labeled `ESTIMATED`.
+- SLIDEX-RAY does not claim pixel-perfect PowerPoint rendering parity.
+- Unsupported PPTX structures remain read-only.
 
-## Limitations
+## Source and License
 
-Text overflow uses a fast estimate without font rendering and is labeled `ESTIMATED`. SLIDEX-RAY does not claim pixel-perfect PowerPoint rendering parity. Unsupported PPTX structures remain read-only.
-
-## Source
-
-https://github.com/furukawa658/ai-in-the-loop-pack
-
-## License
+Source: https://github.com/furukawa658/ai-in-the-loop-pack
 
 Apache License 2.0.

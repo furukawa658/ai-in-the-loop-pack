@@ -16,8 +16,21 @@ import type {
 } from "@ai-in-the-loop/xray-core";
 import { scanPptx, type ScanOptions } from "./scanner.js";
 
-const SUPPORTED_OPERATIONS = new Set(["move_shape", "resize_shape"]);
-const SUPPORTED_ANOMALIES = new Set(["SAFE_MARGIN_VIOLATION", "SHAPE_OVERLAP"]);
+const SUPPORTED_OPERATIONS = new Set([
+  "move_shape",
+  "resize_shape",
+  "move_group_child",
+  "resize_group_child",
+  "set_text_autofit",
+  "shrink_font_size"
+]);
+const SUPPORTED_ANOMALIES = new Set([
+  "SAFE_MARGIN_VIOLATION",
+  "SHAPE_OVERLAP",
+  "GROUP_CHILD_OVERFLOW",
+  "TEXT_BOX_OVERFLOW_ESTIMATED",
+  "TEXT_BOX_TIGHT"
+]);
 
 function issue(code: string, message: string, patchId?: string): PatchValidationIssue {
   return patchId ? { code, patchId, message } : { code, message };
@@ -32,6 +45,16 @@ function hasExactArguments(argumentsValue: Record<string, unknown>, keys: string
   const expectedKeys = [...keys].sort();
   return actualKeys.length === expectedKeys.length
     && actualKeys.every((key, index) => key === expectedKeys[index]);
+}
+
+function hasAllowedArguments(
+  argumentsValue: Record<string, unknown>,
+  required: string[],
+  optional: string[] = []
+): boolean {
+  const actualKeys = Object.keys(argumentsValue);
+  return required.every((key) => actualKeys.includes(key))
+    && actualKeys.every((key) => required.includes(key) || optional.includes(key));
 }
 
 function findTarget(scan: ScanResult, patch: XrayPatch): ArtifactShape | undefined {
@@ -70,6 +93,131 @@ function validateResize(patch: XrayPatch, target: ArtifactShape): PatchValidatio
     || target.box.x + argumentsValue.w > 1
     || target.box.y + argumentsValue.h > 1) {
     return [issue("PATCH_OUT_OF_BOUNDS", "The resized shape must remain within the slide canvas.", patch.id)];
+  }
+  return [];
+}
+
+function metricNumber(target: ArtifactShape, key: string): number | undefined {
+  const value = target.metrics?.[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function validateGroupRect(
+  patch: XrayPatch,
+  target: ArtifactShape,
+  canvas: NonNullable<ScanResult["canvas"]>,
+  localX: number,
+  localY: number,
+  localW: number,
+  localH: number
+): PatchValidationIssue[] {
+  const groupChX = metricNumber(target, "groupChXEmu");
+  const groupChY = metricNumber(target, "groupChYEmu");
+  const groupChW = metricNumber(target, "groupChWEmu");
+  const groupChH = metricNumber(target, "groupChHEmu");
+  if (groupChX === undefined || groupChY === undefined || groupChW === undefined || groupChH === undefined
+    || groupChW <= 0 || groupChH <= 0) {
+    return [issue("GROUP_METADATA_UNAVAILABLE", "The scan does not contain a valid parent group transform.", patch.id)];
+  }
+  const tolerance = 1;
+  if (localW <= 0 || localH <= 0
+    || localX < groupChX - tolerance || localY < groupChY - tolerance
+    || localX + localW > groupChX + groupChW + tolerance
+    || localY + localH > groupChY + groupChH + tolerance) {
+    return [issue("GROUP_CHILD_OUT_OF_BOUNDS", "The group child must remain inside its parent group's local bounds.", patch.id)];
+  }
+  void canvas;
+  return [];
+}
+
+function validateGroupMove(
+  patch: XrayPatch,
+  target: ArtifactShape,
+  canvas: NonNullable<ScanResult["canvas"]>
+): PatchValidationIssue[] {
+  const argumentsValue = patch.arguments;
+  if (!hasAllowedArguments(argumentsValue, ["coordinateSpace", "x", "y"])
+    || (argumentsValue.coordinateSpace !== "slide" && argumentsValue.coordinateSpace !== "group_local")
+    || !finiteNumber(argumentsValue.x) || !finiteNumber(argumentsValue.y)) {
+    return [issue("INVALID_ARGUMENTS", "move_group_child requires coordinateSpace, x, and y.", patch.id)];
+  }
+  const localW = metricNumber(target, "localWEmu");
+  const localH = metricNumber(target, "localHEmu");
+  if (localW === undefined || localH === undefined) {
+    return [issue("GROUP_METADATA_UNAVAILABLE", "The scan does not contain the child local size.", patch.id)];
+  }
+  let localX = argumentsValue.x;
+  let localY = argumentsValue.y;
+  if (argumentsValue.coordinateSpace === "slide") {
+    const groupX = metricNumber(target, "groupXEmu");
+    const groupY = metricNumber(target, "groupYEmu");
+    const groupW = metricNumber(target, "groupWEmu");
+    const groupH = metricNumber(target, "groupHEmu");
+    const chX = metricNumber(target, "groupChXEmu");
+    const chY = metricNumber(target, "groupChYEmu");
+    const chW = metricNumber(target, "groupChWEmu");
+    const chH = metricNumber(target, "groupChHEmu");
+    if ([groupX, groupY, groupW, groupH, chX, chY, chW, chH].some((value) => value === undefined)) {
+      return [issue("GROUP_METADATA_UNAVAILABLE", "The scan does not contain a complete parent group transform.", patch.id)];
+    }
+    localX = Math.round((argumentsValue.x * canvas.width - groupX!) * chW! / groupW! + chX!);
+    localY = Math.round((argumentsValue.y * canvas.height - groupY!) * chH! / groupH! + chY!);
+  }
+  return validateGroupRect(patch, target, canvas, localX, localY, localW, localH);
+}
+
+function validateGroupResize(
+  patch: XrayPatch,
+  target: ArtifactShape,
+  canvas: NonNullable<ScanResult["canvas"]>
+): PatchValidationIssue[] {
+  const argumentsValue = patch.arguments;
+  if (!hasAllowedArguments(argumentsValue, ["coordinateSpace", "w", "h"])
+    || (argumentsValue.coordinateSpace !== "slide" && argumentsValue.coordinateSpace !== "group_local")
+    || !finiteNumber(argumentsValue.w) || !finiteNumber(argumentsValue.h)
+    || argumentsValue.w <= 0 || argumentsValue.h <= 0) {
+    return [issue("INVALID_ARGUMENTS", "resize_group_child requires coordinateSpace, w, and h.", patch.id)];
+  }
+  const localX = metricNumber(target, "localXEmu");
+  const localY = metricNumber(target, "localYEmu");
+  const groupW = metricNumber(target, "groupWEmu");
+  const groupH = metricNumber(target, "groupHEmu");
+  const chW = metricNumber(target, "groupChWEmu");
+  const chH = metricNumber(target, "groupChHEmu");
+  if (localX === undefined || localY === undefined || groupW === undefined || groupH === undefined
+    || chW === undefined || chH === undefined) {
+    return [issue("GROUP_METADATA_UNAVAILABLE", "The scan does not contain a complete parent group transform.", patch.id)];
+  }
+  const localW = argumentsValue.coordinateSpace === "slide"
+    ? Math.round(argumentsValue.w * canvas.width * chW / groupW)
+    : argumentsValue.w;
+  const localH = argumentsValue.coordinateSpace === "slide"
+    ? Math.round(argumentsValue.h * canvas.height * chH / groupH)
+    : argumentsValue.h;
+  return validateGroupRect(patch, target, canvas, localX, localY, localW, localH);
+}
+
+function validateTypography(patch: XrayPatch): PatchValidationIssue[] {
+  const argumentsValue = patch.arguments;
+  if (patch.op === "set_text_autofit") {
+    if (!hasAllowedArguments(argumentsValue, ["fontScalePercent"], ["lineSpacingReductionPercent"])
+      || !finiteNumber(argumentsValue.fontScalePercent)
+      || argumentsValue.fontScalePercent < 50 || argumentsValue.fontScalePercent > 100
+      || (argumentsValue.lineSpacingReductionPercent !== undefined
+        && (!finiteNumber(argumentsValue.lineSpacingReductionPercent)
+          || argumentsValue.lineSpacingReductionPercent < 0
+          || argumentsValue.lineSpacingReductionPercent > 20))) {
+      return [issue("INVALID_ARGUMENTS", "set_text_autofit requires fontScalePercent 50-100 and optional line spacing reduction 0-20.", patch.id)];
+    }
+    return [];
+  }
+  if (!hasAllowedArguments(argumentsValue, ["scaleRatio"], ["minFontSizePt"])
+    || !finiteNumber(argumentsValue.scaleRatio)
+    || argumentsValue.scaleRatio <= 0.5 || argumentsValue.scaleRatio >= 1
+    || (argumentsValue.minFontSizePt !== undefined
+      && (!finiteNumber(argumentsValue.minFontSizePt)
+        || argumentsValue.minFontSizePt < 6 || argumentsValue.minFontSizePt > 72))) {
+    return [issue("INVALID_ARGUMENTS", "shrink_font_size requires scaleRatio in (0.5, 1) and optional minFontSizePt 6-72.", patch.id)];
   }
   return [];
 }
@@ -115,8 +263,14 @@ export function validateSlidePatchSet(scan: ScanResult, patchSet: XrayPatchSet):
       issues.push(issue("TARGET_NOT_FOUND", "The target shape does not exist on the requested slide.", patch.id));
       continue;
     }
-    if ((target.groupPath?.length ?? 0) > 0) {
-      issues.push(issue("GROUP_TARGET_UNSUPPORTED", "Group child geometry cannot be patched in this release.", patch.id));
+    const groupDepth = target.groupPath?.length ?? 0;
+    const isGroupOperation = patch.op === "move_group_child" || patch.op === "resize_group_child";
+    if (isGroupOperation && groupDepth !== 1) {
+      issues.push(issue("UNSUPPORTED_GROUP_DEPTH", "Group child patches require a direct child of a top-level group.", patch.id));
+      continue;
+    }
+    if (!isGroupOperation && groupDepth > 0) {
+      issues.push(issue("GROUP_TARGET_UNSUPPORTED", "This operation only supports top-level non-group shapes.", patch.id));
       continue;
     }
 
@@ -134,10 +288,23 @@ export function validateSlidePatchSet(scan: ScanResult, patchSet: XrayPatchSet):
       continue;
     }
 
-    const geometryIssues = patch.op === "move_shape"
-      ? validateMove(patch, target)
-      : validateResize(patch, target);
-    issues.push(...geometryIssues);
+    let operationIssues: PatchValidationIssue[];
+    if (patch.op === "move_shape") {
+      operationIssues = validateMove(patch, target);
+    } else if (patch.op === "resize_shape") {
+      operationIssues = validateResize(patch, target);
+    } else if (patch.op === "move_group_child" || patch.op === "resize_group_child") {
+      if (!scan.canvas) {
+        operationIssues = [issue("CANVAS_UNAVAILABLE", "The scan result does not contain canvas dimensions.", patch.id)];
+      } else {
+        operationIssues = patch.op === "move_group_child"
+          ? validateGroupMove(patch, target, scan.canvas)
+          : validateGroupResize(patch, target, scan.canvas);
+      }
+    } else {
+      operationIssues = validateTypography(patch);
+    }
+    issues.push(...operationIssues);
   }
 
   return { valid: issues.length === 0, issues };
@@ -257,6 +424,194 @@ function emu(value: number, canvasSize: number): number {
   return Math.round(value * canvasSize);
 }
 
+function numericAttribute(xml: string, tag: string, attribute: string): number | undefined {
+  const match = xml.match(new RegExp(`<${tag}\\b[^>]*\\b${attribute}="(-?\\d+)"`));
+  if (!match?.[1]) {
+    return undefined;
+  }
+  const value = Number(match[1]);
+  return Number.isFinite(value) ? value : undefined;
+}
+
+function shapeElementById(xml: string, rawId: string): { xml: string; count: number } {
+  const idPattern = new RegExp(`<p:cNvPr\\b[^>]*\\bid="${escapeRegExp(rawId)}"`);
+  const matches = [...xml.matchAll(/<p:sp\b[^>]*>[\s\S]*?<\/p:sp>/g)]
+    .filter((match) => idPattern.test(match[0]));
+  return { xml: matches[0]?.[0] ?? "", count: matches.length };
+}
+
+function replaceShapeById(xml: string, target: ArtifactShape, replacement: (shapeXml: string) => string): string {
+  const rawId = rawShapeId(target.id);
+  const match = shapeElementById(xml, rawId);
+  if (match.count !== 1) {
+    throw new Error(`Expected one writable shape for ${target.id}, found ${match.count}.`);
+  }
+  const replaced = replacement(match.xml);
+  return xml.replace(match.xml, replaced);
+}
+
+function setShapeOffset(shapeXml: string, x: number, y: number, targetId: string): string {
+  const replaced = shapeXml.replace(/<a:off\b[^>]*\/>/, `<a:off x="${Math.round(x)}" y="${Math.round(y)}"/>`);
+  if (replaced === shapeXml) {
+    throw new Error(`Shape ${targetId} has no writable offset.`);
+  }
+  return replaced;
+}
+
+function setShapeExtent(shapeXml: string, width: number, height: number, targetId: string): string {
+  const replaced = shapeXml.replace(/<a:ext\b[^>]*\/>/, `<a:ext cx="${Math.round(width)}" cy="${Math.round(height)}"/>`);
+  if (replaced === shapeXml) {
+    throw new Error(`Shape ${targetId} has no writable extent.`);
+  }
+  return replaced;
+}
+
+function setTextAutofit(shapeXml: string, fontScalePercent: number, lineSpacingReductionPercent: number): string {
+  const bodyPrMatch = shapeXml.match(/<a:bodyPr\b[^>]*(?:\/>|>[\s\S]*?<\/a:bodyPr>)/);
+  if (!bodyPrMatch) {
+    throw new Error("The target shape has no writable a:bodyPr.");
+  }
+  const original = bodyPrMatch[0];
+  const attributes = original.match(/^<a:bodyPr\b([^>]*?)(?:\s*\/?>)/)?.[1] ?? "";
+  const existingChildren = original.endsWith("/>")
+    ? ""
+    : original.replace(/^<a:bodyPr\b[^>]*>/, "").replace(/<\/a:bodyPr>$/, "");
+  const contentWithoutFit = existingChildren.replace(/<a:(?:noAutofit|spAutoFit|normAutofit)\b[^>]*\/>/g, "");
+  const normAutofit = `<a:normAutofit fontScale="${Math.round(fontScalePercent * 1_000)}" lnSpcReduction="${Math.round(lineSpacingReductionPercent * 1_000)}"/>`;
+  const followingProperty = contentWithoutFit.search(/<a:(?:scene3d|sp3d|flatTx|extLst)\b/);
+  const content = followingProperty >= 0
+    ? `${contentWithoutFit.slice(0, followingProperty)}${normAutofit}${contentWithoutFit.slice(followingProperty)}`
+    : `${contentWithoutFit}${normAutofit}`;
+  return shapeXml.replace(original, `<a:bodyPr${attributes}>${content}</a:bodyPr>`);
+}
+
+function shrinkFontSizes(shapeXml: string, scaleRatio: number, minFontSizePt: number): string {
+  const fontPattern = /(<a:(?:rPr|defRPr|endParaRPr)\b[^>]*\bsz=")(\d+)(")/g;
+  const matches = [...shapeXml.matchAll(fontPattern)];
+  if (matches.length === 0) {
+    throw new Error("The target shape has no explicit font sizes to shrink.");
+  }
+  const replacementSizes = matches.map((match) => Math.round((Number(match[2]) * scaleRatio) / 50) * 50);
+  if (replacementSizes.some((size) => size < minFontSizePt * 100)) {
+    throw new Error(`MIN_FONT_SIZE_VIOLATION: A font run would fall below ${minFontSizePt}pt.`);
+  }
+  let replacementIndex = 0;
+  return shapeXml.replace(fontPattern, (_match, prefix: string, _size: string, suffix: string) => {
+    const replacement = replacementSizes[replacementIndex++];
+    return `${prefix}${replacement}${suffix}`;
+  });
+}
+
+function patchTopLevelShapeXml(
+  slideXml: string,
+  patch: XrayPatch,
+  target: ArtifactShape,
+  canvasWidth: number,
+  canvasHeight: number
+): string {
+  return replaceShapeById(slideXml, target, (shapeXml) => {
+    if (patch.op === "move_shape") {
+      return setShapeOffset(
+        shapeXml,
+        emu(patch.arguments.x as number, canvasWidth),
+        emu(patch.arguments.y as number, canvasHeight),
+        target.id
+      );
+    }
+    if (patch.op === "resize_shape") {
+      return setShapeExtent(
+        shapeXml,
+        emu(patch.arguments.w as number, canvasWidth),
+        emu(patch.arguments.h as number, canvasHeight),
+        target.id
+      );
+    }
+    if (patch.op === "set_text_autofit") {
+      return setTextAutofit(
+        shapeXml,
+        patch.arguments.fontScalePercent as number,
+        (patch.arguments.lineSpacingReductionPercent as number | undefined) ?? 0
+      );
+    }
+    return shrinkFontSizes(
+      shapeXml,
+      patch.arguments.scaleRatio as number,
+      (patch.arguments.minFontSizePt as number | undefined) ?? 10
+    );
+  });
+}
+
+function patchGroupChildXml(
+  slideXml: string,
+  patch: XrayPatch,
+  target: ArtifactShape,
+  canvasWidth: number,
+  canvasHeight: number
+): string {
+  const groupId = target.groupPath?.[0];
+  if (!groupId || (target.groupPath?.length ?? 0) !== 1) {
+    throw new Error("Only direct children of top-level groups can be patched.");
+  }
+  const groupIdPattern = new RegExp(`<p:cNvPr\\b[^>]*\\bid="${escapeRegExp(groupId)}"`);
+  const groupMatches = [...slideXml.matchAll(/<p:grpSp\b[^>]*>[\s\S]*?<\/p:grpSp>/g)]
+    .filter((match) => groupIdPattern.test(match[0]));
+  if (groupMatches.length !== 1) {
+    throw new Error(`Expected one writable group ${groupId}, found ${groupMatches.length}.`);
+  }
+  const groupXml = groupMatches[0]![0];
+  if ((groupXml.match(/<p:grpSp\b/g) ?? []).length !== 1) {
+    throw new Error(`UNSUPPORTED_NESTED_GROUP: Group ${groupId} contains nested groups.`);
+  }
+  const groupPr = groupXml.match(/<p:grpSpPr\b[^>]*>[\s\S]*?<\/p:grpSpPr>/)?.[0] ?? "";
+  const transform = groupPr.match(/<a:xfrm\b[^>]*>[\s\S]*?<\/a:xfrm>/)?.[0] ?? "";
+  const offX = numericAttribute(transform, "a:off", "x");
+  const offY = numericAttribute(transform, "a:off", "y");
+  const extW = numericAttribute(transform, "a:ext", "cx");
+  const extH = numericAttribute(transform, "a:ext", "cy");
+  const chX = numericAttribute(transform, "a:chOff", "x");
+  const chY = numericAttribute(transform, "a:chOff", "y");
+  const chW = numericAttribute(transform, "a:chExt", "cx");
+  const chH = numericAttribute(transform, "a:chExt", "cy");
+  if ([offX, offY, extW, extH, chX, chY, chW, chH].some((value) => value === undefined)
+    || extW! <= 0 || extH! <= 0 || chW! <= 0 || chH! <= 0) {
+    throw new Error("The target group has no complete valid transform.");
+  }
+
+  const patchedGroup = replaceShapeById(groupXml, target, (shapeXml) => {
+    const shapeX = numericAttribute(shapeXml, "a:off", "x");
+    const shapeY = numericAttribute(shapeXml, "a:off", "y");
+    const shapeW = numericAttribute(shapeXml, "a:ext", "cx");
+    const shapeH = numericAttribute(shapeXml, "a:ext", "cy");
+    if (shapeX === undefined || shapeY === undefined || shapeW === undefined || shapeH === undefined) {
+      throw new Error("The target group child has no complete valid transform.");
+    }
+    const coordinateSpace = patch.arguments.coordinateSpace;
+    if (patch.op === "move_group_child") {
+      const x = coordinateSpace === "slide"
+        ? (patch.arguments.x as number) * canvasWidth
+        : patch.arguments.x as number;
+      const y = coordinateSpace === "slide"
+        ? (patch.arguments.y as number) * canvasHeight
+        : patch.arguments.y as number;
+      const localX = coordinateSpace === "slide"
+        ? (x - offX!) * chW! / extW! + chX!
+        : x;
+      const localY = coordinateSpace === "slide"
+        ? (y - offY!) * chH! / extH! + chY!
+        : y;
+      return setShapeOffset(shapeXml, localX, localY, target.id);
+    }
+    const width = coordinateSpace === "slide"
+      ? (patch.arguments.w as number) * canvasWidth * chW! / extW!
+      : patch.arguments.w as number;
+    const height = coordinateSpace === "slide"
+      ? (patch.arguments.h as number) * canvasHeight * chH! / extH!
+      : patch.arguments.h as number;
+    return setShapeExtent(shapeXml, width, height, target.id);
+  });
+  return slideXml.replace(groupXml, patchedGroup);
+}
+
 function patchShapeXml(
   slideXml: string,
   patch: XrayPatch,
@@ -264,45 +619,10 @@ function patchShapeXml(
   canvasWidth: number,
   canvasHeight: number
 ): string {
-  const shapeId = rawShapeId(target.id);
-  const idPattern = new RegExp(`<p:cNvPr\\b[^>]*\\bid="${escapeRegExp(shapeId)}"`);
-  let matchedShapes = 0;
-  const shapePattern = /<p:sp\b[^>]*>[\s\S]*?<\/p:sp>/g;
-  const patched = slideXml.replace(shapePattern, (shapeXml) => {
-    if (!idPattern.test(shapeXml)) {
-      return shapeXml;
-    }
-    matchedShapes += 1;
-
-    if (patch.op === "move_shape") {
-      const x = emu(patch.arguments.x as number, canvasWidth);
-      const y = emu(patch.arguments.y as number, canvasHeight);
-      const withOffset = shapeXml.replace(
-        /<a:off\b[^>]*\/>/,
-        `<a:off x="${x}" y="${y}"/>`
-      );
-      if (withOffset === shapeXml) {
-        throw new Error(`Shape ${target.id} has no writable offset.`);
-      }
-      return withOffset;
-    }
-
-    const width = emu(patch.arguments.w as number, canvasWidth);
-    const height = emu(patch.arguments.h as number, canvasHeight);
-    const withExtent = shapeXml.replace(
-      /<a:ext\b[^>]*\/>/,
-      `<a:ext cx="${width}" cy="${height}"/>`
-    );
-    if (withExtent === shapeXml) {
-      throw new Error(`Shape ${target.id} has no writable extent.`);
-    }
-    return withExtent;
-  });
-
-  if (matchedShapes !== 1) {
-    throw new Error(`Expected one writable shape for ${target.id}, found ${matchedShapes}.`);
+  if (patch.op === "move_group_child" || patch.op === "resize_group_child") {
+    return patchGroupChildXml(slideXml, patch, target, canvasWidth, canvasHeight);
   }
-  return patched;
+  return patchTopLevelShapeXml(slideXml, patch, target, canvasWidth, canvasHeight);
 }
 
 async function atomicReplace(targetPath: string, bytes: Uint8Array, signal?: AbortSignal): Promise<void> {

@@ -4,7 +4,7 @@
 
 A monorepo of VS Code extensions, CLIs, and MCP servers that let AI observe, validate, and revise the artifacts it generates or edits.
 
-The first published product is **SLIDEX-RAY**. Version 0.1 established read-only PPTX scanning. The v0.2 release candidate adds hash-validated shape position and size patches, snapshot restoration, rescan, diff, rollback, CLI/MCP controls, and a VS Code Quick Fix for safe-margin findings.
+The first published product is **SLIDEX-RAY**. Version 0.1 established read-only PPTX scanning. Version 0.2 added hash-validated shape position and size patches, snapshot restoration, rescan, diff, rollback, CLI/MCP controls, and a VS Code Quick Fix. Version 0.3 extends that boundary to direct group-child geometry and bounded typography fitting.
 
 ## Repository Structure
 
@@ -33,13 +33,13 @@ Each phase has a specific role:
 - `rollback`: Restore the previous state when regression or expansion is detected.
 - `converge`: Stop when critical findings reach zero or the retry or human-review boundary is reached.
 
-Version 0.1 exposed `scan` and `diff`. The v0.2 candidate adds `apply`, explicit rollback, and a one-attempt `heal` path within a domain-specific operation allowlist.
+Version 0.1 exposed `scan` and `diff`. Version 0.2 added `apply`, explicit rollback, and a one-attempt `heal` path. Version 0.3 keeps the same lifecycle while adding direct group-child geometry and bounded typography operations.
 
 ## Initial Product Lineup
 
 | Product | Target | Status |
 | --- | --- | --- |
-| SLIDEX-RAY | `.pptx` | v0.2 release candidate |
+| SLIDEX-RAY | `.pptx` | v0.3 |
 | SHEET-X-RAY | `.xlsx`, CSV | v0.1 extension release candidate |
 | DOC-X-RAY | `.docx`, Markdown; PDF planned | v0.1 extension release candidate |
 | PIPE-X-RAY | GitHub Actions | v0.1 extension release candidate |

@@ -80,7 +80,7 @@ function toolDefinitions(): unknown[] {
     },
     {
       name: "slidex_apply_patch",
-      description: "Validate and apply one bounded PPTX geometry patch set, then rescan and roll back on regression.",
+      description: "Validate and apply bounded PPTX geometry or typography patches, then rescan and roll back on regression.",
       inputSchema: {
         type: "object",
         required: ["baseReportPath", "patchSetPath"],
@@ -221,7 +221,7 @@ input.on("line", async (line: string) => {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "slidex-ray", version: "0.2.0" }
+          serverInfo: { name: "slidex-ray", version: "0.3.0" }
         }
       });
       return;

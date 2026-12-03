@@ -4,7 +4,7 @@
 
 AIが生成・編集した成果物を、AI自身が観測・検証・再修正できる形に変換するVS Code拡張・CLI・MCPのモノレポである。
 
-最初の公開対象は **SLIDEX-RAY** とする。v0.1でread-onlyのPPTX scanを公開した。v0.2 release candidateでは、hash検証付きのshape位置・サイズPatch、snapshot復元、再scan、diff、rollback、CLI/MCP操作、safe margin Quick Fixを追加する。
+最初の公開対象は **SLIDEX-RAY** とする。v0.1でread-onlyのPPTX scanを公開した。v0.2では、hash検証付きのshape位置・サイズPatch、snapshot復元、再scan、diff、rollback、CLI/MCP操作、safe margin Quick Fixを追加した。v0.3では、トップレベルgroup直下のchild geometryと、限定されたtypography調整へ安全な変更範囲を広げた。
 
 ## リポジトリ構成
 
@@ -33,13 +33,13 @@ scan -> observe -> plan -> apply -> rescan -> diff -> rollback | converge
 - `rollback`: 回帰や膨張が判定された場合に直前状態へ戻す。
 - `converge`: 重大異常がゼロ、または最大試行回数・人間確認条件へ到達する。
 
-v0.1は `scan` と `diff` を公開した。v0.2 release candidateでは、対象別のoperation allowlist内で`apply`、明示的なrollback、1回だけの`heal`を追加する。
+v0.1は `scan` と `diff` を公開した。v0.2では、対象別のoperation allowlist内で`apply`、明示的なrollback、1回だけの`heal`を追加した。v0.3では、同じlifecycleを保ちながらgroup直下childのgeometryとtypography operationを追加した。
 
 ## 初期ラインナップ
 
 | 名称 | 対象 | 状態 |
 | --- | --- | --- |
-| SLIDEX-RAY | `.pptx` | v0.2 release candidate |
+| SLIDEX-RAY | `.pptx` | v0.3 |
 | SHEET-X-RAY | `.xlsx`, CSV | v0.1 extension release candidate |
 | DOC-X-RAY | `.docx`, Markdown; PDF計画中 | v0.1 extension release candidate |
 | PIPE-X-RAY | GitHub Actions | v0.1 extension release candidate |
