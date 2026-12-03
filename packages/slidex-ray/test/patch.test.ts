@@ -273,3 +273,155 @@ test("rejects unsafe patch contracts without changing the PPTX", async () => {
     await rm(temporary, { recursive: true, force: true });
   }
 });
+
+test("repairs a direct group child in a scaled local coordinate system", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-group-patch-"));
+  try {
+    const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
+    const baseScan = await scanPptx(targetPath, { includeHidden: true });
+    const anomaly = baseScan.anomalies.find((candidate) => candidate.code === "GROUP_CHILD_OVERFLOW");
+    const target = baseScan.units.flatMap((unit) => unit.shapes)
+      .find((shape) => (shape.groupPath?.length ?? 0) === 1 && anomaly?.targetIds.includes(shape.id));
+    assert.ok(anomaly);
+    assert.ok(target);
+    const localW = Number(target.metrics?.localWEmu);
+    const localH = Number(target.metrics?.localHEmu);
+    const chX = Number(target.metrics?.groupChXEmu);
+    const chY = Number(target.metrics?.groupChYEmu);
+    const chW = Number(target.metrics?.groupChWEmu);
+    const chH = Number(target.metrics?.groupChHEmu);
+    const nextX = chX + Math.max(0, chW - localW - 12_700);
+    const nextY = chY + Math.max(0, chH - localH - 12_700);
+    const patchSet = patchFor(targetPath, baseScan.targetHash, {
+      anomalyId: anomaly.id,
+      op: "move_group_child",
+      unitIndex: anomaly.unitIndex,
+      targetId: target.id,
+      arguments: { coordinateSpace: "group_local", x: nextX, y: nextY }
+    });
+    assert.equal(validateSlidePatchSet(baseScan, patchSet).valid, true);
+
+    const result = await applySlidePatchSet(baseScan, patchSet, { includeHidden: true });
+    assert.equal(result.status, "applied", result.reason);
+    assert.equal(result.verificationScan?.anomalies.some((candidate) => (
+      candidate.code === "GROUP_CHILD_OVERFLOW" && candidate.targetIds.includes(target.id)
+    )), false);
+    const files = unzipSync(await readFile(targetPath)) as Record<string, Uint8Array>;
+    const childXml = shapeXml(files, "ppt/slides/slide3.xml", "21");
+    assert.match(childXml ?? "", new RegExp(`<a:off x="${nextX}" y="${nextY}"/>`));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("resizes a group child from normalized slide dimensions", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-group-resize-"));
+  try {
+    const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
+    const baseScan = await scanPptx(targetPath, { includeHidden: true });
+    const anomaly = baseScan.anomalies.find((candidate) => candidate.code === "GROUP_CHILD_OVERFLOW");
+    const target = baseScan.units.flatMap((unit) => unit.shapes)
+      .find((shape) => (shape.groupPath?.length ?? 0) === 1 && anomaly?.targetIds.includes(shape.id));
+    assert.ok(anomaly);
+    assert.ok(target);
+    const patchSet = patchFor(targetPath, baseScan.targetHash, {
+      anomalyId: anomaly.id,
+      op: "resize_group_child",
+      unitIndex: anomaly.unitIndex,
+      targetId: target.id,
+      arguments: { coordinateSpace: "slide", w: 0.04, h: 0.05 }
+    });
+    assert.equal(validateSlidePatchSet(baseScan, patchSet).valid, true);
+
+    const result = await applySlidePatchSet(baseScan, patchSet, { includeHidden: true });
+    assert.equal(result.status, "applied", result.reason);
+    const files = unzipSync(await readFile(targetPath)) as Record<string, Uint8Array>;
+    const childXml = shapeXml(files, "ppt/slides/slide3.xml", "21");
+    const expectedWidth = Math.round(0.04 * baseScan.canvas!.width / 2);
+    const expectedHeight = Math.round(0.05 * baseScan.canvas!.height / 2);
+    assert.match(childXml ?? "", new RegExp(`<a:ext cx="${expectedWidth}" cy="${expectedHeight}"/>`));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("adds normAutofit before extLst without changing text content", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-autofit-patch-"));
+  try {
+    const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
+    const baseScan = await scanPptx(targetPath, { includeHidden: true });
+    const anomaly = baseScan.anomalies.find((candidate) => candidate.code === "TEXT_BOX_OVERFLOW_ESTIMATED");
+    const unit = baseScan.units.find((candidate) => candidate.index === anomaly?.unitIndex);
+    const target = unit?.shapes.find((shape) => anomaly?.targetIds.includes(shape.id));
+    assert.ok(anomaly);
+    assert.ok(unit);
+    assert.ok(target);
+    const patchSet = patchFor(targetPath, baseScan.targetHash, {
+      anomalyId: anomaly.id,
+      op: "set_text_autofit",
+      unitIndex: unit.index,
+      targetId: target.id,
+      arguments: { fontScalePercent: 85, lineSpacingReductionPercent: 10 }
+    });
+
+    const result = await applySlidePatchSet(baseScan, patchSet, { includeHidden: true });
+    assert.equal(result.status, "applied", result.reason);
+    const files = unzipSync(await readFile(targetPath)) as Record<string, Uint8Array>;
+    const xml = shapeXml(files, unit.sourcePath, target.id.match(/-sh(.+)$/)?.[1] ?? "");
+    assert.ok(xml);
+    assert.match(xml, /<a:normAutofit fontScale="85000" lnSpcReduction="10000"\/><a:sp3d\/><a:extLst\/>/);
+    assert.doesNotMatch(xml, /<a:spAutoFit\/>/);
+    assert.equal(result.verificationScan?.units
+      .flatMap((candidate) => candidate.shapes)
+      .find((shape) => shape.id === target.id)?.text, target.text);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("shrinks explicit font sizes atomically in half-point increments", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-font-patch-"));
+  try {
+    const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
+    const baseScan = await scanPptx(targetPath, { includeHidden: true });
+    const anomaly = baseScan.anomalies.find((candidate) => candidate.code === "TEXT_BOX_OVERFLOW_ESTIMATED");
+    const unit = baseScan.units.find((candidate) => candidate.index === anomaly?.unitIndex);
+    const target = unit?.shapes.find((shape) => anomaly?.targetIds.includes(shape.id));
+    assert.ok(anomaly);
+    assert.ok(unit);
+    assert.ok(target);
+    const patchSet = patchFor(targetPath, baseScan.targetHash, {
+      anomalyId: anomaly.id,
+      op: "shrink_font_size",
+      unitIndex: unit.index,
+      targetId: target.id,
+      arguments: { scaleRatio: 0.85, minFontSizePt: 10 }
+    });
+
+    const result = await applySlidePatchSet(baseScan, patchSet, { includeHidden: true });
+    assert.equal(result.status, "applied", result.reason);
+    const files = unzipSync(await readFile(targetPath)) as Record<string, Uint8Array>;
+    const xml = shapeXml(files, unit.sourcePath, target.id.match(/-sh(.+)$/)?.[1] ?? "");
+    assert.ok(xml);
+    assert.doesNotMatch(xml, /sz="1800"/);
+    assert.match(xml, /sz="1550"/);
+
+    const bytesBeforeRejectedPatch = await readFile(targetPath);
+    const rejectedScan = result.verificationScan;
+    assert.ok(rejectedScan);
+    const nextAnomaly = rejectedScan.anomalies.find((candidate) => candidate.targetIds.includes(target.id));
+    assert.ok(nextAnomaly);
+    const rejectedPatch = patchFor(targetPath, rejectedScan.targetHash, {
+      anomalyId: nextAnomaly.id,
+      op: "shrink_font_size",
+      unitIndex: unit.index,
+      targetId: target.id,
+      arguments: { scaleRatio: 0.75, minFontSizePt: 14 }
+    });
+    const rejected = await applySlidePatchSet(rejectedScan, rejectedPatch, { includeHidden: true });
+    assert.notEqual(rejected.status, "applied");
+    assert.deepEqual(await readFile(targetPath), bytesBeforeRejectedPatch);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});

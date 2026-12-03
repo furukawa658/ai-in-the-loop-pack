@@ -32,6 +32,7 @@ interface ParentGroup {
   id: string;
   name: string;
   box: NormalizedBox;
+  transform: GroupTransform;
 }
 
 interface InternalShape extends ArtifactShape {
@@ -411,7 +412,22 @@ function createShape(
       paragraphCount: text.paragraphs,
       fontSizePt: round4(text.fontSizePt),
       estimatedLinesNeeded,
-      capacityLines
+      capacityLines,
+      ...(parentGroup ? {
+        localXEmu: localX,
+        localYEmu: localY,
+        localWEmu: localW,
+        localHEmu: localH,
+        groupXEmu: parentGroup.transform.x,
+        groupYEmu: parentGroup.transform.y,
+        groupWEmu: parentGroup.transform.w,
+        groupHEmu: parentGroup.transform.h,
+        groupChXEmu: parentGroup.transform.chX,
+        groupChYEmu: parentGroup.transform.chY,
+        groupChWEmu: parentGroup.transform.chW,
+        groupChHEmu: parentGroup.transform.chH,
+        parentGroupId: parentGroup.id
+      } : {})
     },
     xEmu: global.x,
     yEmu: global.y,
@@ -469,7 +485,8 @@ function collectShapes(
     const nextParent: ParentGroup = {
       id: `s${slideIndex}-grp${nextContext.groupPath.join(".")}`,
       name,
-      box: groupBox
+      box: groupBox,
+      transform: nextContext
     };
     collectShapes(group, slideIndex, canvasWidth, canvasHeight, nextContext, nextParent, output, sequence);
   }
