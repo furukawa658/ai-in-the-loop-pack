@@ -2,36 +2,98 @@
   "name": "pipe-xray",
   "displayName": "PIPE-X-RAY",
   "description": "Read-only GitHub Actions workflow scanner with CLI, MCP, and VS Code diagnostics.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
-  "repository": { "type": "git", "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
   "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack#readme",
-  "bugs": { "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues" },
-  "engines": { "vscode": "^1.102.0" },
-  "categories": ["AI", "Testing", "Other"],
-  "keywords": ["github-actions", "ci", "workflow", "yaml", "mcp", "ai", "xray"],
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": [
+    "AI",
+    "Testing",
+    "Other"
+  ],
+  "keywords": [
+    "github-actions",
+    "ci",
+    "workflow",
+    "yaml",
+    "mcp",
+    "ai",
+    "xray"
+  ],
   "icon": "media/pipe-xray.jpg",
   "main": "./dist/extension.cjs",
-  "extensionKind": ["workspace"],
-  "capabilities": { "untrustedWorkspaces": { "supported": false } },
-  "activationEvents": ["onStartupFinished", "onMcpServerDefinitionProvider:pipe-xray.local"],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onMcpServerDefinitionProvider:pipe-xray.local"
+  ],
   "contributes": {
     "commands": [
-      { "command": "pipeXray.scanActive", "title": "PIPE-X-RAY: Scan Active Workflow" },
-      { "command": "pipeXray.scanWorkspace", "title": "PIPE-X-RAY: Scan Workspace" },
-      { "command": "pipeXray.copyAiReport", "title": "PIPE-X-RAY: Copy AI Report" },
-      { "command": "pipeXray.saveAiReport", "title": "PIPE-X-RAY: Save AI Report" }
+      {
+        "command": "pipeXray.scanActive",
+        "title": "PIPE-X-RAY: Scan Active Workflow"
+      },
+      {
+        "command": "pipeXray.scanWorkspace",
+        "title": "PIPE-X-RAY: Scan Workspace"
+      },
+      {
+        "command": "pipeXray.showWorkflowGraph",
+        "title": "PIPE-X-RAY: Show Workflow Graph"
+      },
+      {
+        "command": "pipeXray.copyAiReport",
+        "title": "PIPE-X-RAY: Copy AI Report"
+      },
+      {
+        "command": "pipeXray.saveAiReport",
+        "title": "PIPE-X-RAY: Save AI Report"
+      },
+      {
+        "command": "pipeXray.copyMcpConfig",
+        "title": "PIPE-X-RAY: Copy MCP Configuration"
+      }
     ],
     "mcpServerDefinitionProviders": [
-      { "id": "pipe-xray.local", "label": "PIPE-X-RAY local GitHub Actions scanner" }
+      {
+        "id": "pipe-xray.local",
+        "label": "PIPE-X-RAY local GitHub Actions scanner"
+      }
     ],
     "configuration": {
       "title": "PIPE-X-RAY",
       "properties": {
-        "pipeXray.autoScanOnSave": { "type": "boolean", "default": true, "scope": "resource", "description": "Scan a changed workflow when it is saved." },
-        "pipeXray.maxBytes": { "type": "number", "default": 2097152, "minimum": 1, "scope": "resource", "description": "Maximum workflow file size in bytes." }
+        "pipeXray.autoScanOnSave": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Scan a changed workflow when it is saved."
+        },
+        "pipeXray.maxBytes": {
+          "type": "number",
+          "default": 2097152,
+          "minimum": 1,
+          "scope": "resource",
+          "description": "Maximum workflow file size in bytes."
+        }
       }
     }
   },

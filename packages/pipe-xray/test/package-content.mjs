@@ -26,7 +26,7 @@ function jpegSize(bytes) {
 
 const files = unzipSync(await readFile(path.resolve(vsixPath)));
 const names = Object.keys(files).map((name) => name.toLowerCase());
-for (const required of ["extension.vsixmanifest", "extension/package.json", "extension/readme.md", "extension/readme.ja.md", "extension/license.txt", "extension/dist/extension.cjs", "extension/dist/mcp.cjs", "extension/dist/cli.cjs", "extension/media/pipe-xray.jpg"]) {
+for (const required of ["extension.vsixmanifest", "extension/package.json", "extension/readme.md", "extension/readme.ja.md", "extension/license.txt", "extension/dist/extension.cjs", "extension/dist/mcp.cjs", "extension/dist/cli.cjs", "extension/media/pipe-xray.jpg", "extension/media/pipe-xray-overview.png"]) {
   assert.ok(names.includes(required), `Missing ${required}`);
 }
 for (const prefix of ["extension/src/", "extension/test/", "extension/dist-ts/", "extension/node_modules/"]) {
@@ -37,8 +37,10 @@ assert.ok(iconDimensions.width <= 1024 && iconDimensions.height <= 1024);
 const manifest = JSON.parse(strFromU8(files["extension/package.json"]));
 assert.equal(manifest.name, "pipe-xray");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.1.0");
+assert.equal(manifest.version, "0.2.0");
 assert.equal(manifest.main, "./dist/extension.cjs");
 assert.ok(manifest.contributes.commands.some((item) => item.command === "pipeXray.scanActive"));
+assert.ok(manifest.contributes.commands.some((item) => item.command === "pipeXray.showWorkflowGraph"));
+assert.ok(manifest.contributes.commands.some((item) => item.command === "pipeXray.copyMcpConfig"));
 assert.ok(manifest.contributes.mcpServerDefinitionProviders.some((item) => item.id === "pipe-xray.local"));
 console.log(JSON.stringify({ vsixPath, entryCount: names.length, version: manifest.version, iconDimensions }, null, 2));

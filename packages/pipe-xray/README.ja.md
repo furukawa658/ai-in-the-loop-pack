@@ -2,38 +2,71 @@
 
 [English version](README.md)
 
-PIPE-X-RAYはGitHub Actionsをread-onlyでscanし、workflow、job、step、dependency、matrix、environment、outputを安定した構造IDへ変換して、CLIとstdio MCPで返す。
+PIPE-X-RAYは、GitHub Actions workflowをread-onlyで解析し、workflow・job・step・dependency・matrix・environment・outputを安定した構造IDへ変換する。検出結果はVS Code、CLI、SARIF、stdio MCPから利用できる。
+
+![PIPE-X-RAYのProblemsとworkflow graph](media/pipe-xray-overview.png)
 
 ## 検出対象
 
-- 不正な`needs`参照とworkflow DAG cycle。
-- commit SHAへ固定されていないthird-party action。
-- workflow/jobの`write-all` permission。
-- 存在しないlocal action・reusable workflow。
-- cache key欠落とdependency入力から導出されないkey。
-- `timeout-minutes`未指定job。
+- `run`へ直接展開した信頼できないevent式（`PIPEX-SEC-001`）。
+- `pull_request_target`での信頼できないPR head checkout（`PIPEX-SEC-002`）。
+- `secrets: inherit`の過剰継承（`PIPEX-SEC-003`）とsecretの直接展開（`PIPEX-SEC-005`）。
+- 外部起動可能workflowでのself-hosted runner（`PIPEX-SEC-004`）。
+- 非推奨runner imageと古い公式Action major（`PIPEX-OPS-001`）。
+- 不正な`needs`、DAG cycle、SHA未固定Action、`write-all`、local path欠落、cache key、timeout欠落。
 
-## VS Codeコマンド
+## VS Code
+
+- active workflowまたはworkspace全体をscanする。
+- YAMLの正確な行・列をProblemsへ表示する。
+- timeout欠落、`write-all`、非推奨runnerへ明示選択のQuick Fixを適用する。
+- job依存関係graphを表示する。
+- 制約、位置、evidence、CWE、修復方針を含むAI reportをcopyする。
+- VS CodeやClaude Desktopなどで使えるMCP設定をcopyする。
+
+コマンドは次のとおりである。
 
 - `PIPE-X-RAY: Scan Active Workflow`
 - `PIPE-X-RAY: Scan Workspace`
+- `PIPE-X-RAY: Show Workflow Graph`
 - `PIPE-X-RAY: Copy AI Report`
 - `PIPE-X-RAY: Save AI Report`
+- `PIPE-X-RAY: Copy MCP Configuration`
 
-findingはVS Code Problemsへ表示する。workflow保存時のscanとstdio MCP server公開をlocalだけで行い、GitHub Actionsの実行・通信は行わない。
+直後のstepにある規則を抑制する場合は次のcommentを使う。
+
+```yaml
+# pipexray-ignore: PIPEX-SEC-001
+- run: echo "${{ github.event.issue.title }}"
+```
+
+projectごとのrule有効化とseverityは`.pipexray.yml`で設定する。
+
+```yaml
+rules:
+  PIPEX-SEC-001:
+    severity: error
+  PIPEX-SEC-004: false
+```
 
 ## CLI
 
 ```powershell
 node dist/cli.cjs scan .\.github\workflows\ci.yml --workspace .
-node dist/cli.cjs diff .\before.json .\after.json
+node dist/cli.cjs scan .\.github\workflows\ci.yml --workspace . --format sarif --json report.sarif
+node dist/cli.cjs diff .\before.json .\after.json --fail-on-regressed
 ```
 
-MCP toolは`pipex_scan`、`pipex_scan_workspace`、`pipex_diff_scans`。
+MCP toolは次のとおりである。
+
+- `pipex_scan`、`pipex_scan_workspace`: networkを使わずworkflowをscanする。
+- `pipex_diff_scans`: 保存済みreportを比較する。
+- `pipex_explain_rule`: ruleの危険性、attack path、CWE、最小修正を返す。
+- `pipex_trace_dependency`: 指定jobの上流・下流だけを返す。
 
 ## 安全性
 
-local static analysisだけを実行する。workflow実行、GitHub Actionsへの通信、secret解決、YAML変更、provider移行は行わない。不正・過大YAMLは元fileを変更せず拒否する。
+local static analysisだけを実行する。workflow実行、GitHub Actionsへの通信、secret解決、provider移行は行わない。scan中にYAMLを変更しない。Quick Fixも利用者が明示的に選んだときだけYAMLを変更する。YAML不正やsize上限超過はsourceを変更せず拒否する。
 
 ## Source
 
