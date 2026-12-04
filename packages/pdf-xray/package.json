@@ -2,36 +2,107 @@
   "name": "pdf-xray",
   "displayName": "PDF-X-RAY",
   "description": "AI-agent-ready PDF structure, font, layout, link, and metadata scanner with bounded blank-page and metadata repairs.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
-  "repository": { "type": "git", "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
   "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack#readme",
-  "bugs": { "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues" },
-  "engines": { "vscode": "^1.102.0" },
-  "categories": ["AI", "Linters", "Testing"],
-  "keywords": ["pdf", "pdf linter", "pdf validator", "fonts", "layout", "dpi", "mcp", "copilot", "ai-agent", "self-healing", "document", "xray"],
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": [
+    "AI",
+    "Linters",
+    "Testing"
+  ],
+  "keywords": [
+    "pdf",
+    "pdf linter",
+    "pdf validator",
+    "fonts",
+    "layout",
+    "dpi",
+    "mcp",
+    "copilot",
+    "ai-agent",
+    "self-healing",
+    "document",
+    "xray"
+  ],
   "icon": "media/pdf-xray.jpg",
   "main": "./dist/extension.cjs",
-  "extensionKind": ["workspace"],
-  "capabilities": { "untrustedWorkspaces": { "supported": false } },
-  "activationEvents": ["onStartupFinished", "onMcpServerDefinitionProvider:pdf-xray.local"],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onMcpServerDefinitionProvider:pdf-xray.local"
+  ],
   "contributes": {
     "commands": [
-      { "command": "pdfXray.scanActive", "title": "PDF-X-RAY: Scan Active PDF" },
-      { "command": "pdfXray.scanWorkspace", "title": "PDF-X-RAY: Scan Workspace" },
-      { "command": "pdfXray.repairActive", "title": "PDF-X-RAY: Apply Safe Repairs" },
-      { "command": "pdfXray.copyAiReport", "title": "PDF-X-RAY: Copy AI Report" },
-      { "command": "pdfXray.saveAiReport", "title": "PDF-X-RAY: Save AI Report" }
+      {
+        "command": "pdfXray.scanActive",
+        "title": "PDF-X-RAY: Scan Active PDF"
+      },
+      {
+        "command": "pdfXray.scanWorkspace",
+        "title": "PDF-X-RAY: Scan Workspace"
+      },
+      {
+        "command": "pdfXray.repairActive",
+        "title": "PDF-X-RAY: Apply Safe Repairs"
+      },
+      {
+        "command": "pdfXray.copyAiReport",
+        "title": "PDF-X-RAY: Copy AI Report"
+      },
+      {
+        "command": "pdfXray.saveAiReport",
+        "title": "PDF-X-RAY: Save AI Report"
+      }
     ],
-    "mcpServerDefinitionProviders": [{ "id": "pdf-xray.local", "label": "PDF-X-RAY local PDF scanner" }],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "pdf-xray.local",
+        "label": "PDF-X-RAY local PDF scanner"
+      }
+    ],
     "configuration": {
       "title": "PDF-X-RAY",
       "properties": {
-        "pdfXray.maxBytes": { "type": "number", "default": 67108864, "minimum": 1, "scope": "resource", "description": "Maximum PDF file size in bytes." },
-        "pdfXray.minEffectiveDpi": { "type": "number", "default": 110, "minimum": 1, "scope": "resource", "description": "Minimum effective DPI for detected raster images." },
-        "pdfXray.safeMarginPt": { "type": "number", "default": 18, "minimum": 0, "scope": "resource", "description": "Safe page margin in points used by text clipping heuristics." }
+        "pdfXray.maxBytes": {
+          "type": "number",
+          "default": 67108864,
+          "minimum": 1,
+          "scope": "resource",
+          "description": "Maximum PDF file size in bytes."
+        },
+        "pdfXray.minEffectiveDpi": {
+          "type": "number",
+          "default": 110,
+          "minimum": 1,
+          "scope": "resource",
+          "description": "Minimum effective DPI for detected raster images."
+        },
+        "pdfXray.safeMarginPt": {
+          "type": "number",
+          "default": 18,
+          "minimum": 0,
+          "scope": "resource",
+          "description": "Safe page margin in points used by text clipping heuristics."
+        }
       }
     }
   },
@@ -41,6 +112,15 @@
     "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js && npm run build && node test/transport.mjs",
     "package": "npm run build && vsce package --no-dependencies"
   },
-  "dependencies": { "@ai-in-the-loop/xray-core": "0.1.0", "pdf-lib": "^1.17.1" },
-  "devDependencies": { "@types/node": "^24.0.0", "@types/vscode": "^1.102.0", "@vscode/vsce": "^3.6.0", "esbuild": "^0.25.0", "typescript": "^5.9.0" }
+  "dependencies": {
+    "@ai-in-the-loop/xray-core": "0.1.0",
+    "pdf-lib": "^1.17.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
 }

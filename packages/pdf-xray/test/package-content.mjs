@@ -8,9 +8,25 @@ const files = unzipSync(await readFile(path.resolve(vsixPath)));
 const names = Object.keys(files).map((name) => name.toLowerCase());
 for (const required of ["extension.vsixmanifest", "extension/package.json", "extension/readme.md", "extension/readme.ja.md", "extension/license.txt", "extension/dist/extension.cjs", "extension/dist/mcp.cjs", "extension/dist/cli.cjs", "extension/media/pdf-xray.jpg"]) assert.ok(names.includes(required), `Missing ${required}`);
 for (const prefix of ["extension/src/", "extension/test/", "extension/dist-ts/", "extension/node_modules/"]) assert.equal(names.some((name) => name.startsWith(prefix)), false, `Forbidden ${prefix}`);
+const icon = files["extension/media/pdf-xray.jpg"];
+let iconWidth;
+let iconHeight;
+const readUInt16BE = (offset) => icon[offset] * 256 + icon[offset + 1];
+for (let offset = 2; offset < icon.length - 9;) {
+  while (offset < icon.length && icon[offset] !== 0xff) offset += 1;
+  const marker = icon[offset + 1];
+  if (marker === 0xc0 || marker === 0xc2) {
+    iconHeight = readUInt16BE(offset + 5);
+    iconWidth = readUInt16BE(offset + 7);
+    break;
+  }
+  const length = readUInt16BE(offset + 2);
+  offset += length + 2;
+}
+assert.ok(iconWidth <= 1024 && iconHeight <= 1024, `Icon exceeds 1024x1024: ${iconWidth}x${iconHeight}`);
 const manifest = JSON.parse(strFromU8(files["extension/package.json"]));
 assert.equal(manifest.name, "pdf-xray");
 assert.equal(manifest.publisher, "ShunsukeF");
 assert.ok(manifest.contributes.commands.some((item) => item.command === "pdfXray.repairActive"));
 assert.ok(manifest.contributes.mcpServerDefinitionProviders.some((item) => item.id === "pdf-xray.local"));
-console.log(JSON.stringify({ vsixPath, entryCount: names.length, version: manifest.version }, null, 2));
+console.log(JSON.stringify({ vsixPath, entryCount: names.length, version: manifest.version, iconDimensions: { width: iconWidth, height: iconHeight } }, null, 2));
