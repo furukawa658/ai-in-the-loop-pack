@@ -6,17 +6,19 @@
 
 [Japanese version](README.ja.md)
 
-**Linter, validator, and MCP extension pack for AI-generated PowerPoint, Excel, Word, Markdown, and GitHub Actions files.**
+**Linter, validator, and MCP extension pack for AI-generated presentations, spreadsheets, documents, PDFs, diagrams, and GitHub Actions workflows.**
 
 Stop manually checking artifacts after an AI agent creates or edits them. AI-IN-THE-LOOP PACK provides deterministic scans, VS Code Problems, structured findings, and bounded repair workflows for common silent defects.
 
 ## Why use AI-IN-THE-LOOP PACK?
 
-AI agents can generate `.pptx`, `.xlsx`, `.csv`, `.docx`, Markdown, and GitHub Actions `.yml` files quickly. They can still introduce defects that look correct at first glance:
+AI agents can generate `.pptx`, `.xlsx`, `.csv`, `.docx`, Markdown, PDF, Mermaid, SVG, and GitHub Actions `.yml` files quickly. They can still introduce defects that look correct at first glance:
 
 - PowerPoint elements overlap, overflow, or move outside safe margins.
 - Excel formulas contain broken references, cycles, merge hazards, or clipping.
 - Word and Markdown documents contain broken links, invalid relationships, or unstable structures.
+- PDFs contain unembedded fonts, blank pages, local links, exposed metadata, or low-DPI image placement.
+- Mermaid and SVG diagrams contain invalid labels, duplicate node IDs, dense flows, or text-boundary defects.
 - GitHub Actions workflows contain unsafe permissions, unpinned dependencies, invalid paths, or missing timeout controls.
 
 The pack closes the generation-and-verification loop:
@@ -36,7 +38,7 @@ X-ray rescan -> resolved, remaining, or regressed findings
 
 ## Included extensions
 
-Installing this pack installs all four published X-ray extensions.
+Installing this pack installs all six X-ray extensions.
 
 | Extension | Target formats | Main checks |
 | --- | --- | --- |
@@ -44,6 +46,8 @@ Installing this pack installs all four published X-ray extensions.
 | [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `.xlsx`, `.csv` | Validates formulas, references, cycles, merged-cell hazards, and spreadsheet clipping risks with read-only scans. |
 | [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `.docx`, `.md` | Validates document structure, links, tables, list numbering, relationships, headers, footers, images, and OpenXML boundaries. |
 | [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | `.yml`, `.yaml` | Checks GitHub Actions dependencies, permissions, pinning, paths, caches, timeouts, jobs, and workflow structure without running the workflow. |
+| [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `.pdf` | Checks font embedding, text boundaries, blank pages, local links, metadata, and effective image DPI. Applies bounded blank-page and metadata repairs. |
+| [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `.mmd`, `.mermaid`, `.md`, `.svg` | Checks Mermaid labels and identities, dense flows, SVG text boundaries, and label collisions. Applies bounded Mermaid source repairs. |
 
 ## Built for AI agents and developers
 
@@ -63,7 +67,7 @@ Installing this pack installs all four published X-ray extensions.
 ext install ShunsukeF.ai-in-the-loop-pack
 ```
 
-4. Open a supported `.pptx`, `.xlsx`, `.csv`, `.docx`, `.md`, `.yml`, or `.yaml` file.
+4. Open a supported `.pptx`, `.xlsx`, `.csv`, `.docx`, `.md`, `.pdf`, `.mmd`, `.mermaid`, `.svg`, `.yml`, or `.yaml` file.
 5. Run the relevant X-ray scan command or save the file when automatic scanning is enabled.
 6. Review findings in **Problems**, let the AI agent apply a targeted correction, and rescan to verify the result.
 
@@ -77,12 +81,16 @@ Standalone MCP clients can launch the bundled server documented on each extensio
 - SHEET-X-RAY for workbook and CSV scan, workspace scan, and report diff tools.
 - DOC-X-RAY for Markdown and Word document structure scan and report tools.
 - PIPE-X-RAY for GitHub Actions workflow analysis tools.
+- PDF-X-RAY for PDF scan, bounded repair, workspace scan, and report diff tools.
+- DIAGRAM-X-RAY for Mermaid and SVG scan, bounded source repair, workspace scan, and report diff tools.
 
 ## Typical use cases
 
 - Validate AI-generated presentation layouts before distributing a deck.
 - Check generated spreadsheet formulas and references before business review.
 - Verify AI-edited Word or Markdown structure without mutating the source document.
+- Detect PDF font, page, link, metadata, and image-quality defects before distribution.
+- Validate generated Mermaid and SVG structure before embedding diagrams in a deliverable.
 - Gate generated GitHub Actions workflows before merge without executing them.
 - Give GitHub Copilot or another MCP-capable agent deterministic evidence for its next correction.
 

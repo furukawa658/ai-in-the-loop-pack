@@ -6,17 +6,19 @@
 
 [English version](README.md)
 
-**AIが生成したPowerPoint、Excel、Word、Markdown、GitHub Actionsを検証するためのリンター、バリデーター、MCP拡張パックである。**
+**AIが生成したプレゼンテーション、表計算、文書、PDF、図、GitHub Actionsを検証するリンター、バリデーター、MCP拡張パックである。**
 
 AIエージェントが成果物を作成・編集した後の確認作業を、目視だけに任せない。AI-IN-THE-LOOP PACKは、確定的なスキャン、VS Codeの問題表示、構造化された検出結果、対象を限定した修正フローをまとめて提供する。
 
 ## このパックを使う理由
 
-AIエージェントは、`.pptx`、`.xlsx`、`.csv`、`.docx`、Markdown、GitHub Actionsの`.yml`ファイルを短時間で生成できる。しかし、一見正しく見える成果物へ次の不具合が混入する場合がある。
+AIエージェントは、`.pptx`、`.xlsx`、`.csv`、`.docx`、Markdown、PDF、Mermaid、SVG、GitHub Actionsの`.yml`ファイルを短時間で生成できる。しかし、一見正しく見える成果物へ次の不具合が混入する場合がある。
 
 - PowerPointの要素が重なる、はみ出す、または安全余白から外れる。
 - Excelの数式に参照切れ、循環参照、結合セルのリスク、文字切れがある。
 - WordとMarkdownの文書にリンク切れ、無効なリレーション、構造の不整合がある。
+- PDFに未埋め込みフォント、白紙ページ、ローカルリンク、個人メタデータ、低DPI画像がある。
+- Mermaid・SVGに不正なラベル、重複ノードID、過密なフロー、文字境界の不具合がある。
 - GitHub Actionsに過剰な権限、固定されていない依存関係、不正なパス、タイムアウト不足がある。
 
 このパックは、生成と検証を次のループでつなぐ。
@@ -36,7 +38,7 @@ X-ray再スキャン -> 解消・残存・回帰を分類する
 
 ## 収録拡張機能
 
-このパックをインストールすると、公開済みの次の4拡張機能がまとめて導入される。
+このパックをインストールすると、次の6拡張機能がまとめて導入される。
 
 | 拡張機能 | 対象形式 | 主な検証内容 |
 | --- | --- | --- |
@@ -44,6 +46,8 @@ X-ray再スキャン -> 解消・残存・回帰を分類する
 | [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `.xlsx`、`.csv` | 数式、参照、循環参照、結合セル、表計算の文字切れを読み取り専用で検証する。 |
 | [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `.docx`、`.md` | 文書構造、リンク、表、箇条書き番号、リレーション、ヘッダー、フッター、画像、OpenXMLの境界を検証する。 |
 | [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | `.yml`、`.yaml` | ワークフローを実行せず、GitHub Actionsの依存関係、権限、固定、パス、キャッシュ、タイムアウト、ジョブ構造を検証する。 |
+| [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `.pdf` | フォント埋め込み、文字境界、白紙ページ、ローカルリンク、メタデータ、画像の実効DPIを検証する。白紙ページとメタデータを限定修復する。 |
+| [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `.mmd`、`.mermaid`、`.md`、`.svg` | Mermaidラベル・ID、過密フロー、SVG文字境界、ラベル重なりを検証する。Mermaidソースを限定修復する。 |
 
 ## AIエージェントと開発者向けの機能
 
@@ -63,7 +67,7 @@ X-ray再スキャン -> 解消・残存・回帰を分類する
 ext install ShunsukeF.ai-in-the-loop-pack
 ```
 
-4. 対象の`.pptx`、`.xlsx`、`.csv`、`.docx`、`.md`、`.yml`、`.yaml`ファイルを開く。
+4. 対象の`.pptx`、`.xlsx`、`.csv`、`.docx`、`.md`、`.pdf`、`.mmd`、`.mermaid`、`.svg`、`.yml`、`.yaml`ファイルを開く。
 5. 対応するX-rayのスキャンコマンドを実行する。自動スキャンが有効ならファイル保存時にも実行される。
 6. **問題**パネルで結果を確認し、AIエージェントに対象を限定した修正を適用させ、再スキャンして確認する。
 
@@ -77,12 +81,16 @@ VS Codeでは、インストール済み拡張機能がローカルstdio MCPサ�
 - SHEET-X-RAY: Excel・CSVスキャン、ワークスペーススキャン、レポート差分
 - DOC-X-RAY: Markdown・Wordの構造スキャンとレポート
 - PIPE-X-RAY: GitHub Actionsワークフロー解析
+- PDF-X-RAY: PDFスキャン、限定修復、ワークスペーススキャン、レポート差分
+- DIAGRAM-X-RAY: Mermaid・SVGスキャン、限定ソース修復、ワークスペーススキャン、レポート差分
 
 ## 想定する利用場面
 
 - 配布前にAI生成したプレゼンテーションのレイアウトを検証する。
 - 業務レビュー前にAI生成した表計算の数式と参照を確認する。
 - 元ファイルを変更せず、AIが編集したWord・Markdownの構造を検証する。
+- 配布前にPDFのフォント、ページ、リンク、メタデータ、画像品質を検出する。
+- 生成図を文書へ埋め込む前にMermaid・SVGの構造を検証する。
 - マージ前にAI生成したGitHub Actionsを実行せずに静的検証する。
 - GitHub CopilotなどのMCP対応エージェントへ、次の修正に使う確定的な根拠を返す。
 
