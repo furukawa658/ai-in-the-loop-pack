@@ -1,62 +1,91 @@
 # AI-IN-THE-LOOP PACK
 
-[![Visual Studio Marketplace Version](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.ai-in-the-loop-pack?style=flat-square&label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
-[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.ai-in-the-loop-pack?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
-[![License](https://img.shields.io/github/license/furukawa658/ai-in-the-loop-pack?style=flat-square)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
+[![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+[![Visual Studio Marketplace Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
 [English version](README.md)
 
-**AIが生成・編集した成果物の確認作業を、手作業だけに任せない。** AI-IN-THE-LOOP PACKは、スライド、表計算、文書、CI/CDワークフローを静的解析し、検出結果を構造化して、根拠を確認できる修正へつなげるVS Code拡張機能パックである。
+**AIが生成したPowerPoint、Excel、Word、Markdown、GitHub Actionsを検証するためのリンター、バリデーター、MCP拡張パックである。**
 
-## このパックで解決する課題
+AIエージェントが成果物を作成・編集した後の確認作業を、目視だけに任せない。AI-IN-THE-LOOP PACKは、確定的なスキャン、VS Codeの問題表示、構造化された検出結果、対象を限定した修正フローをまとめて提供する。
 
-AIエージェントは、`.pptx`、`.xlsx`、`.csv`、`.docx`、Markdown、GitHub Actionsのファイルを短時間で作成できる。しかし、スライド要素の重なり、表計算の数式不備、OpenXMLの不整合、文書間リンクの欠落、過剰なCI権限など、目視では発見しにくい不具合が混入することがある。
+## このパックを使う理由
 
-このパックは、生成と確定的な検証を次のループでつなぐ。
+AIエージェントは、`.pptx`、`.xlsx`、`.csv`、`.docx`、Markdown、GitHub Actionsの`.yml`ファイルを短時間で生成できる。しかし、一見正しく見える成果物へ次の不具合が混入する場合がある。
+
+- PowerPointの要素が重なる、はみ出す、または安全余白から外れる。
+- Excelの数式に参照切れ、循環参照、結合セルのリスク、文字切れがある。
+- WordとMarkdownの文書にリンク切れ、無効なリレーション、構造の不整合がある。
+- GitHub Actionsに過剰な権限、固定されていない依存関係、不正なパス、タイムアウト不足がある。
+
+このパックは、生成と検証を次のループでつなぐ。
 
 ```text
 AIエージェントがファイルを生成・編集する
                   |
                   v
-X-rayがファイルをスキャン -> VS Codeの「問題」表示と構造化レポート
+X-rayスキャン -> VS Codeの「問題」表示と構造化結果
                   |
                   v
-AIエージェントが対象を限定した修正を適用する
+AIエージェントが対象を限定して修正する
                   |
                   v
-X-rayが再スキャンし、解消・残存・回帰を分類する
+X-ray再スキャン -> 解消・残存・回帰を分類する
 ```
 
-## 収録拡張機能（v0.4.0）
+## 収録拡張機能
 
-このパックをインストールすると、次の公開済みX-ray拡張機能がまとめて導入される。
+このパックをインストールすると、公開済みの次の4拡張機能がまとめて導入される。
 
-| 拡張機能 | 対象形式 | 検出・修正する内容 |
+| 拡張機能 | 対象形式 | 主な検証内容 |
 | --- | --- | --- |
-| [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | `.pptx` | レイアウトのはみ出し、重なり、ずれ、安全余白の不備を検出する。限定されたジオメトリ修正を、元に戻せる形で提供する。 |
-| [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `.xlsx`、`.csv` | 数式エラー、参照切れ、循環参照、セル結合リスク、文字切れを検出する。元ファイルを変更せずスキャンする。 |
-| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `.md`、`.docx` | 文書構造、リンク切れ、表、リレーション、箇条書き番号、OpenXMLの安全境界を確認する。 |
-| [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | GitHub Actions `.yml`、`.yaml` | ワークフローを実行せず、依存関係、固定漏れ、権限、パス、キャッシュ、タイムアウトのリスクを静的解析する。 |
+| [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | `.pptx` | PowerPointのはみ出し、重なり、配置ずれ、安全余白を検出する。対象を限定したジオメトリ・文字組みの修正を元に戻せる形で提供する。 |
+| [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `.xlsx`、`.csv` | 数式、参照、循環参照、結合セル、表計算の文字切れを読み取り専用で検証する。 |
+| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `.docx`、`.md` | 文書構造、リンク、表、箇条書き番号、リレーション、ヘッダー、フッター、画像、OpenXMLの境界を検証する。 |
+| [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | `.yml`、`.yaml` | ワークフローを実行せず、GitHub Actionsの依存関係、権限、固定、パス、キャッシュ、タイムアウト、ジョブ構造を検証する。 |
 
-## 主な機能
+## AIエージェントと開発者向けの機能
 
-- **MCP対応:** すべての拡張機能がstdio MCPサーバーを公開し、対応するAIエージェントが構造化された検出結果を修正作業に利用できる。
-- **CLI・CI/CD連携:** コマンドラインでスキャンを実行し、自動ワークフローへ検査を組み込める。
-- **VS Codeネイティブ統合:** 拡張機能コマンド、自動スキャン設定、問題パネル、AI向けレポートをVS Codeから利用できる。
-- **安全な既定動作:** スキャンは読み取り専用である。対応する修復操作は対象を限定し、適用内容を確認して元に戻せる範囲に制約している。
+- **VS Code診断:** 問題パネルで検出結果を確認し、各拡張機能が提供するコマンドを実行できる。
+- **構造化MCP結果:** 対応するVS CodeのAIクライアントは、同梱されるローカルstdio MCPサーバーを自動検出する。エージェントは画像だけでなく、安定ID、位置、根拠、ルール別の検出結果を受け取れる。
+- **CLI・CI/CD検査:** ローカル作業と自動パイプラインから、各拡張機能固有のコマンドラインスキャンを実行できる。
+- **対象を限定した修正:** スキャンは既定で読み取り専用である。修復に対応する拡張機能は、明示した対象だけを変更し、検証またはロールバックの手順を提供する。
+- **前後比較:** スキャンを比較し、解消、残存、回帰へ分類する。
 
-## インストール
+## クイックスタート
 
-1. VS Codeを起動する。
+1. VS Codeを開く。
 2. WindowsまたはLinuxでは `Ctrl+P`、macOSでは `Cmd+P` を押す。
-3. 次のコマンドを貼り付け、Enterキーを押す。
+3. 次のコマンドを実行する。
 
 ```text
 ext install ShunsukeF.ai-in-the-loop-pack
 ```
 
-インストール後は、対象ファイルを開くか、各拡張機能のスキャンコマンドを実行する。CLIオプション、MCP設定、検出ルール、拡張機能別の設定は、上記の各Marketplaceページを参照する。
+4. 対象の`.pptx`、`.xlsx`、`.csv`、`.docx`、`.md`、`.yml`、`.yaml`ファイルを開く。
+5. 対応するX-rayのスキャンコマンドを実行する。自動スキャンが有効ならファイル保存時にも実行される。
+6. **問題**パネルで結果を確認し、AIエージェントに対象を限定した修正を適用させ、再スキャンして確認する。
+
+## MCP連携
+
+VS Codeでは、インストール済み拡張機能がローカルstdio MCPサーバーを対応クライアントへ登録するため、手動設定は不要である。
+
+独立したMCPクライアントから使う場合は、各拡張機能のMarketplaceページに記載された同梱サーバー設定を使う。
+
+- SLIDEX-RAY: PowerPointのスキャン、パッチ、差分、修復、ロールバック
+- SHEET-X-RAY: Excel・CSVスキャン、ワークスペーススキャン、レポート差分
+- DOC-X-RAY: Markdown・Wordの構造スキャンとレポート
+- PIPE-X-RAY: GitHub Actionsワークフロー解析
+
+## 想定する利用場面
+
+- 配布前にAI生成したプレゼンテーションのレイアウトを検証する。
+- 業務レビュー前にAI生成した表計算の数式と参照を確認する。
+- 元ファイルを変更せず、AIが編集したWord・Markdownの構造を検証する。
+- マージ前にAI生成したGitHub Actionsを実行せずに静的検証する。
+- GitHub CopilotなどのMCP対応エージェントへ、次の修正に使う確定的な根拠を返す。
 
 ## フィードバック
 
-不具合や機能要望は、[GitHubリポジトリ](https://github.com/furukawa658/ai-in-the-loop-pack/issues)へ起票する。
+不具合報告と機能要望は、[GitHubリポジトリ](https://github.com/furukawa658/ai-in-the-loop-pack/issues)へ起票する。
