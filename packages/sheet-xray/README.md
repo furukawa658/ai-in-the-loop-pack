@@ -1,5 +1,5 @@
-[![Version](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.sheet-xray?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray)
-[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.sheet-xray)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray)
+[![Version](https://vsmarketplacebadges.dev/version/ShunsukeF.sheet-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray)
+[![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.sheet-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray)
 [![Publish](https://github.com/furukawa658/ai-in-the-loop-pack/actions/workflows/publish-sheet-xray.yml/badge.svg)](https://github.com/furukawa658/ai-in-the-loop-pack/actions/workflows/publish-sheet-xray.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 

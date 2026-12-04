@@ -1,5 +1,5 @@
-[![VS Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.doc-xray?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray)
-[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.doc-xray)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray)
+[![VS Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.doc-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray)
+[![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.doc-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
 # DOC-X-RAY

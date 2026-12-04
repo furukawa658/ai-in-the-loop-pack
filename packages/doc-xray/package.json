@@ -2,7 +2,7 @@
   "name": "doc-xray",
   "displayName": "DOC-X-RAY",
   "description": "Read-only structural scanner for Markdown and DOCX documents, with CLI, MCP, and VS Code diagnostics.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
