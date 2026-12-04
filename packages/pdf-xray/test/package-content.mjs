@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { strFromU8, unzipSync } from "fflate";
+const vsixPath = process.argv[2];
+if (!vsixPath) throw new Error("Usage: node test/package-content.mjs <file.vsix>");
+const files = unzipSync(await readFile(path.resolve(vsixPath)));
+const names = Object.keys(files).map((name) => name.toLowerCase());
+for (const required of ["extension.vsixmanifest", "extension/package.json", "extension/readme.md", "extension/readme.ja.md", "extension/license.txt", "extension/dist/extension.cjs", "extension/dist/mcp.cjs", "extension/dist/cli.cjs", "extension/media/pdf-xray.jpg"]) assert.ok(names.includes(required), `Missing ${required}`);
+for (const prefix of ["extension/src/", "extension/test/", "extension/dist-ts/", "extension/node_modules/"]) assert.equal(names.some((name) => name.startsWith(prefix)), false, `Forbidden ${prefix}`);
+const manifest = JSON.parse(strFromU8(files["extension/package.json"]));
+assert.equal(manifest.name, "pdf-xray");
+assert.equal(manifest.publisher, "ShunsukeF");
+assert.ok(manifest.contributes.commands.some((item) => item.command === "pdfXray.repairActive"));
+assert.ok(manifest.contributes.mcpServerDefinitionProviders.some((item) => item.id === "pdf-xray.local"));
+console.log(JSON.stringify({ vsixPath, entryCount: names.length, version: manifest.version }, null, 2));

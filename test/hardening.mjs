@@ -9,7 +9,9 @@ const products = [
   { directory: "slidex-ray", id: "ShunsukeF.slidex-ray", mcp: "slidex-ray.local", version: "0.3.0" },
   { directory: "sheet-xray", id: "ShunsukeF.sheet-xray", mcp: "sheet-xray.local", version: "0.1.2" },
   { directory: "doc-xray", id: "ShunsukeF.doc-xray", mcp: "doc-xray.local", version: "0.1.0" },
-  { directory: "pipe-xray", id: "ShunsukeF.pipe-xray", mcp: "pipe-xray.local", version: "0.2.0" }
+  { directory: "pipe-xray", id: "ShunsukeF.pipe-xray", mcp: "pipe-xray.local", version: "0.2.0" },
+  { directory: "diagram-xray", id: "ShunsukeF.diagram-xray", mcp: "diagram-xray.local", version: "0.1.0" },
+  { directory: "pdf-xray", id: "ShunsukeF.pdf-xray", mcp: "pdf-xray.local", version: "0.1.0" }
 ];
 
 async function sourceFiles(directory) {
@@ -73,7 +75,7 @@ assert.match(slidePatchSource, /runPatchLifecycle/, "SLIDEX-RAY shared lifecycle
 
 const packRoot = path.join(root, "packages", "extension-pack");
 const pack = JSON.parse(await readFile(path.join(packRoot, "package.json"), "utf8"));
-assert.equal(pack.version, "0.4.2", "Pack version");
+assert.equal(pack.version, "0.5.0", "Pack version");
 assert.deepEqual(pack.extensionPack, products.map((product) => product.id), "Pack install graph");
 assert.equal(new Set(pack.extensionPack).size, pack.extensionPack.length, "Pack member duplicates");
 assert.ok(existsSync(path.join(packRoot, "test", "package-content.mjs")), "Pack package-content test");

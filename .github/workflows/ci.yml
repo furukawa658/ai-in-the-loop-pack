@@ -55,6 +55,20 @@ jobs:
         run: |
           VSIX_FILE=$(find packages/pipe-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/pipe-xray/test/package-content.mjs "$VSIX_FILE"
+      - name: Package DIAGRAM-X-RAY
+        run: npm run package --workspace diagram-xray
+      - name: Verify DIAGRAM-X-RAY VSIX contents
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/diagram-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/diagram-xray/test/package-content.mjs "$VSIX_FILE"
+      - name: Package PDF-X-RAY
+        run: npm run package --workspace pdf-xray
+      - name: Verify PDF-X-RAY VSIX contents
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/pdf-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/pdf-xray/test/package-content.mjs "$VSIX_FILE"
       - name: Package AI-IN-THE-LOOP PACK
         run: npm run package --workspace ai-in-the-loop-pack
       - name: Verify Extension Pack VSIX contents
@@ -70,5 +84,7 @@ jobs:
             packages/sheet-xray/*.vsix
             packages/doc-xray/*.vsix
             packages/pipe-xray/*.vsix
+            packages/diagram-xray/*.vsix
+            packages/pdf-xray/*.vsix
             packages/extension-pack/*.vsix
           if-no-files-found: error
