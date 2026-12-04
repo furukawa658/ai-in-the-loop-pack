@@ -10,6 +10,23 @@
 
 AIエージェントが成果物を作成・編集した後の確認作業を、目視だけに任せない。AI-IN-THE-LOOP PACKは、確定的なスキャン、VS Codeの問題表示、構造化された検出結果、対象を限定した修正フローをまとめて提供する。
 
+## Marketplace公開状態
+
+| 拡張機能 | バージョン | インストール数 |
+| --- | --- | --- |
+| [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | [![SLIDEX-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.slidex-ray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | [![SLIDEX-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.slidex-ray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) |
+| [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | [![SHEET-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.sheet-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | [![SHEET-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.sheet-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) |
+| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | [![DOC-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.doc-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | [![DOC-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.doc-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) |
+| [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | [![PIPE-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.pipe-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | [![PIPE-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pipe-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) |
+| [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) |
+| [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) |
+
+## 0.5.0の新機能
+
+- **PDF-X-RAY:** フォント埋め込み、文字境界、白紙ページ、ローカルリンク、メタデータ、画像の実効DPIを検証する。白紙ページとメタデータを限定修復し、ワークスペーススキャンとレポート差分を実行できる。
+- **DIAGRAM-X-RAY:** Mermaidのラベル、ノードID、フロー方向、SVGの文字境界、ラベル重なりを検証する。Mermaidソースを限定修復し、ワークスペーススキャンとレポート差分を実行できる。
+- **6拡張機能の完全構成:** Packを1回インストールすると、SLIDEX-RAY、SHEET-X-RAY、DOC-X-RAY、PIPE-X-RAY、PDF-X-RAY、DIAGRAM-X-RAYがまとめて導入される。
+
 ## このパックを使う理由
 
 AIエージェントは、`.pptx`、`.xlsx`、`.csv`、`.docx`、Markdown、PDF、Mermaid、SVG、GitHub Actionsの`.yml`ファイルを短時間で生成できる。しかし、一見正しく見える成果物へ次の不具合が混入する場合がある。

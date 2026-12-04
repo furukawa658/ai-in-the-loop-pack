@@ -2,7 +2,7 @@
   "name": "ai-in-the-loop-pack",
   "displayName": "AI-IN-THE-LOOP PACK: AI Linter for Generated Artifacts",
   "description": "AI-agent linter and MCP extension pack for generated Office files, PDFs, Mermaid/SVG diagrams, Markdown, and GitHub Actions workflows.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "repository": {
