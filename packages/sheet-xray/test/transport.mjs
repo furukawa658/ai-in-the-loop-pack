@@ -11,6 +11,7 @@ import { createFixtureCsv, createFixtureXlsx } from "../dist-ts/test/fixture.js"
 
 const execFileAsync = promisify(execFile);
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const packageVersion = JSON.parse(await readFile(path.join(packageRoot, "package.json"), "utf8")).version;
 const fixtureDir = await mkdtemp(path.join(os.tmpdir(), "sheet-xray-transport-"));
 
 function hash(bytes) {
@@ -69,6 +70,7 @@ try {
   try {
     const initialized = await client.request("initialize", {});
     assert.equal(initialized.result.serverInfo.name, "sheet-xray");
+    assert.equal(initialized.result.serverInfo.version, packageVersion);
     const listed = await client.request("tools/list", {});
     for (const name of ["sheetx_scan", "sheetx_scan_workspace", "sheetx_diff_scans"]) {
       assert.ok(listed.result.tools.some((tool) => tool.name === name));

@@ -34,10 +34,12 @@ const required = [
   "extension/package.json",
   "extension/readme.md",
   "extension/readme.ja.md",
+  "extension/changelog.md",
   "extension/license.txt",
   "extension/dist/extension.cjs",
   "extension/dist/mcp.cjs",
   "extension/dist/cli.cjs",
+  "extension/dist/native/sheet-xray-native.wasm",
   "extension/media/sheet-xray.jpg",
   "extension/media/demo-problems.png",
   "extension/media/demo-mcp.png"
@@ -49,12 +51,21 @@ for (const expected of required) {
 const iconDimensions = readJpegDimensions(Buffer.from(files["extension/media/sheet-xray.jpg"]));
 assert.ok(iconDimensions.width <= 1024, `Icon width exceeds 1024px: ${iconDimensions.width}`);
 assert.ok(iconDimensions.height <= 1024, `Icon height exceeds 1024px: ${iconDimensions.height}`);
-for (const prefix of ["extension/src/", "extension/test/", "extension/dist-ts/", "extension/node_modules/"]) {
+for (const prefix of ["extension/src/", "extension/test/", "extension/dist-ts/", "extension/node_modules/", "extension/rust-core/"]) {
   assert.equal(namesLower.some((name) => name.startsWith(prefix)), false, `Forbidden content in VSIX: ${prefix}`);
 }
+const wasm = files["extension/dist/native/sheet-xray-native.wasm"];
+assert.ok(wasm);
+assert.deepEqual([...wasm.slice(0, 4)], [0, 97, 115, 109], "Native core must be a WebAssembly module");
+assert.ok(wasm.byteLength <= 500_000, `WASM core exceeds 500KB: ${wasm.byteLength}`);
 
 const manifest = JSON.parse(strFromU8(files["extension/package.json"]));
+const changelog = strFromU8(files["extension/changelog.md"]);
 const sourceManifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+assert.ok(changelog.includes(`## ${sourceManifest.version}`), `Missing ${sourceManifest.version} release notes`);
+assert.match(changelog, /median scan time/);
+assert.match(changelog, /peak RSS/);
+assert.match(changelog, /benchmark:native/);
 assert.equal(manifest.name, "sheet-xray");
 assert.equal(manifest.publisher, "ShunsukeF");
 assert.equal(manifest.version, sourceManifest.version);

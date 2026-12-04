@@ -14,6 +14,9 @@ struct ScanShape {
     id: String,
     name: String,
     text: String,
+    formula: String,
+    #[serde(rename = "columnWidth")]
+    column_width: f64,
     metrics: ShapeMetrics,
 }
 
@@ -35,6 +38,8 @@ struct ScanUnit {
     hidden: bool,
     #[serde(rename = "sourcePath")]
     source_path: String,
+    #[serde(rename = "mergeRanges")]
+    merge_ranges: Vec<String>,
     shapes: Vec<ScanShape>,
 }
 
@@ -81,26 +86,49 @@ fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
 }
 
 fn decode_entities(value: &str) -> String {
-    value
+    let named = value
         .replace("&amp;", "&")
         .replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&quot;", "\"")
-        .replace("&apos;", "'")
+        .replace("&apos;", "'");
+    let mut output = String::new();
+    let mut remaining = named.as_str();
+    while let Some(start) = remaining.find("&#") {
+        output.push_str(&remaining[..start]);
+        let encoded = &remaining[start..];
+        let Some(end) = encoded.find(';') else {
+            output.push_str(encoded);
+            return output;
+        };
+        let token = &encoded[2..end];
+        let decoded = if let Some(hex) = token.strip_prefix(['x', 'X']) {
+            u32::from_str_radix(hex, 16).ok()
+        } else {
+            token.parse::<u32>().ok()
+        };
+        if let Some(character) = decoded.and_then(char::from_u32) {
+            output.push(character);
+        } else {
+            output.push_str(&encoded[..=end]);
+        }
+        remaining = &encoded[end + 1..];
+    }
+    output.push_str(remaining);
+    output
 }
 
 fn attr(element: &str, name: &str) -> String {
-    let marker = format!("{name}=\"");
-    element
-        .find(&marker)
-        .map(|start| {
+    for quote in ['"', '\''] {
+        let marker = format!("{name}={quote}");
+        if let Some(start) = element.find(&marker) {
             let value = &element[start + marker.len()..];
-            value
-                .split_once('"')
-                .map(|(result, _)| decode_entities(result))
-                .unwrap_or_default()
-        })
-        .unwrap_or_default()
+            if let Some(end) = value.find(quote) {
+                return decode_entities(&value[..end]);
+            }
+        }
+    }
+    String::new()
 }
 
 fn strip_tags(value: &str) -> String {
@@ -118,33 +146,47 @@ fn strip_tags(value: &str) -> String {
 }
 
 fn elements<'a>(xml: &'a str, tag: &str) -> Vec<&'a str> {
-    let marker = format!("<{tag}");
-    let closing = format!("</{tag}>");
     let mut output = Vec::new();
     let mut cursor = 0;
-    while let Some(relative) = xml[cursor..].find(&marker) {
+    while let Some(relative) = xml[cursor..].find('<') {
         let start = cursor + relative;
-        let after_name = start + marker.len();
-        if xml
-            .as_bytes()
-            .get(after_name)
-            .is_none_or(|byte| !byte.is_ascii_alphanumeric() && *byte != b':')
-            && let Some(end_relative) = xml[after_name..].find('>')
-        {
-            let end = after_name + end_relative;
-            if xml[..=end].ends_with("/>") {
-                output.push(&xml[start..=end]);
-                cursor = end + 1;
-                continue;
-            }
-            if let Some(close_relative) = xml[end + 1..].find(&closing) {
-                let close_end = end + 1 + close_relative + closing.len();
-                output.push(&xml[start..close_end]);
-                cursor = close_end;
-                continue;
-            }
+        let name_start = start + 1;
+        let Some(first) = xml.as_bytes().get(name_start) else {
+            break;
+        };
+        if matches!(first, b'/' | b'!' | b'?') {
+            cursor = name_start + 1;
+            continue;
         }
-        cursor = start + marker.len();
+        let name_end = xml[name_start..]
+            .find(|character: char| {
+                !character.is_ascii_alphanumeric() && !matches!(character, '_' | '-' | ':')
+            })
+            .map(|offset| name_start + offset)
+            .unwrap_or(xml.len());
+        let qualified_name = &xml[name_start..name_end];
+        let local_name = qualified_name.rsplit(':').next().unwrap_or(qualified_name);
+        if local_name != tag {
+            cursor = name_end.max(name_start + 1);
+            continue;
+        }
+        let Some(end_relative) = xml[name_end..].find('>') else {
+            break;
+        };
+        let end = name_end + end_relative;
+        if xml[..=end].ends_with("/>") {
+            output.push(&xml[start..=end]);
+            cursor = end + 1;
+            continue;
+        }
+        let closing = format!("</{qualified_name}>");
+        if let Some(close_relative) = xml[end + 1..].find(&closing) {
+            let close_end = end + 1 + close_relative + closing.len();
+            output.push(&xml[start..close_end]);
+            cursor = close_end;
+            continue;
+        }
+        cursor = end + 1;
     }
     output
 }
@@ -413,6 +455,8 @@ fn cell_shape(cell: &Cell) -> ScanShape {
         id: cell.id.clone(),
         name: cell.address.clone(),
         text: cell.value.clone(),
+        formula: cell.formula.clone(),
+        column_width: cell.column_width,
         metrics: ShapeMetrics {
             address: cell.address.clone(),
             row: cell.row,
@@ -667,6 +711,7 @@ fn scan_xlsx(bytes: &[u8]) -> Result<ScanOutput, String> {
             name,
             hidden,
             source_path,
+            merge_ranges: merges,
             shapes: cells.iter().map(cell_shape).collect(),
         });
     }
@@ -751,5 +796,14 @@ mod tests {
             normalize_path("xl/worksheets/../sharedStrings.xml"),
             "xl/sharedStrings.xml"
         );
+    }
+
+    #[test]
+    fn accepts_prefixed_xml_and_entity_values() {
+        let xml = "<x:worksheet><x:c r='A1' t='inlineStr'><x:is><x:t>Price &#x26; tax</x:t></x:is></x:c></worksheet>";
+        let cells = elements(xml, "c");
+        assert_eq!(cells.len(), 1);
+        assert_eq!(attr(cells[0], "r"), "A1");
+        assert_eq!(first_text(cells[0], "t"), "Price & tax");
     }
 }

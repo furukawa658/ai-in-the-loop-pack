@@ -1,8 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { XMLParser } from "fast-xml-parser";
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8 } from "fflate";
 import type {
   ArtifactShape,
   ArtifactUnit,
@@ -10,10 +9,7 @@ import type {
   ScanResult,
   XrayAnomaly
 } from "@ai-in-the-loop/xray-core";
-
-interface XmlNode {
-  [key: string]: unknown;
-}
+import { scanXlsxNative } from "./native.js";
 
 interface InternalCell extends ArtifactShape {
   address: string;
@@ -24,104 +20,15 @@ interface InternalCell extends ArtifactShape {
   value: string;
 }
 
-interface ColumnWidth {
-  min: number;
-  max: number;
-  width: number;
-}
-
 export interface SheetScanOptions {
   includeHidden?: boolean;
   csvDelimiter?: string;
   defaultColumnWidth?: number;
+  nativeWasmPath?: string;
 }
 
 const DEFAULT_COLUMN_WIDTH = 8.43;
 const FORMULA_ERROR_CODES = ["#REF!", "#NAME?", "#VALUE!", "#DIV/0!", "#N/A", "#NUM!", "#SPILL!", "#CALC!"];
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: "@_",
-  trimValues: false
-});
-
-function asNode(value: unknown): XmlNode | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as XmlNode
-    : undefined;
-}
-
-function asArray(value: unknown): unknown[] {
-  if (value === undefined || value === null) {
-    return [];
-  }
-  return Array.isArray(value) ? value : [value];
-}
-
-function child(parent: XmlNode | undefined, key: string): XmlNode | undefined {
-  return asNode(parent?.[key]);
-}
-
-function attributeString(node: XmlNode | undefined, key: string, fallback = ""): string {
-  const value = node?.[`@_${key}`];
-  return value === undefined || value === null ? fallback : String(value);
-}
-
-function attributeNumber(node: XmlNode | undefined, key: string, fallback = 0): number {
-  const value = Number(node?.[`@_${key}`]);
-  return Number.isFinite(value) ? value : fallback;
-}
-
-function nodeText(value: unknown): string {
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-    return String(value);
-  }
-  const node = asNode(value);
-  if (!node) {
-    return "";
-  }
-  if (typeof node["#text"] === "string" || typeof node["#text"] === "number") {
-    return String(node["#text"]);
-  }
-  return "";
-}
-
-function collectText(node: XmlNode | undefined): string {
-  if (!node) {
-    return "";
-  }
-  let result = "";
-  for (const [key, value] of Object.entries(node)) {
-    if (key === "t") {
-      for (const textValue of asArray(value)) {
-        result += nodeText(textValue);
-      }
-    } else if (key !== "@_rPr") {
-      for (const nested of asArray(value)) {
-        result += collectText(asNode(nested));
-      }
-    }
-  }
-  return result;
-}
-
-function parseXml(xml: string): XmlNode {
-  return asNode(parser.parse(xml)) ?? {};
-}
-
-function zipText(files: Record<string, Uint8Array>, entryPath: string): string {
-  const bytes = files[entryPath];
-  if (!bytes) {
-    throw new Error(`Invalid workbook: missing ${entryPath}`);
-  }
-  return strFromU8(bytes);
-}
-
-function resolveZipTarget(base: string, target: string): string {
-  const normalized = target.replace(/^\/+/, "");
-  return normalized.startsWith("xl/")
-    ? path.posix.normalize(normalized)
-    : path.posix.normalize(path.posix.join(base, normalized));
-}
 
 function columnNumber(letters: string): number {
   let result = 0;
@@ -198,98 +105,6 @@ function formulaSheetNames(formula: string): string[] {
   return [...formula.matchAll(/(?:'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_.]*))!/g)]
     .map((match) => (match[1]?.replace(/''/g, "'") ?? match[2] ?? ""))
     .filter(Boolean);
-}
-
-function sharedStrings(files: Record<string, Uint8Array>): string[] {
-  const entry = Object.keys(files).find((name) => name.toLowerCase() === "xl/sharedstrings.xml");
-  if (!entry) {
-    return [];
-  }
-  const root = child(parseXml(zipText(files, entry)), "sst");
-  return asArray(root?.si).map((value) => collectText(asNode(value)));
-}
-
-function xlsxRelationships(workbookPath: string, files: Record<string, Uint8Array>): Map<string, string> {
-  const relationshipsPath = `${path.posix.dirname(workbookPath)}/_rels/${path.posix.basename(workbookPath)}.rels`;
-  const root = child(parseXml(zipText(files, relationshipsPath)), "Relationships");
-  const result = new Map<string, string>();
-  for (const value of asArray(root?.Relationship)) {
-    const relationship = asNode(value);
-    const id = attributeString(relationship, "Id");
-    const target = attributeString(relationship, "Target");
-    if (id && target) {
-      result.set(id, resolveZipTarget(path.posix.dirname(workbookPath), target));
-    }
-  }
-  return result;
-}
-
-function columnWidths(root: XmlNode | undefined, defaultWidth: number): ColumnWidth[] {
-  const output: ColumnWidth[] = [];
-  for (const value of asArray(child(root, "cols")?.col)) {
-    const node = asNode(value);
-    if (!node) {
-      continue;
-    }
-    output.push({
-      min: attributeNumber(node, "min", 1),
-      max: attributeNumber(node, "max", 1),
-      width: attributeNumber(node, "width", defaultWidth)
-    });
-  }
-  return output;
-}
-
-function widthForColumn(column: number, widths: ColumnWidth[], defaultWidth: number): number {
-  return widths.find((item) => item.min <= column && column <= item.max)?.width ?? defaultWidth;
-}
-
-function createInternalCell(
-  sheetId: string,
-  sheetIndex: number,
-  cellNode: XmlNode,
-  shared: string[],
-  widths: ColumnWidth[],
-  defaultWidth: number
-): InternalCell | undefined {
-  const address = attributeString(cellNode, "r").toUpperCase();
-  const position = addressParts(address);
-  if (!position) {
-    return undefined;
-  }
-  const type = attributeString(cellNode, "t");
-  const rawValue = nodeText(child(cellNode, "v")?.["#text"] ?? cellNode.v);
-  let value = rawValue;
-  if (type === "s") {
-    const index = Number(rawValue);
-    value = Number.isInteger(index) ? shared[index] ?? "" : "";
-  } else if (type === "inlineStr") {
-    value = collectText(child(cellNode, "is"));
-  }
-  const formula = nodeText(child(cellNode, "f")?.["#text"] ?? cellNode.f);
-  const columnWidth = widthForColumn(position.column, widths, defaultWidth);
-  const id = `${sheetId}-c${address}`;
-  return {
-    id,
-    name: address,
-    kind: formula || type === "str" ? "other" : "text",
-    unitIndex: sheetIndex,
-    box: { x: 0, y: 0, w: 0, h: 0 },
-    text: value,
-    metrics: {
-      address,
-      row: position.row,
-      column: position.column,
-      valueType: type || "n",
-      hasFormula: Boolean(formula)
-    },
-    address,
-    row: position.row,
-    column: position.column,
-    columnWidth,
-    formula,
-    value
-  };
 }
 
 function mergeRange(ref: string): { top: number; left: number; bottom: number; right: number } | undefined {
@@ -462,53 +277,39 @@ async function scanXlsx(targetPath: string, options: SheetScanOptions): Promise<
   const resolvedPath = path.resolve(targetPath);
   const bytes = await readFile(resolvedPath);
   const targetHash = createHash("sha256").update(bytes).digest("hex");
-  const files = unzipSync(bytes) as Record<string, Uint8Array>;
-  const workbookPath = Object.keys(files).find((name) => name.toLowerCase() === "xl/workbook.xml");
-  if (!workbookPath) {
-    throw new Error("Invalid XLSX: xl/workbook.xml is missing.");
-  }
-  const workbook = child(parseXml(zipText(files, workbookPath)), "workbook");
-  const relationships = xlsxRelationships(workbookPath, files);
-  const shared = sharedStrings(files);
-  const sheetNodes = asArray(child(workbook, "sheets")?.sheet).map((value) => asNode(value)).filter((value): value is XmlNode => Boolean(value));
-  const sheetNames = new Set(sheetNodes.map((sheet) => attributeString(sheet, "name")));
+  const native = await scanXlsxNative(bytes, options.nativeWasmPath);
+  const sheetNames = new Set(native.units.map((unit) => unit.name));
   const units: ArtifactUnit[] = [];
   const anomalies: XrayAnomaly[] = [];
-  const defaultWidth = options.defaultColumnWidth ?? DEFAULT_COLUMN_WIDTH;
 
-  for (const sheet of sheetNodes) {
-    const name = attributeString(sheet, "name", `Sheet ${units.length + 1}`);
-    const hidden = ["hidden", "veryHidden"].includes(attributeString(sheet, "state"));
-    if (hidden && options.includeHidden === false) {
+  for (const nativeUnit of native.units) {
+    if (nativeUnit.hidden && options.includeHidden === false) {
       continue;
     }
-    const sheetId = `s${attributeString(sheet, "sheetId", String(units.length + 1))}`;
-    const relationshipId = attributeString(sheet, "id") || attributeString(sheet, "r:id");
-    const sourcePath = relationships.get(relationshipId);
-    if (!sourcePath || !files[sourcePath]) {
-      throw new Error(`Invalid XLSX: ${relationshipId || "missing relationship"} does not resolve to a worksheet.`);
-    }
-    const worksheet = child(parseXml(zipText(files, sourcePath)), "worksheet");
-    const widths = columnWidths(worksheet, defaultWidth);
-    const cells: InternalCell[] = [];
-    for (const rowValue of asArray(child(worksheet, "sheetData")?.row)) {
-      const row = asNode(rowValue);
-      for (const cellValue of asArray(row?.c)) {
-        const cell = asNode(cellValue);
-        if (!cell) {
-          continue;
-        }
-        const normalized = createInternalCell(sheetId, units.length + 1, cell, shared, widths, defaultWidth);
-        if (normalized) {
-          cells.push(normalized);
-        }
-      }
-    }
-    const mergeRanges = asArray(child(worksheet, "mergeCells")?.mergeCell)
-      .map((value) => attributeString(asNode(value), "ref"))
-      .filter(Boolean);
-    units.push(publicUnit(units.length + 1, name, hidden, sourcePath, cells));
-    anomalies.push(...analyzeCells(units.length, name, sheetNames, cells, mergeRanges));
+    const unitIndex = units.length + 1;
+    const cells: InternalCell[] = nativeUnit.shapes.map((shape) => ({
+      id: shape.id,
+      name: shape.name,
+      kind: shape.metrics.hasFormula || shape.metrics.valueType === "str" ? "other" : "text",
+      unitIndex,
+      box: { x: 0, y: 0, w: 0, h: 0 },
+      text: shape.text,
+      metrics: {
+        address: shape.metrics.address,
+        row: shape.metrics.row,
+        column: shape.metrics.column,
+        valueType: shape.metrics.valueType,
+        hasFormula: shape.metrics.hasFormula
+      },
+      address: shape.metrics.address,
+      row: shape.metrics.row,
+      column: shape.metrics.column,
+      columnWidth: shape.columnWidth,
+      formula: shape.formula,
+      value: shape.text
+    }));
+    units.push(publicUnit(unitIndex, nativeUnit.name, nativeUnit.hidden, nativeUnit.sourcePath, cells));
+    anomalies.push(...analyzeCells(unitIndex, nativeUnit.name, sheetNames, cells, nativeUnit.mergeRanges));
   }
 
   return buildResult(resolvedPath, targetHash, "openxml-xlsx", units, anomalies);
