@@ -2,7 +2,7 @@
   "name": "sheet-xray",
   "displayName": "SHEET-X-RAY",
   "description": "Make spreadsheets safe for AI agents and CI. Read-only linter for XLSX and CSV with formula, reference, merge, and layout diagnostics.",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

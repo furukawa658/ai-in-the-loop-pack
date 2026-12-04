@@ -67,6 +67,7 @@ const manifestText = strFromU8(files["extension/package.json"]);
 const manifest = JSON.parse(manifestText);
 assert.equal(manifest.name, "slidex-ray");
 assert.equal(manifest.publisher, "ShunsukeF");
+assert.equal(manifest.version, "0.3.2");
 assert.equal(manifest.main, "./dist/extension.cjs");
 assert.ok(
   manifest.contributes.commands.some((command) => command.command === "slidexRay.previewSafeMarginRepair"),

@@ -1,5 +1,5 @@
-[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.ai-in-the-loop-pack?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
-[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.ai-in-the-loop-pack)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+[![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 # AI-IN-THE-LOOP PACK
@@ -51,10 +51,10 @@ Version 0.1 exposed `scan` and `diff`. Version 0.2 added `apply`, explicit rollb
 
 | Product | Version | Target | Marketplace state |
 | --- | --- | --- | --- |
-| [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | `0.3.1` | `.pptx` | Published; bounded geometry and typography repair |
-| [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `0.1.3` | `.xlsx`, `.csv` | Published; read-only spreadsheet diagnostics |
-| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `0.1.1` | `.docx`, Markdown | Published; read-only document diagnostics |
-| [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | `0.2.1` | GitHub Actions | Published; workflow diagnostics and dependency tracing |
+| [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | `0.3.2` | `.pptx` | Published; bounded geometry and typography repair |
+| [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `0.1.4` | `.xlsx`, `.csv` | Published; read-only spreadsheet diagnostics |
+| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `0.1.2` | `.docx`, Markdown | Published; read-only document diagnostics |
+| [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | `0.2.2` | GitHub Actions | Published; workflow diagnostics and dependency tracing |
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `0.1.2` | `.pdf` | Published; diagnostics and bounded metadata or blank-page repair |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `0.1.2` | Mermaid, SVG | Published; diagnostics and bounded Mermaid repair |
 | [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | `0.5.2` | All targets above | Published; installs all six X-ray extensions |
