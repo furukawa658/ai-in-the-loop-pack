@@ -1,14 +1,22 @@
-# SLIDEX-RAY
-
 [![VS Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.slidex-ray?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray)
 [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.slidex-ray)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE.txt)
 
-[English version](README.md)
+# SLIDEX-RAY
 
-**PowerPoint `.pptx` 向けの決定論的な構造lintと安全境界付き修復機能。** SLIDEX-RAYは、AIエージェント、CI、VS Code利用者へ構造化された検出結果と、PowerPointを開かずに実行できるOpenXML修復経路を提供する。
+VS Code利用者、CI、AIエージェントは、PowerPoint `.pptx` のはみ出し、重なり、範囲超過、group childの不具合を描画結果だけに頼らず検出する必要がある。
 
-SLIDEX-RAYは[AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)の構成拡張である。
+SLIDEX-RAYは決定論的な構造検出結果を返し、OpenXMLの位置・サイズ・文字組みを対象限定で修正し、再スキャンとrollbackで確認できる。
+
+## クイックスタート
+
+1. インストールする: `ext install ShunsukeF.slidex-ray`。
+2. VS Codeで`.pptx`を開く。
+3. **SLIDEX-RAY: Scan Active PPTX** を実行し、**問題**を確認する。確認済みpatchの適用後は再スキャンする。
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray)
+- [English README](README.md)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | [ソース](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 ## 解決する課題
 

@@ -1,14 +1,22 @@
-# PDF-X-RAY
-
 [![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray)
 [![Visual Studio Marketplace Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-[English version](README.md)
+# PDF-X-RAY
 
-**AIが生成したPDFを検証するリンター、バリデーター、MCPスキャナーである。**
+VS Code利用者とAIエージェントは、レビューや配布の前にPDFのフォント、文字境界、白紙ページ、ローカルリンク、メタデータ、画像実効DPIの不具合を検出する必要がある。
 
-人が文書を開いた後にPDFの欠陥を見つける作業を減らす。PDF-X-RAYはフォント、テキスト境界、白紙ページ、ローカルリンク、メタデータ、画像の実効DPIを検査し、VS Code、CLI、MCPから確定的な根拠を返す。
+PDF-X-RAYはVS Code、CLI、MCPから確定的なローカル検出結果を返す。明確な白紙ページとメタデータだけは対象を限定して修正できる。
+
+## クイックスタート
+
+1. インストールする: `ext install ShunsukeF.pdf-xray`。
+2. VS Codeで`.pdf`を開く。
+3. **PDF-X-RAY: Scan Active PDF** を実行し、**問題**を確認する。利用可能なら**Apply Safe Repairs**を実行して再スキャンする。
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray)
+- [English README](README.md)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | [ソース](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 ## PDF-X-RAYを使う理由
 
@@ -36,20 +44,6 @@ PDF-X-RAY再スキャン -> 解消・残存・回帰を分類する
 - **CLI・CI/CD検査:** JSONレポートを保存し、ローカル作業または自動パイプラインで修正前後を比較できる。
 - **対象を限定した修正:** 白紙ページとメタデータだけを安全に修復し、フォント、レイアウト、リンク、DPIの問題は元文書の修正へ戻す。
 - **ローカルで確定的な解析:** VS Code拡張、CLI、MCPサーバーは同じローカル検査エンジンを使い、PDFを外部へ送信しない。
-
-## クイックスタート
-
-1. VS Codeを開く。
-2. WindowsまたはLinuxでは `Ctrl+P`、macOSでは `Cmd+P` を押す。
-3. 次のコマンドを実行する。
-
-```text
-ext install ShunsukeF.pdf-xray
-```
-
-4. `.pdf` ファイルを開く。
-5. コマンドパレットから **PDF-X-RAY: Scan Active PDF** を実行する。
-6. **問題**パネルで結果を確認する。修復可能なPDFなら **PDF-X-RAY: Apply Safe Repairs** を実行し、再スキャンする。
 
 ## AIエージェントの操作例
 

@@ -1,14 +1,22 @@
-# AI-IN-THE-LOOP PACK
-
 [![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 [![Visual Studio Marketplace Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
-[Japanese version](README.ja.md)
+# AI-IN-THE-LOOP PACK
 
-**Linter, validator, and MCP extension pack for AI-generated presentations, spreadsheets, documents, PDFs, diagrams, and GitHub Actions workflows.**
+VS Code users and AI agents need to verify generated presentations, spreadsheets, documents, PDFs, diagrams, and GitHub Actions workflows when defects can survive a successful generation step.
 
-Stop manually checking artifacts after an AI agent creates or edits them. AI-IN-THE-LOOP PACK provides deterministic scans, VS Code Problems, structured findings, and bounded repair workflows for common silent defects.
+Install six X-ray extensions together to get deterministic scans, structured findings, and bounded repair workflows, then confirm corrections with a rescan.
+
+## Quick Start
+
+1. Install the pack: `ext install ShunsukeF.ai-in-the-loop-pack`.
+2. Open a supported artifact in VS Code.
+3. Run the matching X-ray scan command, review **Problems**, and rescan after a supported repair.
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+- [Japanese README](README.ja.md)
+- [Source and issues](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 ## Marketplace status
 
@@ -21,7 +29,7 @@ Stop manually checking artifacts after an AI agent creates or edits them. AI-IN-
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) |
 
-## New in 0.5.0
+## Current 0.5 series
 
 - **PDF-X-RAY:** Scan font embedding, text boundaries, blank pages, local links, metadata, and effective raster-image DPI. Apply bounded blank-page and metadata repairs, scan a workspace, and compare reports.
 - **DIAGRAM-X-RAY:** Scan Mermaid labels, node identities, flow direction, SVG text boundaries, and label collisions. Apply bounded Mermaid source repairs, scan a workspace, and compare reports.
@@ -73,20 +81,6 @@ Installing this pack installs all six X-ray extensions.
 - **CLI and CI/CD checks:** Run extension-specific command-line scans in local workflows and automated pipelines.
 - **Bounded correction:** Scans are read-only by default. Extensions that support repair limit changes to explicit targets and expose verification or rollback paths.
 - **Before-and-after verification:** Compare scans and classify findings as resolved, remaining, or regressed.
-
-## Quick start
-
-1. Open VS Code.
-2. Press `Ctrl+P` on Windows or Linux, or `Cmd+P` on macOS.
-3. Run:
-
-```text
-ext install ShunsukeF.ai-in-the-loop-pack
-```
-
-4. Open a supported `.pptx`, `.xlsx`, `.csv`, `.docx`, `.md`, `.pdf`, `.mmd`, `.mermaid`, `.svg`, `.yml`, or `.yaml` file.
-5. Run the relevant X-ray scan command or save the file when automatic scanning is enabled.
-6. Review findings in **Problems**, let the AI agent apply a targeted correction, and rescan to verify the result.
 
 ## MCP integration
 

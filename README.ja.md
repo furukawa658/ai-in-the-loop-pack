@@ -1,10 +1,22 @@
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.ai-in-the-loop-pack?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.ai-in-the-loop-pack)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+
 # AI-IN-THE-LOOP PACK
 
-[English version](README.md)
+VS Code利用者とAIエージェントは、生成したプレゼンテーション、表計算、文書、PDF、図、GitHub Actionsの構造・レイアウト・依存関係・メタデータの不具合を検証する必要がある。
 
-AIが生成・編集した成果物を、AI自身が観測・検証・再修正できる形に変換するVS Code拡張・CLI・MCPのモノレポである。
+6つのX-ray拡張をまとめて導入し、確定的なスキャン、構造化された検出結果、対象を限定した修正フローを使い、再スキャンで結果を確認できる。
 
-最初の公開対象は **SLIDEX-RAY** とする。v0.1でread-onlyのPPTX scanを公開した。v0.2では、hash検証付きのshape位置・サイズPatch、snapshot復元、再scan、diff、rollback、CLI/MCP操作、safe margin Quick Fixを追加した。v0.3では、トップレベルgroup直下のchild geometryと、限定されたtypography調整へ安全な変更範囲を広げた。
+## クイックスタート
+
+1. Packをインストールする: `ext install ShunsukeF.ai-in-the-loop-pack`。
+2. VS Codeで対象ファイルを開く。
+3. 対応するX-rayスキャンコマンドを実行し、**問題**を確認する。対応する修正後は再スキャンする。
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+- [English README](README.md)
+- [ソースとIssue](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 ## リポジトリ構成
 
@@ -35,15 +47,17 @@ scan -> observe -> plan -> apply -> rescan -> diff -> rollback | converge
 
 v0.1は `scan` と `diff` を公開した。v0.2では、対象別のoperation allowlist内で`apply`、明示的なrollback、1回だけの`heal`を追加した。v0.3では、同じlifecycleを保ちながらgroup直下childのgeometryとtypography operationを追加した。
 
-## 初期ラインナップ
+## Marketplace公開状態
 
-| 名称 | 対象 | 状態 |
-| --- | --- | --- |
-| SLIDEX-RAY | `.pptx` | v0.3 |
-| SHEET-X-RAY | `.xlsx`, CSV | v0.1 extension release candidate |
-| DOC-X-RAY | `.docx`, Markdown; PDF計画中 | v0.1 extension release candidate |
-| PIPE-X-RAY | GitHub Actions | v0.1 extension release candidate |
-| AI-IN-THE-LOOP PACK | X-ray拡張群 | 個別拡張公開後に配布 |
+| 名称 | バージョン | 対象 | 公開状態 |
+| --- | --- | --- | --- |
+| [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | `0.3.1` | `.pptx` | 公開済み。位置・サイズ・文字組みを対象限定で修正 |
+| [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `0.1.3` | `.xlsx`、CSV | 公開済み。読み取り専用の表計算診断 |
+| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `0.1.1` | `.docx`、Markdown | 公開済み。読み取り専用の文書診断 |
+| [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | `0.2.1` | GitHub Actions | 公開済み。workflow診断と依存関係追跡 |
+| [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `0.1.2` | `.pdf` | 公開済み。診断とメタデータ・白紙ページの対象限定修正 |
+| [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `0.1.2` | Mermaid、SVG | 公開済み。診断とMermaidの対象限定修正 |
+| [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | `0.5.2` | 上記すべて | 公開済み。6つのX-ray拡張をまとめて導入 |
 
 ## 開発コマンド
 

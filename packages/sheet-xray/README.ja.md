@@ -1,13 +1,23 @@
-# SHEET-X-RAY
-
 [![Version](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.sheet-xray?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray)
 [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.sheet-xray)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray)
 [![Publish](https://github.com/furukawa658/ai-in-the-loop-pack/actions/workflows/publish-sheet-xray.yml/badge.svg)](https://github.com/furukawa658/ai-in-the-loop-pack/actions/workflows/publish-sheet-xray.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
-**`.xlsx`とCSVを、AIエージェントとCIパイプラインから安全に読み、検証できる状態にする。** SHEET-X-RAYは、数式エラー、参照切れ、結合セルの衝突、推定レイアウト崩れを読み取り専用で検出し、VS Codeの問題パネル、CLI、MCPへ構造化して出力する。
+# SHEET-X-RAY
 
-[English README](README.md)
+VS Code利用者、AIエージェント、CIは、表計算を後続レビューへ渡す前に`.xlsx`と`.csv`の数式、参照、結合範囲、レイアウトメタデータを確認する必要がある。
+
+SHEET-X-RAYは読み取り専用でスキャンし、安定したworkbookの根拠をVS Codeの問題、CLI、MCPへ返す。修正前後の結果も比較できる。
+
+## クイックスタート
+
+1. インストールする: `ext install ShunsukeF.sheet-xray`。
+2. VS Codeで`.xlsx`または`.csv`を開く。
+3. **SHEET-X-RAY: Scan Active Spreadsheet** を実行し、**問題**を確認して構造化レポートを保存または比較する。
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray)
+- [English README](README.md)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | [ソース](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 ![SHEET-X-RAYの検出結果を再現したVS Code問題パネル例](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/sheet-xray/media/demo-problems.png)
 

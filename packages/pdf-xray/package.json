@@ -2,7 +2,7 @@
   "name": "pdf-xray",
   "displayName": "PDF-X-RAY",
   "description": "AI-agent-ready PDF structure, font, layout, link, and metadata scanner with bounded blank-page and metadata repairs.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
