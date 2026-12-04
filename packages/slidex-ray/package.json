@@ -2,7 +2,7 @@
   "name": "slidex-ray",
   "displayName": "SLIDEX-RAY",
   "description": "Deterministic PowerPoint PPTX linter and bounded self-healing engine for AI agents, MCP, CLI, and VS Code.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "type": "module",
@@ -17,7 +17,11 @@
   "engines": {
     "vscode": "^1.102.0"
   },
-  "categories": ["AI", "Testing", "Linters"],
+  "categories": [
+    "AI",
+    "Testing",
+    "Linters"
+  ],
   "keywords": [
     "ai",
     "ai-agent",
@@ -42,7 +46,9 @@
   ],
   "icon": "media/slidex-ray.jpg",
   "main": "./dist/extension.cjs",
-  "extensionKind": ["workspace"],
+  "extensionKind": [
+    "workspace"
+  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false
@@ -54,14 +60,32 @@
   ],
   "contributes": {
     "commands": [
-      { "command": "slidexRay.scanActive", "title": "SLIDEX-RAY: Scan Active PPTX" },
-      { "command": "slidexRay.scanWorkspace", "title": "SLIDEX-RAY: Scan Workspace" },
-      { "command": "slidexRay.previewSafeMarginRepair", "title": "SLIDEX-RAY: Preview Safe-Margin Patch" },
-      { "command": "slidexRay.copyAiReport", "title": "SLIDEX-RAY: Copy AI Report" },
-      { "command": "slidexRay.saveAiReport", "title": "SLIDEX-RAY: Save AI Report" }
+      {
+        "command": "slidexRay.scanActive",
+        "title": "SLIDEX-RAY: Scan Active PPTX"
+      },
+      {
+        "command": "slidexRay.scanWorkspace",
+        "title": "SLIDEX-RAY: Scan Workspace"
+      },
+      {
+        "command": "slidexRay.previewSafeMarginRepair",
+        "title": "SLIDEX-RAY: Preview Safe-Margin Patch"
+      },
+      {
+        "command": "slidexRay.copyAiReport",
+        "title": "SLIDEX-RAY: Copy AI Report"
+      },
+      {
+        "command": "slidexRay.saveAiReport",
+        "title": "SLIDEX-RAY: Save AI Report"
+      }
     ],
     "mcpServerDefinitionProviders": [
-      { "id": "slidex-ray.local", "label": "SLIDEX-RAY local PPTX scanner" }
+      {
+        "id": "slidex-ray.local",
+        "label": "SLIDEX-RAY local PPTX scanner"
+      }
     ],
     "configuration": {
       "title": "SLIDEX-RAY",
@@ -74,7 +98,12 @@
         },
         "slidexRay.safeMargin": {
           "type": "object",
-          "default": { "left": 0.05, "right": 0.05, "top": 0.06, "bottom": 0.07 },
+          "default": {
+            "left": 0.05,
+            "right": 0.05,
+            "top": 0.06,
+            "bottom": 0.07
+          },
           "scope": "resource",
           "description": "Normalized safe margins used for PPTX diagnostics."
         }

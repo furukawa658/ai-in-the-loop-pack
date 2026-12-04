@@ -1,14 +1,22 @@
-# AI-IN-THE-LOOP PACK
-
 [![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 [![Visual Studio Marketplace Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
-[English version](README.md)
+# AI-IN-THE-LOOP PACK
 
-**AIが生成したプレゼンテーション、表計算、文書、PDF、図、GitHub Actionsを検証するリンター、バリデーター、MCP拡張パックである。**
+VS Code利用者とAIエージェントは、生成処理が完了しても残る可能性があるプレゼンテーション、表計算、文書、PDF、図、GitHub Actionsの不具合を検証する必要がある。
 
-AIエージェントが成果物を作成・編集した後の確認作業を、目視だけに任せない。AI-IN-THE-LOOP PACKは、確定的なスキャン、VS Codeの問題表示、構造化された検出結果、対象を限定した修正フローをまとめて提供する。
+6つのX-ray拡張をまとめて導入し、確定的なスキャン、構造化された検出結果、対象を限定した修正フローを使い、再スキャンで修正を確認できる。
+
+## クイックスタート
+
+1. Packをインストールする: `ext install ShunsukeF.ai-in-the-loop-pack`。
+2. VS Codeで対象ファイルを開く。
+3. 対応するX-rayスキャンコマンドを実行し、**問題**を確認する。対応する修正後は再スキャンする。
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+- [English README](README.md)
+- [ソースとIssue](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 ## Marketplace公開状態
 
@@ -21,7 +29,7 @@ AIエージェントが成果物を作成・編集した後の確認作業を、
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) |
 
-## 0.5.0の新機能
+## 0.5系の収録内容
 
 - **PDF-X-RAY:** フォント埋め込み、文字境界、白紙ページ、ローカルリンク、メタデータ、画像の実効DPIを検証する。白紙ページとメタデータを限定修復し、ワークスペーススキャンとレポート差分を実行できる。
 - **DIAGRAM-X-RAY:** Mermaidのラベル、ノードID、フロー方向、SVGの文字境界、ラベル重なりを検証する。Mermaidソースを限定修復し、ワークスペーススキャンとレポート差分を実行できる。
@@ -73,20 +81,6 @@ X-ray再スキャン -> 解消・残存・回帰を分類する
 - **CLI・CI/CD検査:** ローカル作業と自動パイプラインから、各拡張機能固有のコマンドラインスキャンを実行できる。
 - **対象を限定した修正:** スキャンは既定で読み取り専用である。修復に対応する拡張機能は、明示した対象だけを変更し、検証またはロールバックの手順を提供する。
 - **前後比較:** スキャンを比較し、解消、残存、回帰へ分類する。
-
-## クイックスタート
-
-1. VS Codeを開く。
-2. WindowsまたはLinuxでは `Ctrl+P`、macOSでは `Cmd+P` を押す。
-3. 次のコマンドを実行する。
-
-```text
-ext install ShunsukeF.ai-in-the-loop-pack
-```
-
-4. 対象の`.pptx`、`.xlsx`、`.csv`、`.docx`、`.md`、`.pdf`、`.mmd`、`.mermaid`、`.svg`、`.yml`、`.yaml`ファイルを開く。
-5. 対応するX-rayのスキャンコマンドを実行する。自動スキャンが有効ならファイル保存時にも実行される。
-6. **問題**パネルで結果を確認し、AIエージェントに対象を限定した修正を適用させ、再スキャンして確認する。
 
 ## MCP連携
 

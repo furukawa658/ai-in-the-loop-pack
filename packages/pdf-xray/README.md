@@ -1,14 +1,22 @@
-# PDF-X-RAY
-
 [![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray)
 [![Visual Studio Marketplace Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-[Japanese version](README.ja.md)
+# PDF-X-RAY
 
-**Linter, validator, and MCP scanner for AI-generated PDFs.**
+VS Code users and AI agents need to find PDF font, text-boundary, blank-page, local-link, metadata, and raster-image DPI defects before review or distribution.
 
-Stop discovering silent PDF failures after a human opens the document. PDF-X-RAY checks fonts, text boundaries, blank pages, local links, metadata, and raster-image DPI, then returns deterministic evidence through VS Code, CLI, and MCP.
+PDF-X-RAY returns deterministic local evidence through VS Code, CLI, and MCP, with bounded repair for conclusive blank-page and metadata findings.
+
+## Quick Start
+
+1. Install it: `ext install ShunsukeF.pdf-xray`.
+2. Open a `.pdf` file in VS Code.
+3. Run **PDF-X-RAY: Scan Active PDF**, review **Problems**, apply **Apply Safe Repairs** when available, and rescan.
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray)
+- [Japanese README](README.ja.md)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 ## Why use PDF-X-RAY?
 
@@ -36,20 +44,6 @@ PDF-X-RAY rescan -> resolved, remaining, or regressed findings
 - **CLI and CI/CD checks:** Save JSON scans and compare before-and-after reports in automated workflows.
 - **Bounded correction:** Repair only conclusive blank-page and metadata findings. Font, layout, link, and DPI findings return to the source document for correction.
 - **Local deterministic analysis:** The VS Code extension, CLI, and MCP server use the same local scan engine without uploading the PDF.
-
-## Quick start
-
-1. Open VS Code.
-2. Press `Ctrl+P` on Windows or Linux, or `Cmd+P` on macOS.
-3. Run:
-
-```text
-ext install ShunsukeF.pdf-xray
-```
-
-4. Open a `.pdf` file.
-5. Run **PDF-X-RAY: Scan Active PDF** from the Command Palette.
-6. Review findings in **Problems**. For a repairable PDF, run **PDF-X-RAY: Apply Safe Repairs**, then rescan.
 
 ## AI-agent workflow
 

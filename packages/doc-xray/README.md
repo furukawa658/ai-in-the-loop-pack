@@ -1,8 +1,22 @@
+[![VS Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.doc-xray?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.doc-xray)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
+
 # DOC-X-RAY
 
-[Japanese version](README.ja.md)
+VS Code users and AI agents need to validate Markdown and DOCX structure without rewriting headings, links, tables, relationships, or source text.
 
-DOC-X-RAY v0.1 scans Markdown and DOCX structure without modifying the source file. It returns stable document, block, section, paragraph, table, header, footer, image, and relationship identities through CLI and stdio MCP interfaces.
+DOC-X-RAY performs read-only scans and returns stable document, block, section, paragraph, table, header, footer, image, and relationship evidence through VS Code, CLI, and MCP.
+
+## Quick Start
+
+1. Install it: `ext install ShunsukeF.doc-xray`.
+2. Open a Markdown or `.docx` file in VS Code.
+3. Run **DOC-X-RAY: Scan Active Document**, review **Problems**, and compare saved reports after source changes.
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray)
+- [Japanese README](README.ja.md)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 ## Detects
 

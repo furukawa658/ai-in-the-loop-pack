@@ -1,10 +1,24 @@
+[![VS Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.pipe-xray?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.pipe-xray)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
+
 # PIPE-X-RAY
 
-[English version](README.md)
+VS Code利用者とCI保守担当者は、GitHub Actionsを実行する前に、危険な式、権限、依存関係、パス、cache、実行制御の不具合を検出する必要がある。
 
-PIPE-X-RAYは、GitHub Actions workflowをread-onlyで解析し、workflow・job・step・dependency・matrix・environment・outputを安定した構造IDへ変換する。検出結果はVS Code、CLI、SARIF、stdio MCPから利用できる。
+PIPE-X-RAYはローカル静的解析を行い、workflowを実行せず、安定したworkflow、job、step、dependency、SARIF、MCPの根拠を返す。
 
-![PIPE-X-RAYのProblemsとworkflow graph](media/pipe-xray-overview.png)
+## クイックスタート
+
+1. インストールする: `ext install ShunsukeF.pipe-xray`。
+2. VS CodeでGitHub Actionsの`.yml`または`.yaml`を開く。
+3. **PIPE-X-RAY: Scan Active Workflow** を実行し、**問題**を確認する。Quick Fixを選択した後は再スキャンする。
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray)
+- [English README](README.md)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | [ソース](https://github.com/furukawa658/ai-in-the-loop-pack)
+
+![PIPE-X-RAYのProblemsとworkflow graph](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/pipe-xray/media/pipe-xray-overview.png)
 
 ## 検出対象
 

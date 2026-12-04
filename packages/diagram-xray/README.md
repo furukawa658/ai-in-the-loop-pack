@@ -1,14 +1,22 @@
-# DIAGRAM-X-RAY
-
 [![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray)
 [![Visual Studio Marketplace Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-[Japanese version](README.ja.md)
+# DIAGRAM-X-RAY
 
-**Linter, validator, and MCP scanner for AI-generated Mermaid and SVG diagrams.**
+VS Code users and AI agents need to catch Mermaid syntax risks, duplicate node IDs, dense flows, and SVG text-boundary or label-collision defects before rendering or review.
 
-Stop discovering diagram defects only after rendering or review. DIAGRAM-X-RAY checks Mermaid syntax risks, node identities, flow direction, SVG text boundaries, and label collisions, then exposes deterministic findings through VS Code, CLI, and MCP.
+DIAGRAM-X-RAY returns deterministic findings through VS Code, CLI, and MCP, with bounded repairs for supported Mermaid source patterns.
+
+## Quick Start
+
+1. Install it: `ext install ShunsukeF.diagram-xray`.
+2. Open a Mermaid, Markdown, or SVG source file in VS Code.
+3. Run **DIAGRAM-X-RAY: Scan Active Diagram**, review **Problems**, and rescan after a bounded Mermaid repair when available.
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray)
+- [Japanese README](README.ja.md)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 ## Why use DIAGRAM-X-RAY?
 
@@ -36,20 +44,6 @@ DIAGRAM-X-RAY rescan -> resolved, remaining, or regressed findings
 - **CLI and CI/CD checks:** Save JSON scans and compare before-and-after reports in automated workflows.
 - **Bounded correction:** Quote affected Mermaid labels and normalize supported arrows or declarations. Mermaid ID references and SVG geometry require human review or source regeneration.
 - **Local deterministic analysis:** Mermaid and SVG sources are scanned without a browser renderer or external upload.
-
-## Quick start
-
-1. Open VS Code.
-2. Press `Ctrl+P` on Windows or Linux, or `Cmd+P` on macOS.
-3. Run:
-
-```text
-ext install ShunsukeF.diagram-xray
-```
-
-4. Open a Mermaid or SVG source file.
-5. Run **DIAGRAM-X-RAY: Scan Active Diagram** from the Command Palette.
-6. Review findings in **Problems**. For repairable Mermaid or Markdown sources, run **DIAGRAM-X-RAY: Apply Bounded Repairs**, then rescan.
 
 ## AI-agent workflow
 

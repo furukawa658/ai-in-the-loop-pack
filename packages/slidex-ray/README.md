@@ -1,14 +1,22 @@
-# SLIDEX-RAY
-
 [![VS Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.slidex-ray?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray)
 [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.slidex-ray)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE.txt)
 
-[Japanese version](README.ja.md)
+# SLIDEX-RAY
 
-**Deterministic structural linting and bounded repair for PowerPoint `.pptx` files.** SLIDEX-RAY gives AI agents, CI jobs, and VS Code users structured findings and a verified OpenXML repair path without uploading the presentation or opening PowerPoint.
+VS Code users, CI jobs, and AI agents need to find PowerPoint `.pptx` overflow, overlap, boundary, and group-child defects without relying on a rendered preview.
 
-SLIDEX-RAY is part of [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack).
+SLIDEX-RAY returns deterministic structural findings and applies bounded OpenXML geometry or typography patches with rescan and rollback checks.
+
+## Quick Start
+
+1. Install it: `ext install ShunsukeF.slidex-ray`.
+2. Open a `.pptx` file in VS Code.
+3. Run **SLIDEX-RAY: Scan Active PPTX**, review **Problems**, and rescan after a confirmed patch.
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray)
+- [Japanese README](README.ja.md)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 ## Why SLIDEX-RAY?
 

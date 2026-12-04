@@ -1,13 +1,23 @@
-# SHEET-X-RAY
-
 [![Version](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.sheet-xray?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray)
 [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.sheet-xray)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray)
 [![Publish](https://github.com/furukawa658/ai-in-the-loop-pack/actions/workflows/publish-sheet-xray.yml/badge.svg)](https://github.com/furukawa658/ai-in-the-loop-pack/actions/workflows/publish-sheet-xray.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
-**Make spreadsheets readable, verifiable, and safe for AI agents and CI pipelines.** SHEET-X-RAY is a read-only structural linter for `.xlsx` and `.csv` files. It surfaces formula errors, broken references, merge collisions, and estimated layout defects through VS Code Problems, CLI, and MCP.
+# SHEET-X-RAY
 
-[Japanese README](README.ja.md)
+VS Code users, AI agents, and CI jobs need to inspect `.xlsx` and `.csv` formulas, references, merged ranges, and layout metadata before a spreadsheet reaches downstream review.
+
+SHEET-X-RAY performs read-only scans and returns stable workbook evidence through VS Code Problems, CLI, and MCP so findings can be compared before and after changes.
+
+## Quick Start
+
+1. Install it: `ext install ShunsukeF.sheet-xray`.
+2. Open an `.xlsx` or `.csv` file in VS Code.
+3. Run **SHEET-X-RAY: Scan Active Spreadsheet**, review **Problems**, and save or compare the structured report.
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray)
+- [Japanese README](README.ja.md)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 ![Illustrative VS Code Problems view generated from SHEET-X-RAY findings](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/sheet-xray/media/demo-problems.png)
 

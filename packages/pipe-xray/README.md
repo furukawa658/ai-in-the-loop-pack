@@ -1,10 +1,24 @@
+[![VS Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.pipe-xray?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.pipe-xray)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
+
 # PIPE-X-RAY
 
-[Japanese version](README.ja.md)
+VS Code users and CI maintainers need to detect unsafe expressions, permissions, dependencies, paths, caches, and runtime lifecycle defects in GitHub Actions before a workflow runs.
 
-PIPE-X-RAY is a read-only GitHub Actions scanner. It normalizes workflows, jobs, steps, dependencies, matrix values, environments, and outputs into stable structured identities, then reports integrity, security, and runtime lifecycle findings through VS Code, CLI, SARIF, and stdio MCP.
+PIPE-X-RAY performs local static analysis and exposes stable workflow, job, step, dependency, SARIF, and MCP evidence without executing the workflow.
 
-![PIPE-X-RAY Problems and workflow graph](media/pipe-xray-overview.png)
+## Quick Start
+
+1. Install it: `ext install ShunsukeF.pipe-xray`.
+2. Open a GitHub Actions `.yml` or `.yaml` file in VS Code.
+3. Run **PIPE-X-RAY: Scan Active Workflow**, review **Problems**, and rescan after any selected Quick Fix.
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray)
+- [Japanese README](README.ja.md)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
+
+![PIPE-X-RAY Problems and workflow graph](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/pipe-xray/media/pipe-xray-overview.png)
 
 ## Detects
 

@@ -1,14 +1,22 @@
-# DIAGRAM-X-RAY
-
 [![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray)
 [![Visual Studio Marketplace Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-[English version](README.md)
+# DIAGRAM-X-RAY
 
-**AIが生成したMermaid・SVGを検証するリンター、バリデーター、MCPスキャナーである。**
+VS Code利用者とAIエージェントは、描画やレビューの前にMermaidの構文リスク、重複ノードID、過密なflow、SVGの文字境界・ラベル重なりを検出する必要がある。
 
-描画後やレビュー時に見つかる図の欠陥を、先に検出する。DIAGRAM-X-RAYはMermaidの構文リスク、ノード識別子、フロー方向、SVGの文字境界、ラベルの重なりを検査し、VS Code、CLI、MCPから確定的な根拠を返す。
+DIAGRAM-X-RAYはVS Code、CLI、MCPから確定的な検出結果を返す。対応するMermaidソースだけを対象限定で修正できる。
+
+## クイックスタート
+
+1. インストールする: `ext install ShunsukeF.diagram-xray`。
+2. VS CodeでMermaid、Markdown、SVGソースを開く。
+3. **DIAGRAM-X-RAY: Scan Active Diagram** を実行し、**問題**を確認する。利用可能なMermaidの限定修正後は再スキャンする。
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray)
+- [English README](README.md)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | [ソース](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 ## DIAGRAM-X-RAYを使う理由
 
@@ -36,20 +44,6 @@ DIAGRAM-X-RAY再スキャン -> 解消・残存・回帰を分類する
 - **CLI・CI/CD検査:** JSONレポートを保存し、自動パイプラインで修正前後を比較できる。
 - **対象を限定した修正:** Mermaidの対象ラベルをクォートし、対応する矢印や宣言を正規化する。ID参照とSVG座標は人間確認または元ソース再生成へ戻す。
 - **ローカルで確定的な解析:** MermaidとSVGをブラウザー描画や外部送信なしでスキャンする。
-
-## クイックスタート
-
-1. VS Codeを開く。
-2. WindowsまたはLinuxでは `Ctrl+P`、macOSでは `Cmd+P` を押す。
-3. 次のコマンドを実行する。
-
-```text
-ext install ShunsukeF.diagram-xray
-```
-
-4. MermaidまたはSVGソースを開く。
-5. コマンドパレットから **DIAGRAM-X-RAY: Scan Active Diagram** を実行する。
-6. **問題**パネルで結果を確認する。修復可能なMermaid・Markdownなら **DIAGRAM-X-RAY: Apply Bounded Repairs** を実行し、再スキャンする。
 
 ## AIエージェントの操作例
 

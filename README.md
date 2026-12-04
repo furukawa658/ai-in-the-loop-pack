@@ -1,10 +1,22 @@
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.ai-in-the-loop-pack?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.ai-in-the-loop-pack)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+
 # AI-IN-THE-LOOP PACK
 
-[Japanese version](README.ja.md)
+VS Code users and AI agents need to verify generated presentations, spreadsheets, documents, PDFs, diagrams, and GitHub Actions workflows when structural, layout, dependency, or metadata defects are easy to miss.
 
-A monorepo of VS Code extensions, CLIs, and MCP servers that let AI observe, validate, and revise the artifacts it generates or edits.
+Install six X-ray extensions together to get deterministic scans, structured findings, and bounded repair workflows, then verify the result with a rescan.
 
-The first published product is **SLIDEX-RAY**. Version 0.1 established read-only PPTX scanning. Version 0.2 added hash-validated shape position and size patches, snapshot restoration, rescan, diff, rollback, CLI/MCP controls, and a VS Code Quick Fix. Version 0.3 extends that boundary to direct group-child geometry and bounded typography fitting.
+## Quick Start
+
+1. Install the pack: `ext install ShunsukeF.ai-in-the-loop-pack`.
+2. Open a supported artifact in VS Code.
+3. Run the matching X-ray scan command, review **Problems**, and rescan after any supported repair.
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+- [Japanese README](README.ja.md)
+- [Source and issues](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 ## Repository Structure
 
@@ -35,15 +47,17 @@ Each phase has a specific role:
 
 Version 0.1 exposed `scan` and `diff`. Version 0.2 added `apply`, explicit rollback, and a one-attempt `heal` path. Version 0.3 keeps the same lifecycle while adding direct group-child geometry and bounded typography operations.
 
-## Initial Product Lineup
+## Published Product Lineup
 
-| Product | Target | Status |
-| --- | --- | --- |
-| SLIDEX-RAY | `.pptx` | v0.3 |
-| SHEET-X-RAY | `.xlsx`, CSV | v0.1 extension release candidate |
-| DOC-X-RAY | `.docx`, Markdown; PDF planned | v0.1 extension release candidate |
-| PIPE-X-RAY | GitHub Actions | v0.1 extension release candidate |
-| AI-IN-THE-LOOP PACK | X-ray extension suite | Distributed after individual extensions are published |
+| Product | Version | Target | Marketplace state |
+| --- | --- | --- | --- |
+| [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | `0.3.1` | `.pptx` | Published; bounded geometry and typography repair |
+| [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `0.1.3` | `.xlsx`, `.csv` | Published; read-only spreadsheet diagnostics |
+| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `0.1.1` | `.docx`, Markdown | Published; read-only document diagnostics |
+| [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | `0.2.1` | GitHub Actions | Published; workflow diagnostics and dependency tracing |
+| [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `0.1.2` | `.pdf` | Published; diagnostics and bounded metadata or blank-page repair |
+| [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `0.1.2` | Mermaid, SVG | Published; diagnostics and bounded Mermaid repair |
+| [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | `0.5.2` | All targets above | Published; installs all six X-ray extensions |
 
 ## Development
 
