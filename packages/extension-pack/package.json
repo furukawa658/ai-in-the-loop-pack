@@ -1,8 +1,8 @@
 {
   "name": "ai-in-the-loop-pack",
-  "displayName": "AI-IN-THE-LOOP PACK",
-  "description": "A suite of AI-oriented X-ray extensions for generated slides, sheets, documents, and CI/CD artifacts.",
-  "version": "0.4.1",
+  "displayName": "AI-IN-THE-LOOP PACK: AI Linter for Office & CI Files",
+  "description": "Linter, validator, and MCP extension pack for AI-generated PowerPoint, Excel, Word, Markdown, and GitHub Actions files.",
+  "version": "0.4.2",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "repository": {
@@ -13,7 +13,7 @@
     "vscode": "^1.102.0"
   },
   "categories": ["Extension Packs", "AI", "Testing"],
-  "keywords": ["ai-in-the-loop", "xray", "self-healing", "mcp"],
+  "keywords": ["ai-in-the-loop", "linter", "validator", "pptx", "xlsx", "docx", "github-actions", "mcp", "copilot", "office"],
   "icon": "media/ai-in-the-loop-pack.jpg",
   "extensionPack": ["ShunsukeF.slidex-ray", "ShunsukeF.sheet-xray", "ShunsukeF.doc-xray", "ShunsukeF.pipe-xray"],
   "scripts": {
