@@ -6,7 +6,9 @@
 
 VS Code users and AI agents need to validate Markdown and DOCX structure without rewriting headings, links, tables, relationships, or source text.
 
-DOC-X-RAY performs read-only scans and returns stable document, block, section, paragraph, table, header, footer, image, and relationship evidence through VS Code, CLI, and MCP.
+DOC-X-RAY performs read-only scans and returns stable document, block, section, paragraph, table, header, footer, image, and relationship evidence through VS Code, CLI, and MCP. DOCX ZIP/XML scanning runs in a bundled Rust/WebAssembly core; Markdown and the VS Code, CLI, MCP, and report layers remain TypeScript.
+
+The 10,000-paragraph production benchmark records 37.923 ms median, 46.817 ms p95, and 156,164 KB peak RSS: 35.2%, 48.7%, and 51.6% below the TypeScript investigation baseline. The optimized WASM core is 145,763 bytes, and the packaged 0.2.0 VSIX is about 314 KB.
 
 ## Quick Start
 

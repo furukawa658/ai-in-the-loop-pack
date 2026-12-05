@@ -2,7 +2,7 @@
   "name": "doc-xray",
   "displayName": "DOC-X-RAY",
   "description": "Read-only structural scanner for Markdown and DOCX documents, with CLI, MCP, and VS Code diagnostics.",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -90,22 +90,23 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node build.mjs",
+    "build:native": "cargo build --locked --release --target wasm32-unknown-unknown --manifest-path rust-core/Cargo.toml",
+    "build": "npm run build:native && tsc -p tsconfig.json && node build.mjs",
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js && npm run build && node test/transport.mjs",
-    "benchmark:native": "cargo test --locked --manifest-path rust-core/Cargo.toml && cargo build --locked --release --target wasm32-unknown-unknown --manifest-path rust-core/Cargo.toml && tsc -p tsconfig.json && node test/benchmark-native.mjs",
+    "test": "cargo test --locked --manifest-path rust-core/Cargo.toml && npm run build:native && tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js && npm run build && node test/transport.mjs",
+    "benchmark:native": "cargo test --locked --manifest-path rust-core/Cargo.toml && npm run build:native && tsc -p tsconfig.json && node test/benchmark-native.mjs",
+    "test:vsix": "node test/vsix-smoke.mjs",
     "package": "npm run build && vsce package --no-dependencies"
   },
   "dependencies": {
-    "@ai-in-the-loop/xray-core": "0.1.0",
-    "fast-xml-parser": "^5.2.5",
-    "fflate": "^0.8.2"
+    "@ai-in-the-loop/xray-core": "0.1.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/vscode": "^1.102.0",
     "@vscode/vsce": "^3.6.0",
     "esbuild": "^0.25.0",
+    "fflate": "^0.8.2",
     "typescript": "^5.9.0"
   }
 }

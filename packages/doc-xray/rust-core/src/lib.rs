@@ -234,7 +234,11 @@ fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
         bytes.get(offset..offset + 4)?.try_into().ok()?,
     ))
 }
-fn unzip_entries(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>, String> {
+fn unzip_entries(
+    bytes: &[u8],
+    max_entries: usize,
+    max_expanded_bytes: usize,
+) -> Result<HashMap<String, Vec<u8>>, String> {
     let end = (0..=bytes.len().saturating_sub(22))
         .rev()
         .find(|offset| bytes.get(*offset..offset + 4) == Some(b"PK\x05\x06"))
@@ -245,8 +249,10 @@ fn unzip_entries(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>, String> {
     if central_offset + central_size > bytes.len() {
         return Err("Invalid ZIP directory bounds".into());
     }
-    if count > 2_000 {
-        return Err(format!("DOCX archive entry limit exceeded: {count} > 2000"));
+    if count > max_entries {
+        return Err(format!(
+            "DOCX archive entry limit exceeded: {count} > {max_entries}"
+        ));
     }
     let mut cursor = central_offset;
     let mut output = HashMap::new();
@@ -292,10 +298,9 @@ fn unzip_entries(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>, String> {
             value => return Err(format!("Unsupported ZIP method {value} for {name}")),
         };
         expanded += decoded.len();
-        if expanded > 50 * 1024 * 1024 {
+        if expanded > max_expanded_bytes {
             return Err(format!(
-                "DOCX expanded byte limit exceeded: {expanded} > {}",
-                50 * 1024 * 1024
+                "DOCX expanded byte limit exceeded: {expanded} > {max_expanded_bytes}"
             ));
         }
         output.insert(name, decoded);
@@ -335,7 +340,7 @@ fn parent_path(path: &str) -> &str {
         .map(|(parent, _)| parent)
         .unwrap_or("")
 }
-fn parse_docx_xml(source: &str) -> Result<XmlNode, String> {
+fn parse_docx_xml(source: &str, max_entities: usize) -> Result<XmlNode, String> {
     if source.contains("<!DOCTYPE") || source.contains("<!ENTITY") {
         return Err("DOCX XML entities and DOCTYPE declarations are not allowed.".into());
     }
@@ -343,16 +348,16 @@ fn parse_docx_xml(source: &str) -> Result<XmlNode, String> {
         .match_indices('&')
         .filter(|(index, _)| source[*index..].find(';').is_some_and(|end| end > 1))
         .count();
-    if entity_count > 1_000 {
+    if entity_count > max_entities {
         return Err(format!(
-            "DOCX XML entity limit exceeded: {entity_count} > 1000."
+            "DOCX XML entity limit exceeded: {entity_count} > {max_entities}."
         ));
     }
     parse_xml(source)
 }
 
-fn legacy_xml_text(source: &str) -> Option<String> {
-    let root = parse_docx_xml(source).ok()?;
+fn legacy_xml_text(source: &str, max_entities: usize) -> Option<String> {
+    let root = parse_docx_xml(source, max_entities).ok()?;
     let version = source
         .strip_prefix("<?xml")
         .and_then(|declaration| {
@@ -416,12 +421,13 @@ struct ScanOutput {
 
 fn relationship_map(
     entries: &HashMap<String, Vec<u8>>,
+    max_entities: usize,
 ) -> Result<HashMap<String, (String, String)>, String> {
     let path = "word/_rels/document.xml.rels";
     let Some(_) = entries.get(path) else {
         return Ok(HashMap::new());
     };
-    let root = parse_docx_xml(&read_entry(entries, path)?)?;
+    let root = parse_docx_xml(&read_entry(entries, path)?, max_entities)?;
     Ok(root
         .descendants("Relationship")
         .into_iter()
@@ -521,20 +527,18 @@ fn add_anomaly(
         evidence,
     });
 }
-fn scan_docx(bytes: &[u8]) -> Result<ScanOutput, String> {
-    if bytes.len() > 5 * 1024 * 1024 {
-        return Err(format!(
-            "DOCX size {} exceeds the {}-byte size limit.",
-            bytes.len(),
-            5 * 1024 * 1024
-        ));
-    }
-    let entries = unzip_entries(bytes)?;
+fn scan_docx(
+    bytes: &[u8],
+    max_entries: usize,
+    max_expanded_bytes: usize,
+    max_entities: usize,
+) -> Result<ScanOutput, String> {
+    let entries = unzip_entries(bytes, max_entries, max_expanded_bytes)?;
     let document_text = read_entry(&entries, "word/document.xml")?;
-    let document = parse_docx_xml(&document_text)?;
-    let relationships = relationship_map(&entries)?;
+    let document = parse_docx_xml(&document_text, max_entities)?;
+    let relationships = relationship_map(&entries, max_entities)?;
     let valid_numbering = if let Some(bytes) = entries.get("word/numbering.xml") {
-        let numbering = parse_docx_xml(&String::from_utf8_lossy(bytes))?;
+        let numbering = parse_docx_xml(&String::from_utf8_lossy(bytes), max_entities)?;
         numbering
             .descendants("num")
             .into_iter()
@@ -588,7 +592,7 @@ fn scan_docx(bytes: &[u8]) -> Result<ScanOutput, String> {
                 + 1;
             let text = entries
                 .get(&target)
-                .and_then(|bytes| legacy_xml_text(&String::from_utf8_lossy(bytes)));
+                .and_then(|bytes| legacy_xml_text(&String::from_utf8_lossy(bytes), max_entities));
             shapes.push(Shape { id: format!("docx-header{index}"), name: format!("header {index}"), kind: "other".into(), unit_index: 1, bounds: serde_json::json!({"x":0,"y":0,"w":0,"h":0}), text, metrics: serde_json::json!({"type":"header","identity":identity,"relationshipId":relation_id,"target":target}) });
             if relation_id.is_empty() || target.is_empty() || !entries.contains_key(&target) {
                 add_anomaly(
@@ -624,7 +628,7 @@ fn scan_docx(bytes: &[u8]) -> Result<ScanOutput, String> {
                 + 1;
             let text = entries
                 .get(&target)
-                .and_then(|bytes| legacy_xml_text(&String::from_utf8_lossy(bytes)));
+                .and_then(|bytes| legacy_xml_text(&String::from_utf8_lossy(bytes), max_entities));
             shapes.push(Shape { id: format!("docx-footer{index}"), name: format!("footer {index}"), kind: "other".into(), unit_index: 1, bounds: serde_json::json!({"x":0,"y":0,"w":0,"h":0}), text, metrics: serde_json::json!({"type":"footer","identity":identity,"relationshipId":relation_id,"target":target}) });
             if relation_id.is_empty() || target.is_empty() || !entries.contains_key(&target) {
                 add_anomaly(
@@ -673,7 +677,7 @@ fn scan_docx(bytes: &[u8]) -> Result<ScanOutput, String> {
         });
     }
     Ok(ScanOutput {
-        provider: "openxml-docx-rust-wasm".into(),
+        provider: "openxml-docx".into(),
         units: vec![Unit {
             index: 1,
             name: "fixture.docx".into(),
@@ -719,13 +723,24 @@ pub unsafe extern "C" fn doc_xray_free(pointer: *mut u8, length: usize) {
 /// # Safety
 /// `pointer` must address `length` readable bytes. The returned pointer and length are packed into the result and must be freed.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn doc_xray_scan_docx(pointer: *const u8, length: usize) -> u64 {
-    let result =
-        scan_docx(unsafe { read_bytes(pointer, length) }).unwrap_or_else(|error| ScanOutput {
-            provider: format!("error: {error}"),
-            units: Vec::new(),
-            anomalies: Vec::new(),
-        });
+pub unsafe extern "C" fn doc_xray_scan_docx(
+    pointer: *const u8,
+    length: usize,
+    max_entries: usize,
+    max_expanded_bytes: usize,
+    max_entities: usize,
+) -> u64 {
+    let result = scan_docx(
+        unsafe { read_bytes(pointer, length) },
+        max_entries,
+        max_expanded_bytes,
+        max_entities,
+    )
+    .unwrap_or_else(|error| ScanOutput {
+        provider: format!("error: {error}"),
+        units: Vec::new(),
+        anomalies: Vec::new(),
+    });
     return_bytes(serde_json::to_vec(&result).unwrap_or_else(|_| b"{}".to_vec()))
 }
 

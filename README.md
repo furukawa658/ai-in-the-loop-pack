@@ -53,7 +53,7 @@ Version 0.1 exposed `scan` and `diff`. Version 0.2 added `apply`, explicit rollb
 | --- | --- | --- | --- |
 | [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | `0.3.2` | `.pptx` | Published; bounded geometry and typography repair |
 | [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `0.1.4` | `.xlsx`, `.csv` | Published; read-only spreadsheet diagnostics |
-| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `0.1.2` | `.docx`, Markdown | Published; read-only document diagnostics |
+| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `0.2.0` | `.docx`, Markdown | Published; Rust/WASM DOCX extraction and TypeScript Markdown diagnostics |
 | [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | `0.2.2` | GitHub Actions | Published; workflow diagnostics and dependency tracing |
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `0.1.2` | `.pdf` | Published; diagnostics and bounded metadata or blank-page repair |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `0.1.2` | Mermaid, SVG | Published; diagnostics and bounded Mermaid repair |

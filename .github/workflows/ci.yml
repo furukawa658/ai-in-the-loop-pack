@@ -30,6 +30,8 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+      - name: Benchmark DOC-X-RAY native scanner
+        run: npm run benchmark:native --workspace doc-xray
       - name: Package SLIDEX-RAY
         run: npm run package --workspace slidex-ray
       - name: Verify SLIDEX-RAY VSIX contents
@@ -52,6 +54,7 @@ jobs:
         run: |
           VSIX_FILE=$(find packages/doc-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/doc-xray/test/package-content.mjs "$VSIX_FILE"
+          node packages/doc-xray/test/vsix-smoke.mjs "$VSIX_FILE"
       - name: Package PIPE-X-RAY
         run: npm run package --workspace pipe-xray
       - name: Verify PIPE-X-RAY VSIX contents
