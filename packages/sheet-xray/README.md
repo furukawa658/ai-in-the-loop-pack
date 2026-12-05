@@ -28,6 +28,13 @@ Spreadsheets combine binary packaging, XML, formulas, merged ranges, and display
 - **Guardrail for AI agents:** expose deterministic workbook, sheet, cell, formula, reference, and anomaly identities to Copilot, Claude, Cursor, Cline, or another MCP client.
 - **Native VS Code diagnostics:** scan active files, scan the workspace, or automatically rescan saved XLSX and CSV files.
 - **Regression checks for PRs and CI:** save structured JSON scans and compare before/after reports with `sheetx_diff_scans` or the CLI `diff` command.
+- **Native XLSX processing:** Rust/WASM handles ZIP and XML traversal while the VS Code, CLI, MCP, CSV, and report contracts remain TypeScript.
+
+## Measured Performance
+
+SHEET-X-RAY 0.2.0 uses the same fixture and report contract as 0.1.3. On Windows 11 with Intel Core Ultra 5 235U and 30 measured runs, the 10,000-row XLSX median scan time decreased from 467.241 ms to 121.828 ms, a 73.9% reduction and 3.84x speedup. p95 decreased from 591.814 ms to 138.598 ms, and peak RSS decreased from 342,448 KB to 278,864 KB, an 18.6% reduction.
+
+The 1,000-row case decreased from 42.789 ms to 13.782 ms, a 67.8% reduction. The optimized WASM module is 154,488 bytes. The final 0.2.0 VSIX is 438,595 bytes, 51,526 bytes or 10.5% smaller than 0.1.3 despite bundling the WASM core. Reproduce the comparison with `npm run benchmark:native --workspace sheet-xray`; full conditions and limits are recorded in [the feasibility report](../../docs/xlsx-native-feasibility.md).
 
 ## Use Cases
 
