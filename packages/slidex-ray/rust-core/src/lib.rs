@@ -1016,7 +1016,7 @@ fn scan_pptx(bytes: &[u8], safe: [f64; 4]) -> Result<ScanOutput, String> {
         });
     }
     Ok(ScanOutput {
-        provider: "openxml-pptx-rust-wasm".into(),
+        provider: "openxml-pptx".into(),
         canvas: serde_json::json!({"width":canvas_width,"height":canvas_height,"aspectRatio":round4(canvas_width / canvas_height)}),
         units,
         anomalies,
@@ -1060,10 +1060,17 @@ pub unsafe extern "C" fn slidex_ray_free(pointer: *mut u8, length: usize) {
 /// # Safety
 /// `pointer` must address `length` readable bytes. The returned allocation uses the packed pointer/length contract and must be freed.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn slidex_ray_scan_pptx(pointer: *const u8, length: usize) -> u64 {
+pub unsafe extern "C" fn slidex_ray_scan_pptx(
+    pointer: *const u8,
+    length: usize,
+    left: f64,
+    right: f64,
+    top: f64,
+    bottom: f64,
+) -> u64 {
     let result = scan_pptx(
         unsafe { read_bytes(pointer, length) },
-        [0.05, 0.05, 0.06, 0.07],
+        [left, right, top, bottom],
     )
     .unwrap_or_else(|error| ScanOutput {
         provider: format!("error: {error}"),

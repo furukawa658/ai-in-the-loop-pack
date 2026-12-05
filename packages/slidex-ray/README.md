@@ -26,6 +26,14 @@ Generated slides often contain overflowing text, overlapping shapes, edge violat
 2. **Patch:** Apply only an operation in the explicit allowlist.
 3. **Verify:** Rescan, classify the before/after diff, and roll back on a new error or verification failure.
 
+## Measured Performance
+
+SLIDEX-RAY 0.4.0 moves read-only PPTX ZIP/XML traversal, shape/group geometry, text metrics, and anomaly extraction into a packaged Rust/WASM core. Patch application, snapshot, rollback, CLI, MCP, and VS Code workflows remain TypeScript.
+
+On Windows 11 with Intel Core Ultra 5 235U and 30 measured runs, a 25-slide, 7,500-shape PPTX median scan time decreased from 609.607 ms to 138.565 ms, a 77.3% reduction and 4.40x speedup. p95 decreased from 834.725 ms to 179.156 ms, and peak RSS decreased from 275,512 KB to 219,392 KB, a 20.4% reduction. The optimized WASM module is 189,413 bytes. The 0.4.0 VSIX is about 405 KB, approximately 9.7% smaller than 0.3.2 despite bundling WASM.
+
+The 1,000-shape case decreased from 78.203 ms to 18.142 ms, a 76.8% reduction, while preserving normalized slide, shape, group, text-metric, and anomaly output. Reproduce with `npm run benchmark:native --workspace slidex-ray`; full conditions are recorded in [the feasibility report](../../docs/pptx-native-feasibility.md).
+
 ## Capabilities
 
 - Resolve presentation display order and report hidden slides separately.

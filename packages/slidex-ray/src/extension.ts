@@ -8,6 +8,7 @@ import { scanPptx } from "./scanner.js";
 const diagnostics = new Map<string, ScanResult>();
 const diagnosticMetadata = new WeakMap<vscode.Diagnostic, SlidexDiagnosticData>();
 let diagnosticCollection: vscode.DiagnosticCollection;
+let nativeWasmPath: string;
 
 interface SlidexDiagnosticData {
   anomalyId: string;
@@ -66,7 +67,7 @@ async function scanUri(uri: vscode.Uri, silent = false): Promise<ScanResult | un
       location: vscode.ProgressLocation.Notification,
       title: `SLIDEX-RAY: ${path.basename(uri.fsPath)}`,
       cancellable: false
-    }, () => scanPptx(uri.fsPath, { safeMargin: safeMargin(), includeHidden: true }));
+    }, () => scanPptx(uri.fsPath, { safeMargin: safeMargin(), includeHidden: true, nativeWasmPath }));
     updateDiagnostics(uri, result);
     if (!silent) {
       const label = `${result.summary.errorCount} error(s), ${result.summary.warningCount} warning(s)`;
@@ -165,6 +166,8 @@ async function scanWorkspace(): Promise<void> {
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  nativeWasmPath = context.asAbsolutePath(path.join("dist", "native", "slidex-ray-native.wasm"));
+  process.env.SLIDEXRAY_WASM_PATH = nativeWasmPath;
   diagnosticCollection = vscode.languages.createDiagnosticCollection("slidex-ray");
   context.subscriptions.push(diagnosticCollection);
 
@@ -250,7 +253,8 @@ export function activate(context: vscode.ExtensionContext): void {
         [context.asAbsolutePath(path.join("dist", "mcp.cjs"))],
         {
           ELECTRON_RUN_AS_NODE: "1",
-          SLIDEX_WORKSPACE_ROOT: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? ""
+          SLIDEX_WORKSPACE_ROOT: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? "",
+          SLIDEXRAY_WASM_PATH: nativeWasmPath
         },
         String(context.extension.packageJSON.version)
       )

@@ -37,6 +37,7 @@ jobs:
         run: |
           VSIX_FILE=$(find packages/slidex-ray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/slidex-ray/test/package-content.mjs "$VSIX_FILE"
+          node packages/slidex-ray/test/vsix-smoke.mjs "$VSIX_FILE"
       - name: Package SHEET-X-RAY
         run: npm run package --workspace sheet-xray
       - name: Verify SHEET-X-RAY VSIX contents

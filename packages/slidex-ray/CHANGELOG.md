@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.4.0 - 2026-12-05
+
+- Replaced read-only PPTX ZIP/XML traversal with the packaged Rust/WASM scanner while preserving patch, snapshot, rollback, lifecycle, CLI, MCP, VS Code, and report contracts.
+- Preserved normalized slide, shape, group, text-metric, and anomaly output for the existing fixture and generated 20, 1,000, and 7,500-shape fixtures across 30 measured runs.
+- Reduced 7,500-shape median scan time from 609.607 ms to 138.565 ms, a 77.3% reduction and 4.40x speedup.
+- Reduced 7,500-shape p95 scan time from 834.725 ms to 179.156 ms, a 78.5% reduction.
+- Reduced 7,500-shape peak RSS from 275,512 KB to 219,392 KB, a 20.4% reduction.
+- Produced a 189,413-byte optimized WASM artifact and removed `fast-xml-parser` from the SLIDEX-RAY dependency set.
+- Reduced the final compressed VSIX to about 405 KB, approximately 9.7% smaller than 0.3.2 even after bundling WASM.
+- Kept mutation, repair, rollback, and OpenXML patching in TypeScript.
+
+Measurement conditions and the reproduction command are documented in [the PPTX native feasibility report](../../docs/pptx-native-feasibility.md): `npm run benchmark:native --workspace slidex-ray`.

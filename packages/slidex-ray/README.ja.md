@@ -26,6 +26,14 @@ SLIDEX-RAYは決定論的な構造検出結果を返し、OpenXMLの位置・サ
 2. **patch:** 明示的な許可リストに含まれるoperationだけを適用する。
 3. **verify:** 再scanと差分分類を行い、新規errorや検証失敗があればrollbackする。
 
+## 計測した性能
+
+SLIDEX-RAY 0.4.0は、読み取り専用のPPTX ZIP/XML走査、shape/group geometry、text metrics、異常抽出を同梱Rust/WASMコアへ移した。patch適用、snapshot、rollback、CLI、MCP、VS Code workflowはTypeScriptのまま維持する。
+
+Windows 11、Intel Core Ultra 5 235U、測定30回の条件で、25 slide・7,500 shapeのPPTXは中央値609.607msから138.565msへ77.3%短縮し、4.40倍になった。p95は834.725msから179.156ms、最大RSSは275,512KBから219,392KBへ20.4%減少した。最適化済みWASMは189,413byteである。0.4.0 VSIXは約405KBで、WASM同梱後も0.3.2より約9.7%小さい。
+
+1,000 shapeでは78.203msから18.142msへ76.8%短縮し、slide、shape、group、text metrics、anomalyの正規化出力を維持した。`npm run benchmark:native --workspace slidex-ray`で再現できる。測定条件は[検証記録](../../docs/pptx-native-feasibility.md)に記載している。
+
 ## 利用できる機能
 
 - PowerPointの表示順を解決し、非表示スライドを分離して出力する。
