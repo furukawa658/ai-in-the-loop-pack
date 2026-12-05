@@ -22,7 +22,7 @@ export class SlidexNative {
     let outputPointer = 0;
     let outputLength = 0;
     try {
-      const packed = this.exports.slidex_ray_scan_pptx(pointer, bytes.byteLength);
+      const packed = this.exports.slidex_ray_scan_pptx(pointer, bytes.byteLength, 0.05, 0.05, 0.06, 0.07);
       outputPointer = Number(packed >> 32n);
       outputLength = Number(packed & 0xffff_ffffn);
       const encoded = new Uint8Array(this.exports.memory.buffer, outputPointer, outputLength);

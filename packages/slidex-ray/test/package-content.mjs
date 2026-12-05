@@ -37,10 +37,12 @@ const required = [
   "extension/package.json",
   "extension/readme.md",
   "extension/readme.ja.md",
+  "extension/changelog.md",
   "extension/license.txt",
   "extension/dist/extension.cjs",
   "extension/dist/mcp.cjs",
   "extension/dist/cli.cjs",
+  "extension/dist/native/slidex-ray-native.wasm",
   "extension/media/slidex-ray.jpg"
 ];
 for (const expected of required) {
@@ -57,17 +59,27 @@ const forbidden = [
   "extension/dist-ts/",
   "extension/.xray/",
   "extension/.slidex/",
-  "extension/node_modules/"
+  "extension/node_modules/",
+  "extension/rust-core/"
 ];
 for (const prefix of forbidden) {
   assert.equal(namesLower.some((name) => name.startsWith(prefix)), false, `Forbidden content in VSIX: ${prefix}`);
 }
 
+const wasm = files["extension/dist/native/slidex-ray-native.wasm"];
+assert.ok(wasm);
+assert.deepEqual([...wasm.slice(0, 4)], [0, 97, 115, 109], "Native core must be WebAssembly");
+assert.ok(wasm.byteLength <= 500_000, `WASM core exceeds 500KB: ${wasm.byteLength}`);
+const changelog = strFromU8(files["extension/changelog.md"]);
 const manifestText = strFromU8(files["extension/package.json"]);
 const manifest = JSON.parse(manifestText);
 assert.equal(manifest.name, "slidex-ray");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.3.2");
+assert.equal(manifest.version, "0.4.0");
+assert.ok(changelog.includes("## 0.4.0"));
+assert.match(changelog, /median scan time/);
+assert.match(changelog, /peak RSS/);
+assert.match(changelog, /benchmark:native/);
 assert.equal(manifest.main, "./dist/extension.cjs");
 assert.ok(
   manifest.contributes.commands.some((command) => command.command === "slidexRay.previewSafeMarginRepair"),

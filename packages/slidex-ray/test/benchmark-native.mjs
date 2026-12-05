@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import { strToU8, zipSync } from "fflate";
-import { scanPptx } from "../dist-ts/src/scanner.js";
+import { scanPptx } from "../dist-ts/test/typescript-scanner-reference.js";
 import { createFixturePptx } from "../dist-ts/test/fixture.js";
 import { SlidexNative } from "./native-client.mjs";
 

@@ -16,6 +16,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -30,6 +33,7 @@ jobs:
           npm run package --workspace slidex-ray
           VSIX_FILE=$(find packages/slidex-ray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/slidex-ray/test/package-content.mjs "$VSIX_FILE"
+          node packages/slidex-ray/test/vsix-smoke.mjs "$VSIX_FILE"
       - name: Resolve version
         id: version
         shell: bash

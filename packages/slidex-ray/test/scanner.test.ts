@@ -8,6 +8,23 @@ import { diffScanResults } from "@ai-in-the-loop/xray-core";
 import { scanPptx } from "../src/scanner.js";
 import { createFixturePptx } from "./fixture.js";
 
+test("applies hidden-slide and safe-margin options through the native scanner", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-options-"));
+  try {
+    const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
+    const result = await scanPptx(targetPath, {
+      includeHidden: false,
+      safeMargin: { left: 0.2, right: 0.05, top: 0.06, bottom: 0.07 }
+    });
+    assert.equal(result.units.length, 2);
+    assert.ok(result.units.every((unit) => !unit.hidden));
+    assert.ok(result.anomalies.every((anomaly) => anomaly.unitIndex !== 3));
+    assert.ok(result.anomalies.some((anomaly) => anomaly.code === "SAFE_MARGIN_VIOLATION" && anomaly.targetIds.includes("s2-sh2")));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
 test("scans PPTX in display order without modifying the file", async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-"));
   try {
