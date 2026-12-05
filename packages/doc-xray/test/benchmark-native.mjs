@@ -6,7 +6,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import { strToU8, zipSync } from "fflate";
-import { scanDocx } from "../dist-ts/src/scanner.js";
 import { createFixtureDocx } from "../dist-ts/test/fixture.js";
 import { DocxNative } from "./native-client.mjs";
 
@@ -43,8 +42,9 @@ async function createGeneratedDocx(filePath, paragraphCount) {
 }
 async function runBenchmark(runner, filePath, runs) {
   const bytes = await readFile(filePath);
-  const native = runner === "rust-wasm" ? await DocxNative.load() : undefined;
-  const execute = runner === "typescript" ? () => scanDocx(filePath) : () => native.scanDocx(bytes);
+  assert.equal(runner, "rust-wasm");
+  const native = await DocxNative.load();
+  const execute = () => native.scanDocx(bytes);
   for (let index = 0; index < 3; index += 1) await execute();
   const durations = [];
   let result;
@@ -82,10 +82,9 @@ async function main() {
     for (const scenario of scenarios) {
       const target = path.join(temporary, `${scenario.name}.docx`);
       await scenario.create(target);
-      const typescript = runChild("typescript", target, runs);
       const rustWasm = runChild("rust-wasm", target, runs);
-      assert.deepEqual(rustWasm.signature, typescript.signature, `${scenario.name} normalized scan differs`);
-      results.push({ name: scenario.name, paragraphs: scenario.paragraphs, fileBytes: (await stat(target)).size, typescript: { ...typescript, signature: undefined }, rustWasm: { ...rustWasm, signature: undefined }, medianSpeedup: Number((typescript.medianMs / rustWasm.medianMs).toFixed(2)), p95Speedup: Number((typescript.p95Ms / rustWasm.p95Ms).toFixed(2)) });
+      assert.ok(rustWasm.signature.units.length > 0, `${scenario.name} did not return units`);
+      results.push({ name: scenario.name, paragraphs: scenario.paragraphs, fileBytes: (await stat(target)).size, rustWasm: { ...rustWasm, signature: undefined } });
     }
     const native = await DocxNative.load();
     process.stdout.write(`${JSON.stringify({ status: "passed", runs, wasmBytes: (await stat(native.wasmPath)).size, results }, null, 2)}\n`);

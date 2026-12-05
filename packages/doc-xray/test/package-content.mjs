@@ -26,10 +26,10 @@ function jpegSize(bytes) {
 
 const files = unzipSync(await readFile(path.resolve(vsixPath)));
 const names = Object.keys(files).map((name) => name.toLowerCase());
-for (const required of ["extension.vsixmanifest", "extension/package.json", "extension/readme.md", "extension/readme.ja.md", "extension/license.txt", "extension/dist/extension.cjs", "extension/dist/mcp.cjs", "extension/dist/cli.cjs", "extension/media/doc-xray.jpg"]) {
+for (const required of ["extension.vsixmanifest", "extension/package.json", "extension/readme.md", "extension/readme.ja.md", "extension/changelog.md", "extension/license.txt", "extension/dist/extension.cjs", "extension/dist/mcp.cjs", "extension/dist/cli.cjs", "extension/dist/native/doc-xray-native.wasm", "extension/media/doc-xray.jpg"]) {
   assert.ok(names.includes(required), `Missing ${required}`);
 }
-for (const prefix of ["extension/src/", "extension/test/", "extension/dist-ts/", "extension/node_modules/"]) {
+for (const prefix of ["extension/src/", "extension/test/", "extension/rust-core/", "extension/dist-ts/", "extension/node_modules/"]) {
   assert.equal(names.some((name) => name.startsWith(prefix)), false, `Forbidden ${prefix}`);
 }
 const iconDimensions = jpegSize(Buffer.from(files["extension/media/doc-xray.jpg"]));
@@ -37,8 +37,10 @@ assert.ok(iconDimensions.width <= 1024 && iconDimensions.height <= 1024);
 const manifest = JSON.parse(strFromU8(files["extension/package.json"]));
 assert.equal(manifest.name, "doc-xray");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.1.2");
+assert.equal(manifest.version, "0.2.0");
 assert.equal(manifest.main, "./dist/extension.cjs");
+const wasm = files["extension/dist/native/doc-xray-native.wasm"];
+assert.ok(wasm.byteLength > 0 && wasm.byteLength <= 500_000, `Unexpected WASM size: ${wasm.byteLength}`);
 assert.ok(manifest.contributes.commands.some((item) => item.command === "docXray.scanActive"));
 assert.ok(manifest.contributes.mcpServerDefinitionProviders.some((item) => item.id === "doc-xray.local"));
 console.log(JSON.stringify({ vsixPath, entryCount: names.length, version: manifest.version, iconDimensions }, null, 2));

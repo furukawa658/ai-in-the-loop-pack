@@ -53,7 +53,7 @@ v0.1は `scan` と `diff` を公開した。v0.2では、対象別のoperation a
 | --- | --- | --- | --- |
 | [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | `0.3.2` | `.pptx` | 公開済み。位置・サイズ・文字組みを対象限定で修正 |
 | [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `0.1.4` | `.xlsx`、CSV | 公開済み。読み取り専用の表計算診断 |
-| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `0.1.2` | `.docx`、Markdown | 公開済み。読み取り専用の文書診断 |
+| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `0.2.0` | `.docx`、Markdown | 公開済み。Rust/WASMのDOCX抽出とTypeScriptのMarkdown診断 |
 | [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | `0.2.2` | GitHub Actions | 公開済み。workflow診断と依存関係追跡 |
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `0.1.2` | `.pdf` | 公開済み。診断とメタデータ・白紙ページの対象限定修正 |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `0.1.2` | Mermaid、SVG | 公開済み。診断とMermaidの対象限定修正 |

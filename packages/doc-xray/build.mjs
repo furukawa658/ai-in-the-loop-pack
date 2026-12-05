@@ -1,4 +1,11 @@
+import { copyFile, mkdir } from "node:fs/promises";
 import { build } from "esbuild";
+
+await mkdir("dist/native", { recursive: true });
+await copyFile(
+  "rust-core/target/wasm32-unknown-unknown/release/doc_xray_native.wasm",
+  "dist/native/doc-xray-native.wasm"
+);
 
 const common = {
   bundle: true,

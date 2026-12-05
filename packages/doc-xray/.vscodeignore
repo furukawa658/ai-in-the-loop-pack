@@ -3,6 +3,7 @@
 node_modules/**
 src/**
 test/**
+rust-core/**
 dist-ts/**
 build.mjs
 tsconfig.json

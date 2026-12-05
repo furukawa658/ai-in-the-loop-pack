@@ -6,7 +6,9 @@
 
 VS Code利用者とAIエージェントは、見出し、リンク、表、relationship、元textを書き換えずMarkdownとDOCXの構造を検証する必要がある。
 
-DOC-X-RAYは読み取り専用でスキャンし、document、block、section、paragraph、table、header、footer、image、relationshipの安定した根拠をVS Code、CLI、MCPへ返す。
+DOC-X-RAYは読み取り専用でスキャンし、document、block、section、paragraph、table、header、footer、image、relationshipの安定した根拠をVS Code、CLI、MCPへ返す。DOCXのZIP/XML scanは同梱するRust/WebAssembly coreで処理し、Markdown、VS Code、CLI、MCP、report layerはTypeScriptのままとする。
+
+10,000 paragraphのproduction benchmarkはmedian 37.923 ms、p95 46.817 ms、peak RSS 156,164 KBであり、TypeScriptによる調査baselineから35.2%、48.7%、51.6%削減した。optimized WASM coreは145,763 byte、0.2.0のpackage済みVSIXは約314 KBである。
 
 ## クイックスタート
 

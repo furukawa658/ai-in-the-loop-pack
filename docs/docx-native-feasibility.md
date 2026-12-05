@@ -6,7 +6,7 @@ Issue: #75
 
 Adopt Rust/WASM for the read-only DOCX scanner core. Keep Markdown scanning, CLI, MCP, VS Code, and report transport in TypeScript.
 
-This decision is based on an isolated proof of concept. The current DOC-X-RAY product scanner remains TypeScript until the implementation Issue is completed and its packaged VSIX is verified.
+This decision is based on an isolated proof of concept. Issue #77 completed the production adapter, and the packaged 0.2.0 VSIX now contains the Rust/WebAssembly DOCX scanner.
 
 ## Acceptance Thresholds
 
@@ -66,7 +66,7 @@ Move only DOCX ZIP/XML traversal and block/relationship extraction into Rust/WAS
 
 ## Packaging Impact
 
-The optimized prototype WASM is 145,151 bytes, 29.0% of the 500KB acceptance limit. The implementation Issue must measure final compressed VSIX size and verify that Rust source and `target/` content are excluded.
+The production optimized WASM is 145,763 bytes, 29.2% of the 500KB acceptance limit. The packaged 0.2.0 VSIX is about 314 KB, and package-content validation verifies that Rust source and `target/` content are excluded.
 
 ## Reproduction
 
@@ -77,11 +77,11 @@ npm run build --workspace @ai-in-the-loop/xray-core
 npm run benchmark:native --workspace doc-xray
 ```
 
-## Implementation Gate
+## Implementation Result
 
-Create the next Issue only for the production DOCX adapter. That Issue must:
+Issue #77 completed the production integration:
 
-1. replace DOCX ZIP/XML scanning with the validated Rust/WASM adapter while preserving Markdown, CLI, MCP, VS Code, and report contracts;
-2. retain output equivalence and benchmark tests in CI;
-3. update README, `packages/doc-xray/CHANGELOG.md`, manifest version, MCP-advertised version, and Marketplace release notes with final packaged measurements;
-4. package, install, and smoke test the final VSIX on Windows, macOS, and Linux before Marketplace publication.
+1. DOCX ZIP/XML scanning uses the Rust/WASM adapter while Markdown, CLI, MCP, VS Code, and report contracts remain in TypeScript.
+2. Rust tests, Node fixture tests, CLI/MCP transport tests, benchmark, and package-content validation pass.
+3. README, `packages/doc-xray/CHANGELOG.md`, manifest version, MCP-advertised version, and release measurements are synchronized at 0.2.0.
+4. CI and the publish workflow verify the packaged WASM plus extracted-VSIX CLI and MCP execution on Windows, macOS, and Linux.

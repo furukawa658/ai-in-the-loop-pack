@@ -17,7 +17,7 @@ export class DocxNative {
     let outputPointer = 0;
     let outputLength = 0;
     try {
-      const packed = this.exports.doc_xray_scan_docx(pointer, bytes.byteLength);
+      const packed = this.exports.doc_xray_scan_docx(pointer, bytes.byteLength, 2000, 50 * 1024 * 1024, 1000);
       outputPointer = Number(packed >> 32n);
       outputLength = Number(packed & 0xffff_ffffn);
       const encoded = new Uint8Array(this.exports.memory.buffer, outputPointer, outputLength);

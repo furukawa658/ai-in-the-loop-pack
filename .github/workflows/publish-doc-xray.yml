@@ -33,6 +33,7 @@ jobs:
           npm run package --workspace doc-xray
           VSIX_FILE=$(find packages/doc-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/doc-xray/test/package-content.mjs "$VSIX_FILE"
+          node packages/doc-xray/test/vsix-smoke.mjs "$VSIX_FILE"
       - name: Resolve version
         id: version
         shell: bash

@@ -5,6 +5,7 @@ import { scanDocument } from "./scanner.js";
 
 const diagnostics = new Map<string, ScanResult>();
 let collection: vscode.DiagnosticCollection;
+let nativeWasmPath: string;
 
 function severity(value: XrayAnomaly["severity"]): vscode.DiagnosticSeverity {
   return value === "error" ? vscode.DiagnosticSeverity.Error : value === "warning" ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Information;
@@ -43,7 +44,7 @@ async function scanUri(uri: vscode.Uri, silent = false): Promise<ScanResult | un
       location: vscode.ProgressLocation.Notification,
       title: `DOC-X-RAY: ${path.basename(uri.fsPath)}`,
       cancellable: false
-    }, () => scanDocument(uri.fsPath, { maxBytes }));
+    }, () => scanDocument(uri.fsPath, { maxBytes, nativeWasmPath }));
     updateDiagnostics(uri, result);
     if (!silent) void vscode.window.showInformationMessage(`DOC-X-RAY scan complete: ${result.summary.errorCount} error(s), ${result.summary.warningCount} warning(s)`);
     return result;
@@ -74,6 +75,8 @@ async function scanWorkspace(): Promise<void> {
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  nativeWasmPath = context.asAbsolutePath(path.join("dist", "native", "doc-xray-native.wasm"));
+  process.env.DOCXRAY_WASM_PATH = nativeWasmPath;
   collection = vscode.languages.createDiagnosticCollection("doc-xray");
   context.subscriptions.push(collection);
   context.subscriptions.push(vscode.commands.registerCommand("docXray.scanActive", async () => {
@@ -103,7 +106,7 @@ export function activate(context: vscode.ExtensionContext): void {
       "DOC-X-RAY",
       process.execPath,
       [context.asAbsolutePath(path.join("dist", "mcp.cjs"))],
-      { ELECTRON_RUN_AS_NODE: "1", DOCX_WORKSPACE_ROOT: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? "" },
+      { ELECTRON_RUN_AS_NODE: "1", DOCX_WORKSPACE_ROOT: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? "", DOCXRAY_WASM_PATH: nativeWasmPath },
       String(context.extension.packageJSON.version)
     )]
   };
