@@ -28,6 +28,13 @@ SHEET-X-RAYは読み取り専用でスキャンし、安定したworkbookの根�
 - **AIエージェントのガードレール:** Copilot、Claude、Cursor、ClineなどのMCPクライアントへ、安定したワークブック、シート、セル、数式、参照、異常の識別子を渡す。
 - **VS Codeネイティブ診断:** アクティブファイル、ワークスペース、保存済みXLSX・CSVをスキャンする。
 - **PRとCIの回帰確認:** 構造化JSONを保存し、`sheetx_diff_scans`またはCLIの`diff`で修正前後を比較する。
+- **ネイティブXLSX処理:** ZIPとXMLの走査をRust/WASMで行い、VS Code、CLI、MCP、CSV、レポート契約はTypeScriptのまま維持する。
+
+## 計測した性能
+
+SHEET-X-RAY 0.2.0は0.1.3と同じfixture、検出結果、レポート契約で計測した。Windows 11、Intel Core Ultra 5 235U、測定30回の条件で、10,000行XLSXの中央値は467.241msから121.828msへ73.9%短縮し、3.84倍になった。p95は591.814msから138.598ms、最大RSSは342,448KBから278,864KBへ18.6%減少した。
+
+1,000行では42.789msから13.782msへ67.8%短縮した。最適化済みWASMは154,488byteである。最終0.2.0 VSIXは438,595byteで、WASM同梱後も0.1.3の490,121byteより51,526byte、10.5%小さい。`npm run benchmark:native --workspace sheet-xray`で再現できる。測定条件と制約は[検証記録](../../docs/xlsx-native-feasibility.md)に記載している。
 
 ## 利用場面
 

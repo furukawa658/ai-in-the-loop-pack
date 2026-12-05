@@ -16,6 +16,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -30,6 +33,11 @@ jobs:
           npm run package --workspace sheet-xray
           VSIX_FILE=$(find packages/sheet-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/sheet-xray/test/package-content.mjs "$VSIX_FILE"
+      - name: Smoke test packaged CLI and MCP
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/sheet-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/sheet-xray/test/vsix-smoke.mjs "$VSIX_FILE"
       - name: Resolve version
         id: version
         shell: bash

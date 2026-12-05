@@ -67,7 +67,7 @@ async function createFixture(filePath, rowCount) {
 async function runBenchmark(runner, filePath, runs) {
   const bytes = await readFile(filePath);
   const native = runner === "rust-wasm" ? await SheetXrayNative.load() : undefined;
-  const execute = runner === "typescript"
+  const execute = runner === "integrated"
     ? () => scanSheet(filePath, { includeHidden: true })
     : () => native.scanXlsx(bytes);
   for (let index = 0; index < 3; index += 1) await execute();
@@ -124,17 +124,17 @@ async function main() {
     for (const scenario of scenarios) {
       const fixturePath = path.join(temporary, `${scenario.name}.xlsx`);
       await scenario.create(fixturePath, scenario.rows);
-      const typescript = runChild("typescript", fixturePath, runs);
+      const integrated = runChild("integrated", fixturePath, runs);
       const rustWasm = runChild("rust-wasm", fixturePath, runs);
-      assert.deepEqual(rustWasm.signature, typescript.signature, `${scenario.name} normalized scan output differs`);
+      assert.deepEqual(rustWasm.signature, integrated.signature, `${scenario.name} normalized scan output differs`);
       results.push({
         name: scenario.name,
         rows: scenario.rows,
         fileBytes: (await stat(fixturePath)).size,
-        typescript: { ...typescript, signature: undefined },
+        integrated: { ...integrated, signature: undefined },
         rustWasm: { ...rustWasm, signature: undefined },
-        medianSpeedup: Number((typescript.medianMs / rustWasm.medianMs).toFixed(2)),
-        p95Speedup: Number((typescript.p95Ms / rustWasm.p95Ms).toFixed(2))
+        medianOverhead: Number((integrated.medianMs / rustWasm.medianMs).toFixed(2)),
+        p95Overhead: Number((integrated.p95Ms / rustWasm.p95Ms).toFixed(2))
       });
     }
     const native = await SheetXrayNative.load();

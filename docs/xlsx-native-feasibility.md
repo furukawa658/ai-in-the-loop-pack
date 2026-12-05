@@ -72,9 +72,9 @@ The existing compatibility fixture covers all five anomaly categories. CSV scann
 
 ## Packaging Impact
 
-The optimized Rust/WASM artifact is 147,156 bytes before VSIX compression. The current SHEET-X-RAY 0.1.3 VSIX is 490,121 bytes. The raw WASM upper bound is 30.0% of the current VSIX and below the 500KB limit.
+The optimized Rust/WASM artifact is 154,488 bytes before VSIX compression. The final 0.2.0 VSIX is 438,595 bytes, compared with 490,121 bytes for 0.1.3: 51,526 bytes and 10.5% smaller even with the WASM core included. The package-content test verifies the WASM module, its 500KB limit, and the absence of Rust source and `target/` content.
 
-The implementation Issue must measure the final compressed VSIX delta after `fast-xml-parser` and `fflate` are removed or retained by the TypeScript CSV path. It must also verify the package-content test and install graph.
+The 0.2.0 build retains `fflate` for TypeScript CSV decoding and removes `fast-xml-parser` because XLSX parsing now runs in WASM.
 
 ## Reproduction
 

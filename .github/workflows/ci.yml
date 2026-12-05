@@ -45,6 +45,7 @@ jobs:
         run: |
           VSIX_FILE=$(find packages/sheet-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/sheet-xray/test/package-content.mjs "$VSIX_FILE"
+          node packages/sheet-xray/test/vsix-smoke.mjs "$VSIX_FILE"
       - name: Package DOC-X-RAY
         run: npm run package --workspace doc-xray
       - name: Verify DOC-X-RAY VSIX contents

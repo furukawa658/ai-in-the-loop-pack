@@ -1,10 +1,11 @@
 import * as vscode from "vscode";
 import path from "node:path";
 import { renderScanMarkdown, type ScanResult, type XrayAnomaly } from "@ai-in-the-loop/xray-core";
-import { scanSheet } from "./scanner.js";
+import { scanSheet, type SheetScanOptions } from "./scanner.js";
 
 const diagnostics = new Map<string, ScanResult>();
 let diagnosticCollection: vscode.DiagnosticCollection;
+let nativeWasmPath: string;
 
 function anomalySeverity(severity: XrayAnomaly["severity"]): vscode.DiagnosticSeverity {
   if (severity === "error") {
@@ -16,12 +17,13 @@ function anomalySeverity(severity: XrayAnomaly["severity"]): vscode.DiagnosticSe
   return vscode.DiagnosticSeverity.Information;
 }
 
-function scanOptions(uri: vscode.Uri): { includeHidden: boolean; csvDelimiter?: string } {
+function scanOptions(uri: vscode.Uri): SheetScanOptions {
   const configuration = vscode.workspace.getConfiguration("sheetXray", uri);
   const delimiter = configuration.get<string>("csvDelimiter", "");
   return {
     includeHidden: configuration.get<boolean>("includeHidden", true),
-    csvDelimiter: delimiter || undefined
+    csvDelimiter: delimiter || undefined,
+    nativeWasmPath
   };
 }
 
@@ -104,6 +106,7 @@ async function scanWorkspace(): Promise<void> {
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  nativeWasmPath = context.asAbsolutePath(path.join("dist", "native", "sheet-xray-native.wasm"));
   diagnosticCollection = vscode.languages.createDiagnosticCollection("sheet-xray");
   context.subscriptions.push(diagnosticCollection);
   context.subscriptions.push(vscode.commands.registerCommand("sheetXray.scanActive", async () => {
@@ -147,7 +150,8 @@ export function activate(context: vscode.ExtensionContext): void {
         [context.asAbsolutePath(path.join("dist", "mcp.cjs"))],
         {
           ELECTRON_RUN_AS_NODE: "1",
-          SHEETX_WORKSPACE_ROOT: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? ""
+          SHEETX_WORKSPACE_ROOT: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? "",
+          SHEETXRAY_WASM_PATH: nativeWasmPath
         },
         String(context.extension.packageJSON.version)
       )

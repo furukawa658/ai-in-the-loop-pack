@@ -1,13 +1,14 @@
 # Changelog
 
-## Unreleased - Rust/WASM XLSX feasibility
+## 0.2.0 - 2026-12-04
 
-- Measured the unintegrated Rust/WASM XLSX prototype against the current TypeScript scanner with 30 runs per fixture.
-- Preserved normalized output for the existing fixture and generated 10, 1,000, and 10,000-row fixtures.
-- Reduced 10,000-row median scan time from 467.241 ms to 169.093 ms, a 63.8% reduction and 2.76x speedup.
-- Reduced 10,000-row p95 scan time from 591.814 ms to 195.535 ms, a 67.0% reduction.
-- Reduced 10,000-row peak RSS from 342,448 KB to 256,180 KB, a 25.2% reduction.
-- Produced a 147,156-byte optimized WASM artifact. This is an upper-bound package increment below the 500KB acceptance limit.
+- Replaced TypeScript ZIP/XML traversal for XLSX scans with the packaged Rust/WASM scanner while preserving the existing VS Code, CLI, MCP, CSV, and report contracts.
+- Preserved normalized output for the existing fixture and generated 10, 1,000, and 10,000-row fixtures across 30 measured runs.
+- Reduced 10,000-row median scan time from 467.241 ms to 121.828 ms, a 73.9% reduction and 3.84x speedup.
+- Reduced 10,000-row p95 scan time from 591.814 ms to 138.598 ms, a 76.6% reduction.
+- Reduced 10,000-row peak RSS from 342,448 KB to 278,864 KB, an 18.6% reduction.
+- Produced a 154,488-byte optimized WASM artifact and removed `fast-xml-parser` from the SHEET-X-RAY dependency set.
+- Reduced the final compressed VSIX from 490,121 bytes in 0.1.3 to 438,595 bytes in 0.2.0, a 51,526-byte or 10.5% reduction even after bundling WASM.
 - Rejected Go/WASM for this path because an empty stripped probe is already 1,854,653 bytes.
 
-These values are investigation evidence, not shipped product behavior. The implementation release must replace this note with measurements from the packaged SHEET-X-RAY VSIX and retain the reproduction command: `npm run benchmark:native --workspace sheet-xray`.
+Measurement conditions and the reproduction command are documented in [the XLSX native feasibility report](../../docs/xlsx-native-feasibility.md): `npm run benchmark:native --workspace sheet-xray`.
