@@ -114,6 +114,7 @@
     "build": "tsc -p tsconfig.json && node build.mjs",
     "check": "tsc -p tsconfig.json --noEmit",
     "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js dist-ts/test/patch.test.js dist-ts/test/extension-repair.test.js && npm run build && node test/transport.mjs",
+    "benchmark:native": "cargo test --locked --manifest-path rust-core/Cargo.toml && cargo build --locked --release --target wasm32-unknown-unknown --manifest-path rust-core/Cargo.toml && tsc -p tsconfig.json && node test/benchmark-native.mjs",
     "package": "npm run build && vsce package --no-dependencies"
   },
   "dependencies": {
