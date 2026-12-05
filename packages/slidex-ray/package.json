@@ -2,7 +2,7 @@
   "name": "slidex-ray",
   "displayName": "SLIDEX-RAY",
   "description": "Deterministic PowerPoint PPTX linter and bounded self-healing engine for AI agents, MCP, CLI, and VS Code.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "type": "module",

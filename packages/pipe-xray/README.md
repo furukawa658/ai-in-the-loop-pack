@@ -1,5 +1,5 @@
-[![VS Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.pipe-xray?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray)
-[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.pipe-xray)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray)
+[![VS Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.pipe-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray)
+[![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pipe-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
 # PIPE-X-RAY

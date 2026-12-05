@@ -1,5 +1,5 @@
-[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.ai-in-the-loop-pack?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
-[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.ai-in-the-loop-pack)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+[![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 # AI-IN-THE-LOOP PACK
@@ -51,10 +51,10 @@ v0.1は `scan` と `diff` を公開した。v0.2では、対象別のoperation a
 
 | 名称 | バージョン | 対象 | 公開状態 |
 | --- | --- | --- | --- |
-| [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | `0.3.1` | `.pptx` | 公開済み。位置・サイズ・文字組みを対象限定で修正 |
-| [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `0.1.3` | `.xlsx`、CSV | 公開済み。読み取り専用の表計算診断 |
-| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `0.1.1` | `.docx`、Markdown | 公開済み。読み取り専用の文書診断 |
-| [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | `0.2.1` | GitHub Actions | 公開済み。workflow診断と依存関係追跡 |
+| [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | `0.3.2` | `.pptx` | 公開済み。位置・サイズ・文字組みを対象限定で修正 |
+| [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `0.1.4` | `.xlsx`、CSV | 公開済み。読み取り専用の表計算診断 |
+| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `0.1.2` | `.docx`、Markdown | 公開済み。読み取り専用の文書診断 |
+| [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | `0.2.2` | GitHub Actions | 公開済み。workflow診断と依存関係追跡 |
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `0.1.2` | `.pdf` | 公開済み。診断とメタデータ・白紙ページの対象限定修正 |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `0.1.2` | Mermaid、SVG | 公開済み。診断とMermaidの対象限定修正 |
 | [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | `0.5.2` | 上記すべて | 公開済み。6つのX-ray拡張をまとめて導入 |
