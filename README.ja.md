@@ -1,88 +1,95 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
-[![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
-[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+[![インストール数](https://vsmarketplacebadges.dev/installs/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
 # AI-IN-THE-LOOP PACK
 
-VS Code利用者とAIエージェントは、生成したプレゼンテーション、表計算、文書、PDF、図、C#、MDX、Playwrightテスト、GitHub Actionsの構造・実行時・依存関係・メタデータの不具合を検証する必要がある。
+**VS Code上でコードと非コード成果物を生成・編集・検証するAIエージェント向けのMCPツール群である。**
 
-9つのX-ray拡張をまとめて導入し、確定的なスキャン、構造化された検出結果、対象を限定した修正フローを使い、再スキャンで結果を確認できる。
+AI-IN-THE-LOOP PACKは、AIエージェント用のMCPツールスイートである。生成したプレゼンテーション、表計算、文書、PDF、図、MDX、Playwrightテスト、Java、C# source、GitHub Actions workflowを、描画結果や手作業へ依存しない確定的で機械可読な根拠へ変換する。エージェントは、その結果をscan、比較、修正へ直接利用できる。
 
-## クイックスタート
+人間が行うのは拡張機能のインストールと利用承認である。以後の主な操作者はAIエージェントである。
 
-1. Packをインストールする: `ext install ShunsukeF.ai-in-the-loop-pack`。
-2. VS Codeで対象ファイルを開く。
-3. 対応するX-rayスキャンコマンドを実行し、**問題**を確認する。対応する修正後は再スキャンする。
+## エージェント向けクイックスタート
+
+1. VS Codeへ`ShunsukeF.ai-in-the-loop-pack`をインストールし、利用を承認する。
+2. 同梱10拡張が登録したローカルstdio MCPサーバーをAIエージェントへ検出させる。
+3. エージェントへ対象のscan、構造化結果の解釈、許可された修正、再scan、停止条件の判定を指示する。
+
+指示例:
+
+> 指定した成果物を生成後、対応するX-ray toolでscanする。reportが許可する指摘だけを修正し、再scanする。元ソース再生成または人間承認が必要な項目は停止して根拠を報告する。
 
 - [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 - [English README](README.md)
 - [ソースとIssue](https://github.com/furukawa658/ai-in-the-loop-pack)
 
-## リポジトリ構成
+## エージェントループ
+
+```text
+生成または編集
+  -> X-ray scan
+  -> 機械可読なfinding
+  -> 対象限定修正または元ソース再生成
+  -> 再scan
+  -> diff
+  -> rollback、停止、収束
+```
+
+各reportは安定ID、位置、重大度、rule別evidence、構造化された修正入力を返す。前後差分は解消、残存、回帰へ分類する。破壊的または曖昧な修正は推測せず、元ソース再生成や明示承認が必要な場合はevidenceを残して停止する。
+
+## 同梱MCPツール
+
+| 製品 | AIエージェントの入力 | 主なMCPツール |
+| --- | --- | --- |
+| [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | `.pptx` | `slidex_scan`、`slidex_scan_workspace`、`slidex_apply_patch`、`slidex_heal`、`slidex_diff_scans`、`slidex_rollback` |
+| [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `.xlsx`、`.csv` | `sheetx_scan`、`sheetx_scan_workspace`、`sheetx_diff_scans` |
+| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `.docx`、Markdown | `docx_scan`、`docx_scan_workspace`、`docx_diff_scans` |
+| [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | GitHub Actions YAML | `pipex_scan`、`pipex_scan_workspace`、`pipex_diff_scans`、`pipex_explain_rule`、`pipex_trace_dependency` |
+| [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `.pdf` | `pdfx_scan`、`pdfx_repair`、`pdfx_scan_workspace`、`pdfx_diff_scans` |
+| [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | Mermaid、SVG、Markdown | `diagramx_scan`、`diagramx_repair`、`diagramx_scan_workspace`、`diagramx_diff_scans` |
+| [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `.mdx` | `mdxx_scan`、`mdxx_repair`、`mdxx_scan_workspace`、`mdxx_diff_scans` |
+| [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | Playwright `*.spec.*`、`*.test.*` | `pwx_scan`、`pwx_repair`、`pwx_scan_workspace`、`pwx_diff_scans` |
+| [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | `.java` | `javax_scan`、`javax_repair`、`javax_scan_workspace`、`javax_diff_scans`、`javax_explain_rule` |
+| [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) | `.cs`、`.csproj`、`web.config` | `csx_scan`、`csx_repair`、`csx_scan_project`、`csx_inspect_structure`、`csx_diff_scans` |
+
+## エージェントが受け取る情報
+
+- 形式が保持するartifact、block、shape、cell、page、node、job、findingの安定ID。
+- screenshotだけではない、元資料上の位置と数値・構造evidence。
+- rule ID、重大度、修正可否、対象を限定したpatch入力。
+- 解消、残存、回帰を判定する前後report比較。
+- エージェント修正、元ソース再生成、人間確認の境界。
+
+## 安全モデル
+
+scanはlocalで実行する。read-only toolは元成果物を変更しない。repair toolは明示したallowlistだけを受け付け、古いreport、未対応target、範囲外mutationを拒否する。rollbackに対応する製品では、回帰した検証結果から元byteを復元できる。
+
+## リポジトリ
 
 ```text
 packages/
-  xray-core/       # 共通型、差分、レポート、CLI/MCPの接続契約
-  slidex-ray/      # PPTXスキャナとVS Code拡張
-  playwright-xray/ # PlaywrightテストスキャナとVS Code拡張
-  csharp-xray/     # C#・.NET静的スキャナとVS Code拡張
-  extension-pack/  # 公開済みX-ray拡張を束ねるExtension Pack
-docs/              # 設計、リリースゲート、構想整理
-icons/             # 対象ごとの承認済みシリーズアイコン
+  xray-core/       # 共通report、diff、CLI、MCP契約
+  slidex-ray/      # PPTX scanと限定修正
+  sheet-xray/      # XLSX・CSV診断
+  doc-xray/        # DOCX・Markdown診断
+  pipe-xray/       # GitHub Actions解析
+  pdf-xray/        # PDF診断と限定修正
+  diagram-xray/    # Mermaid・SVG診断
+  mdx-xray/        # MDX診断と限定修正
+  playwright-xray/ # Playwright test診断と限定修正
+  java-xray/       # Java 17/21・Spring Boot/JPA診断
+  csharp-xray/     # C#・ASP.NET Core・EF Core・IIS診断
+  extension-pack/  # 10拡張をまとめるMarketplace Pack
 ```
-
-## X-Ray共通ループ
-
-```text
-scan -> observe -> plan -> apply -> rescan -> diff -> rollback | converge
-```
-
-各フェーズの意味は次のとおり。
-
-- `scan`: 対象成果物を決定論的に抽出する。
-- `observe`: AIに画像だけでなく、ID、座標、テキスト、依存関係、数値根拠を返す。
-- `plan`: 小さな構造化Patchへ変換する。
-- `apply`: 対象要素だけへPatchを適用し、変更前状態を保存する。
-- `diff`: 解消、残存、新規回帰を分類する。
-- `rollback`: 回帰や膨張が判定された場合に直前状態へ戻す。
-- `converge`: 重大異常がゼロ、または最大試行回数・人間確認条件へ到達する。
-
-v0.1は `scan` と `diff` を公開した。v0.2では、対象別のoperation allowlist内で`apply`、明示的なrollback、1回だけの`heal`を追加した。v0.3では、同じlifecycleを保ちながらgroup直下childのgeometryとtypography operationを追加した。
-
-## Marketplace公開状態
-
-| 名称 | バージョン | 対象 | 公開状態 |
-| --- | --- | --- | --- |
-| [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | `0.3.2` | `.pptx` | 公開済み。位置・サイズ・文字組みを対象限定で修正 |
-| [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `0.1.4` | `.xlsx`、CSV | 公開済み。読み取り専用の表計算診断 |
-| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `0.2.0` | `.docx`、Markdown | 公開済み。Rust/WASMのDOCX抽出とTypeScriptのMarkdown診断 |
-| [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | `0.2.2` | GitHub Actions | 公開済み。workflow診断と依存関係追跡 |
-| [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `0.1.2` | `.pdf` | 公開済み。診断とメタデータ・白紙ページの対象限定修正 |
-| [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `0.1.2` | Mermaid、SVG | 公開済み。診断とMermaidの対象限定修正 |
-| [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `0.1.0` | `.mdx` | 診断とJSX空行の限定修正 |
-| [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | `0.1.0` | `*.spec.*`、`*.test.*` | Playwrightテストの静的診断と限定修正 |
-| [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) | `0.1.0` | `.cs`、`.csproj`、`web.config` | C#・ASP.NET Core・EF Core・IISとDI依存の静的診断、限定修正 |
-| [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | `0.8.0` | 上記すべて | 9つのX-ray拡張をまとめて導入 |
 
 ## 開発コマンド
 
 ```powershell
 npm install
-npm run build
 npm run check
 npm test
-npm run package:slidex-ray
-npm run package:csharp-xray
 ```
-
-## 設計原典
-
-詳細設計と共有会話の構造化内容は次を参照する。
-
-- [製品ロードマップ](docs/product-roadmap.md)
-- [AI-IN-THE-LOOP構想設計](docs/ai-in-the-loop-design.md)
-- [SlideX-ray Marketplace設計](docs/slidex-ray-marketplace-plan.md)
-- [リリースゲート](docs/release-gates.md)
 
 ## ライセンス
 

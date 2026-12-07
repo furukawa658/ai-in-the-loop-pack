@@ -1,0 +1,59 @@
+name: Publish JAVA-X-RAY
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['java-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - name: Package and verify JAVA-X-RAY VSIX
+        shell: bash
+        run: |
+          npm run package --workspace java-xray
+          VSIX_FILE=$(find packages/java-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/java-xray/test/package-content.mjs "$VSIX_FILE"
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          VERSION=$(node -p 'require("./packages/java-xray/package.json").version')
+          echo "value=java-v${VERSION}" >> "$GITHUB_OUTPUT"
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.version.outputs.value }}
+        shell: bash
+        run: |
+          if gh release view "$RELEASE_VERSION" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_VERSION" packages/java-xray/*.vsix --clobber
+          else
+            gh release create "$RELEASE_VERSION" packages/java-xray/*.vsix --title "JAVA-X-RAY v${RELEASE_VERSION#java-v}" --generate-notes --target "$GITHUB_SHA"
+          fi
+      - name: Publish to Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/java-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          npx @vscode/vsce publish --packagePath "$VSIX_FILE"

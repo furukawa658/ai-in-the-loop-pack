@@ -1,8 +1,8 @@
 {
   "name": "pipe-xray",
   "displayName": "PIPE-X-RAY",
-  "description": "Read-only GitHub Actions workflow scanner with CLI, MCP, and VS Code diagnostics.",
-  "version": "0.2.2",
+  "description": "AI-agent MCP static analyzer for GitHub Actions security, dependencies, permissions, and workflow impact.",
+  "version": "0.2.3",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

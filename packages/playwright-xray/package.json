@@ -1,8 +1,8 @@
 {
   "name": "playwright-xray",
   "displayName": "PLAYWRIGHT-X-RAY",
-  "description": "Static Playwright test guard for flaky waits, brittle locators, missing awaits, weak assertions, and AI self-repair regressions.",
-  "version": "0.1.0",
+  "description": "AI-agent MCP scanner and bounded repair engine for flaky Playwright tests and assertion-preserving self-repair.",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

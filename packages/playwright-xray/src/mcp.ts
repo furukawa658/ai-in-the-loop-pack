@@ -139,7 +139,7 @@ readline.createInterface({ input: process.stdin, terminal: false }).on("line", a
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "playwright-xray", version: "0.1.0" }
+          serverInfo: { name: "playwright-xray", version: "0.1.1" }
         }
       });
       return;
