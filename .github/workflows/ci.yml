@@ -99,7 +99,7 @@ jobs:
           VSIX_FILE=$(find packages/java-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/java-xray/test/package-content.mjs "$VSIX_FILE"
       - name: Package CSHARP-X-RAY
-        run: npm run package --workspace csharp-xray
+        run: npm run package --workspace csharp-xray-analyzer
       - name: Verify CSHARP-X-RAY VSIX contents
         shell: bash
         run: |
