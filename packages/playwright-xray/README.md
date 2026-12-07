@@ -4,20 +4,22 @@
 
 # PLAYWRIGHT-X-RAY
 
-For developers and AI agents editing Playwright test files, PLAYWRIGHT-X-RAY detects source patterns that make JavaScript and TypeScript E2E tests flaky, weak, or difficult to maintain without launching a browser.
+**For AI agents.**
 
-It returns deterministic findings through VS Code Problems, CLI, and MCP. Automatic repair is limited to source transformations whose intent is mechanically unambiguous and assertion-preserving.
+PLAYWRIGHT-X-RAY is an MCP scanner and bounded repair engine for AI agents that generate or edit JavaScript and TypeScript Playwright tests. It detects flaky waits, brittle locators, missing awaits, weak assertions, and self-repair regressions without launching a browser.
+
+A human installs and approves the extension in VS Code. VS Code hosts the local MCP server; the AI agent is the primary operator and consumes the machine-readable report.
 
 - [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray)
 - [Japanese README](README.ja.md)
 - [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 - [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
 
-## Quick Start
+## Agent Quick Start
 
-1. Install it: `ext install ShunsukeF.playwright-xray`.
-2. Open a `*.spec.ts`, `*.test.ts`, or JavaScript/TSX equivalent.
-3. Run **PLAYWRIGHT-X-RAY: Scan Active Test File**, review **Problems**, and use a listed Quick Fix or **Apply Safe Repairs**.
+1. Install `ShunsukeF.playwright-xray` and approve its MCP server.
+2. Let the agent discover `playwright-xray.local` and invoke `pwx_scan` on the target test.
+3. Apply only a report-approved `pwx_repair`, rescan, and diff the reports. Stop with evidence when a change is not assertion-preserving or requires runtime knowledge.
 
 ## Rules
 

@@ -1,8 +1,8 @@
 {
   "name": "doc-xray",
   "displayName": "DOC-X-RAY",
-  "description": "Read-only structural scanner for Markdown and DOCX documents, with CLI, MCP, and VS Code diagnostics.",
-  "version": "0.2.0",
+  "description": "AI-agent MCP scanner for deterministic Markdown and DOCX structure and relationship evidence.",
+  "version": "0.2.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

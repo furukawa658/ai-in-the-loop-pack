@@ -1,8 +1,8 @@
 {
   "name": "mdx-xray",
   "displayName": "MDX-X-RAY",
-  "description": "Deterministic MDX compiler, JSX boundary, frontmatter, import, heading, link, and code-fence diagnostics for AI-edited documentation.",
-  "version": "0.1.0",
+  "description": "AI-agent MCP scanner and bounded repair engine for MDX compile, JSX, frontmatter, import, and link defects.",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

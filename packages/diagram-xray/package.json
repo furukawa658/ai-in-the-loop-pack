@@ -1,8 +1,8 @@
 {
   "name": "diagram-xray",
   "displayName": "DIAGRAM-X-RAY",
-  "description": "AI-agent-ready Mermaid and SVG linter with bounded deterministic repairs for VS Code, MCP, and CLI.",
-  "version": "0.1.2",
+  "description": "AI-agent MCP scanner and bounded repair engine for Mermaid and SVG structure and layout evidence.",
+  "version": "0.1.3",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

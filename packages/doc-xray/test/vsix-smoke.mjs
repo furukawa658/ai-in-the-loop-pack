@@ -75,7 +75,7 @@ try {
   assert.ok(cliResult.units[0].shapes.length > 0);
 
   const responses = await runMcp(path.join(extensionRoot, "dist", "mcp.cjs"), env, fixturePath);
-  assert.equal(responses[0].result.serverInfo.version, "0.2.0");
+  assert.equal(responses[0].result.serverInfo.version, "0.2.1");
   const mcpResult = JSON.parse(responses[1].result.content[0].text);
   assert.equal(mcpResult.provider, "openxml-docx");
   assert.equal(mcpResult.units[0].shapes.length, cliResult.units[0].shapes.length);
