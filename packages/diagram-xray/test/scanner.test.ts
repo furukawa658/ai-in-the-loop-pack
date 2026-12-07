@@ -25,6 +25,37 @@ test("DIAGRAM-X-RAY detects and repairs Mermaid defects", async () => {
   }
 });
 
+test("DIAGRAM-X-RAY scans only Mermaid fences and preserves Markdown source lines", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "diagram-xray-markdown-"));
+  try {
+    const target = path.join(directory, "diagram.md");
+    await writeFile(target, [
+      "# Architecture",
+      "",
+      "```js",
+      "A[Input / source] ---> B[Save]",
+      "```",
+      "",
+      "```mermaid",
+      "graph LR",
+      "A[Input / source] ---> B[Save]",
+      "```"
+    ].join("\n"), "utf8");
+
+    const before = await scanDiagram(target);
+    const arrow = before.anomalies.find((item) => item.code === "DIAG-004" && item.severity === "error");
+    assert.ok(arrow);
+    assert.equal(arrow.location?.line, 9);
+    assert.equal(before.anomalies.filter((item) => item.code === "DIAG-001").length, 1);
+
+    const repaired = await repairDiagram(target);
+    assert.equal(repaired.modified, true);
+    assert.equal(repaired.after.anomalies.some((item) => item.code === "DIAG-001"), false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("DIAGRAM-X-RAY detects SVG overflow and collisions", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "diagram-xray-svg-"));
   try {

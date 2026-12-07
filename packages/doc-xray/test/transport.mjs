@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
@@ -34,19 +34,25 @@ function client() {
 try {
   const markdownPath = await createFixtureMarkdown(path.join(temporary, "fixture.md"));
   const docxPath = await createFixtureDocx(path.join(temporary, "fixture.docx"));
+  const mermaidPath = path.join(temporary, "mermaid.md");
+  await writeFile(mermaidPath, "# Architecture\n\n```mermaid\ngraph LR\nA[Input / source] ---> B[Save]\n```\n", "utf8");
   const markdownBytes = await readFile(markdownPath);
   const docxBytes = await readFile(docxPath);
+  const mermaidBytes = await readFile(mermaidPath);
   const mcp = client();
   try {
     await mcp.request("initialize", {});
     const listed = await mcp.request("tools/list", {});
     assert.ok(listed.result.tools.some((tool) => tool.name === "docx_scan"));
-    for (const targetPath of [markdownPath, docxPath]) {
+    for (const targetPath of [markdownPath, mermaidPath, docxPath]) {
       const cli = JSON.parse((await execFileAsync(process.execPath, [path.join(packageRoot, "dist", "cli.cjs"), "scan", targetPath])).stdout);
       const response = await mcp.request("tools/call", { name: "docx_scan", arguments: { filePath: targetPath } });
       const remote = JSON.parse(response.result.content[0].text);
       assert.equal(remote.provider, cli.provider);
       assert.deepEqual(remote.anomalies.map((item) => item.code).sort(), cli.anomalies.map((item) => item.code).sort());
+      if (targetPath === mermaidPath) {
+        assert.ok(remote.anomalies.some((item) => item.code.startsWith("DIAG-")));
+      }
     }
     const oversized = await mcp.request("tools/call", { name: "docx_scan", arguments: { filePath: markdownPath, maxBytes: 1 } });
     assert.equal(oversized.result.isError, true);
@@ -55,6 +61,7 @@ try {
     assert.match(error.message, /size limit/);
   } finally { mcp.close(); }
   assert.equal(hash(await readFile(markdownPath)), hash(markdownBytes));
+  assert.equal(hash(await readFile(mermaidPath)), hash(mermaidBytes));
   assert.equal(hash(await readFile(docxPath)), hash(docxBytes));
-  console.log(JSON.stringify({ status: "passed", formats: ["markdown", "docx"] }));
+  console.log(JSON.stringify({ status: "passed", formats: ["markdown", "markdown+mermaid", "docx"] }));
 } finally { await rm(temporary, { recursive: true, force: true }); }

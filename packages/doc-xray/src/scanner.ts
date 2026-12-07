@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { extractMermaidSourceBlocks, scanMermaidSource } from "@ai-in-the-loop/xray-core";
 import type {
   ArtifactShape,
   ArtifactUnit,
@@ -274,6 +275,44 @@ export async function scanMarkdown(targetPath: string, options: MarkdownScanOpti
           { line: index + 1, anchor }
         ));
       }
+    }
+  }
+
+  for (const [blockIndex, block] of extractMermaidSourceBlocks(content).entries()) {
+    const findings = scanMermaidSource(block.content, blockIndex);
+    if (!block.closed) {
+      sequence.value += 1;
+      anomalies.push({
+        id: `md-anomaly-${sequence.value}`,
+        code: "DIAG-007",
+        severity: "error",
+        unitIndex: 1,
+        targetIds: [`md-l${block.fenceStartLine}`],
+        message: "Mermaid code fence is not closed.",
+        evidence: { line: block.fenceStartLine, fenceStartLine: block.fenceStartLine, mermaidBlock: blockIndex + 1 },
+        location: { line: block.fenceStartLine, column: 1 }
+      });
+    }
+    for (const finding of findings) {
+      sequence.value += 1;
+      const relativeLine = finding.location?.line ?? 1;
+      const sourceLine = block.contentStartLine + relativeLine - 1;
+      anomalies.push({
+        ...finding,
+        id: `md-anomaly-${sequence.value}`,
+        unitIndex: 1,
+        targetIds: [`md-l${block.fenceStartLine}`],
+        evidence: {
+          ...finding.evidence,
+          ...(typeof finding.evidence.line === "number" ? { line: block.contentStartLine + finding.evidence.line - 1 } : {}),
+          ...(Array.isArray(finding.evidence.definitionLines) ? {
+            definitionLines: finding.evidence.definitionLines.map((value) => typeof value === "number" ? block.contentStartLine + value - 1 : value)
+          } : {}),
+          fenceStartLine: block.fenceStartLine,
+          mermaidBlock: blockIndex + 1
+        },
+        location: { line: sourceLine, column: 1 }
+      });
     }
   }
 

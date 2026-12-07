@@ -1,49 +1,21 @@
 import { createHash } from "node:crypto";
 import { stat, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { ArtifactUnit, ScanResult, XrayAnomaly } from "@ai-in-the-loop/xray-core";
+import { extractMermaidSourceBlocks, repairMermaidSource, scanMermaidSource } from "@ai-in-the-loop/xray-core";
+import type { ArtifactUnit, MermaidSourceBlock, ScanResult, XrayAnomaly } from "@ai-in-the-loop/xray-core";
 
 export interface DiagramScanOptions { maxBytes?: number }
 export interface DiagramRepairResult { before: ScanResult; after: ScanResult; modified: boolean; actions: string[] }
 
 const supported = new Set([".mmd", ".mermaid", ".svg", ".md"]);
-const mermaidFence = /```(?:mermaid)?\s*\r?\n([\s\S]*?)```/gi;
-const nodePattern = /\b([A-Za-z_][\w-]*)\s*\[([^\]]*)\]/g;
 
 function hash(bytes: Buffer): string { return createHash("sha256").update(bytes).digest("hex"); }
 function anomaly(code: string, severity: XrayAnomaly["severity"], unitIndex: number, message: string, evidence: XrayAnomaly["evidence"] = {}): XrayAnomaly {
   return { id: `${code}-${unitIndex}-${message}`, code, severity, unitIndex, targetIds: [], message, evidence };
 }
-function mermaidBlocks(source: string, extension: string): Array<{ content: string; offset: number }> {
-  if (extension !== ".md") return [{ content: source, offset: 0 }];
-  const blocks: Array<{ content: string; offset: number }> = [];
-  for (const match of source.matchAll(mermaidFence)) blocks.push({ content: match[1] ?? "", offset: match.index ?? 0 });
-  return blocks;
-}
-function scanMermaid(content: string, unitIndex: number): XrayAnomaly[] {
-  const findings: XrayAnomaly[] = [];
-  const lines = content.split(/\r?\n/);
-  const definitions = new Map<string, number>();
-  let nodeCount = 0;
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index] ?? "";
-    const legacy = line.match(/^\s*graph\s+(LR|RL|TD|TB|BT)\b/);
-    if (legacy) findings.push(anomaly("DIAG-004", "info", unitIndex, "Legacy Mermaid 'graph' declaration should use 'flowchart'.", { line: index + 1 }));
-    if (/--->|===>|~~=>/.test(line)) findings.push(anomaly("DIAG-004", "error", unitIndex, "Invalid fabricated Mermaid arrow detected.", { line: index + 1 }));
-    for (const match of line.matchAll(nodePattern)) {
-      nodeCount += 1;
-      const id = match[1] ?? "";
-      const label = match[2] ?? "";
-      definitions.set(id, (definitions.get(id) ?? 0) + 1);
-      const trimmed = label.trim();
-      if (trimmed && !/^"[\s\S]*"$/.test(trimmed) && /[()/:?&,+]/.test(trimmed)) {
-        findings.push(anomaly("DIAG-001", "error", unitIndex, `Node ${id} has an unquoted Mermaid label with special characters.`, { line: index + 1, nodeId: id, label: trimmed }));
-      }
-    }
-  }
-  for (const [id, count] of definitions) if (count > 1) findings.push(anomaly("DIAG-002", "warning", unitIndex, `Node id ${id} is defined ${count} times.`, { nodeId: id, count }));
-  if (/^\s*(?:flowchart|graph)\s+LR\b/m.test(content) && nodeCount >= 8) findings.push(anomaly("DIAG-003", "warning", unitIndex, "A dense left-to-right flowchart is likely to overflow horizontally.", { nodeCount }));
-  return findings;
+function mermaidBlocks(source: string, extension: string): MermaidSourceBlock[] {
+  if (extension === ".md") return extractMermaidSourceBlocks(source);
+  return [{ content: source, fenceStartLine: 1, contentStartLine: 1, endLine: source.split(/\r?\n/).length, closed: true }];
 }
 function attrs(tag: string): Record<string, number> {
   const values: Record<string, number> = {};
@@ -99,7 +71,30 @@ export async function scanDiagram(filePath: string, options: DiagramScanOptions 
   const units = unitsFor(absolute, source, extension);
   const anomalies = extension === ".svg"
     ? scanSvg(source, 0)
-    : mermaidBlocks(source, extension).flatMap((block, index) => scanMermaid(block.content, index));
+    : mermaidBlocks(source, extension).flatMap((block, index) => {
+      const findings = scanMermaidSource(block.content, index);
+      if (!block.closed) {
+        findings.push(anomaly("DIAG-007", "error", index, "Mermaid code fence is not closed.", { line: block.fenceStartLine }));
+      }
+      const lineOffset = block.contentStartLine - 1;
+      return findings.map((finding) => {
+        const line = finding.location?.line;
+        const isFenceFinding = finding.code === "DIAG-007";
+        const adjustedLine = isFenceFinding || line === undefined ? block.fenceStartLine : line + lineOffset;
+        return {
+          ...finding,
+          evidence: {
+            ...finding.evidence,
+            fenceStartLine: block.fenceStartLine,
+            ...(typeof finding.evidence.line === "number" && !isFenceFinding ? { line: finding.evidence.line + lineOffset } : {}),
+            ...(Array.isArray(finding.evidence.definitionLines) ? {
+              definitionLines: finding.evidence.definitionLines.map((value) => typeof value === "number" ? value + lineOffset : value)
+            } : {})
+          },
+          location: { line: adjustedLine, column: 1 }
+        };
+      });
+    });
   return {
     schemaVersion: "1.0.0",
     scanId: `diagram-${hash(bytes).slice(0, 12)}`,
@@ -114,21 +109,7 @@ export async function scanDiagram(filePath: string, options: DiagramScanOptions 
   };
 }
 export function repairMermaid(source: string): { source: string; actions: string[] } {
-  let output = source;
-  const actions: string[] = [];
-  output = output.replace(/(^|\n)(\s*)graph(\s+(?:LR|RL|TD|TB|BT)\b)/g, (_match, leading, spaces, direction) => { actions.push("DIAG-004: normalized graph declaration to flowchart"); return `${leading}${spaces}flowchart${direction}`; });
-  for (const replacement of [/(--->)/g, /(===>)/g, /(~~=>)/g]) output = output.replace(replacement, () => { actions.push("DIAG-004: normalized invalid arrow to -->"); return "-->"; });
-  output = output.replace(nodePattern, (whole, id: string, label: string) => {
-    const trimmed = label.trim();
-    if (trimmed && !/^"[\s\S]*"$/.test(trimmed) && /[()/:?&,+]/.test(trimmed)) {
-      const escaped = trimmed.replace(/"/g, "\\\"");
-      actions.push(`DIAG-001: quoted label for ${id}`);
-      return `${id}["${escaped}"]`;
-    }
-    return whole;
-  });
-  const uniqueActions = [...new Set(actions)];
-  return { source: output, actions: uniqueActions };
+  return repairMermaidSource(source);
 }
 export async function repairDiagram(filePath: string, options: DiagramScanOptions = {}): Promise<DiagramRepairResult> {
   const before = await scanDiagram(filePath, options);
@@ -137,11 +118,18 @@ export async function repairDiagram(filePath: string, options: DiagramScanOption
   let source = original;
   const actions: string[] = [];
   if (extension === ".md") {
-    source = original.replace(mermaidFence, (whole, block: string) => {
-      const repaired = repairMermaid(block);
+    const newline = original.includes("\r\n") ? "\r\n" : "\n";
+    const lines = original.split(/\r?\n/);
+    for (const block of [...extractMermaidSourceBlocks(original)].reverse()) {
+      const repaired = repairMermaid(block.content);
       actions.push(...repaired.actions);
-      return whole.replace(block, repaired.source);
-    });
+      if (repaired.source === block.content) continue;
+      const replacement = repaired.source.split(/\r?\n/);
+      const startIndex = block.fenceStartLine;
+      const deleteCount = block.endLine - block.fenceStartLine - (block.closed ? 1 : 0);
+      lines.splice(startIndex, deleteCount, ...replacement);
+    }
+    source = lines.join(newline);
   } else if (extension !== ".svg") {
     const repaired = repairMermaid(original);
     source = repaired.source;

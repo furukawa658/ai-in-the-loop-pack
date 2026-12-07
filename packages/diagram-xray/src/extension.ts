@@ -8,7 +8,14 @@ let collection: vscode.DiagnosticCollection;
 function severity(value: XrayAnomaly["severity"]): vscode.DiagnosticSeverity { return value === "error" ? vscode.DiagnosticSeverity.Error : value === "warning" ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Information; }
 function supported(uri: vscode.Uri): boolean { return [".mmd", ".mermaid", ".svg", ".md"].includes(path.extname(uri.fsPath).toLowerCase()); }
 function update(uri: vscode.Uri, result: ScanResult): void {
-  collection.set(uri, result.anomalies.map((item) => { const diagnostic = new vscode.Diagnostic(new vscode.Range(0, 0, 0, 1), `[${item.code}] ${item.message}`, severity(item.severity)); diagnostic.source = "DIAGRAM-X-RAY"; diagnostic.code = item.code; return diagnostic; }));
+  collection.set(uri, result.anomalies.map((item) => {
+    const startLine = Math.max(0, (item.location?.line ?? 1) - 1);
+    const endLine = Math.max(startLine, (item.location?.endLine ?? item.location?.line ?? 1) - 1);
+    const diagnostic = new vscode.Diagnostic(new vscode.Range(startLine, 0, endLine, 1), `[${item.code}] ${item.message}`, severity(item.severity));
+    diagnostic.source = "DIAGRAM-X-RAY";
+    diagnostic.code = item.code;
+    return diagnostic;
+  }));
   cache.set(uri.fsPath, result);
 }
 async function select(): Promise<vscode.Uri | undefined> {
