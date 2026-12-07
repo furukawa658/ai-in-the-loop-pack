@@ -4,9 +4,9 @@
 
 # AI-IN-THE-LOOP PACK
 
-VS Code users and AI agents need to verify generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, and GitHub Actions workflows when structural, layout, dependency, or metadata defects are easy to miss.
+VS Code users and AI agents need to verify generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Java, and GitHub Actions workflows when structural, layout, dependency, or metadata defects are easy to miss.
 
-Install seven X-ray extensions together to get deterministic scans, structured findings, and bounded repair workflows, then verify the result with a rescan.
+Install eight X-ray extensions together to get deterministic scans, structured findings, and bounded repair workflows, then verify the result with a rescan.
 
 ## Quick Start
 
@@ -24,6 +24,7 @@ Install seven X-ray extensions together to get deterministic scans, structured f
 packages/
   xray-core/       # Shared types, diffs, reports, and CLI/MCP contracts
   slidex-ray/      # PPTX scanner and VS Code extension
+  java-xray/       # Java 17/21 and Spring Boot scanner and VS Code extension
   extension-pack/  # Extension Pack for published X-ray extensions
 docs/              # Design, release gates, and concept documents
 icons/             # Approved product icon series
@@ -58,7 +59,8 @@ Version 0.1 exposed `scan` and `diff`. Version 0.2 added `apply`, explicit rollb
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `0.1.2` | `.pdf` | Published; diagnostics and bounded metadata or blank-page repair |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `0.1.2` | Mermaid, SVG | Published; diagnostics and bounded Mermaid repair |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `0.1.0` | `.mdx` | Diagnostics and bounded JSX blank-line repair |
-| [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | `0.6.0` | All targets above | Installs all seven X-ray extensions |
+| [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | `0.1.0` | `.java` | Java 17/21 and Spring Boot/JPA diagnostics with bounded source repair |
+| [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | `0.7.0` | All targets above | Installs all eight X-ray extensions |
 
 ## Development
 

@@ -4,9 +4,9 @@
 
 # AI-IN-THE-LOOP PACK
 
-VS Code users and AI agents need to verify generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, and GitHub Actions workflows when defects can survive a successful generation step.
+VS Code users and AI agents need to verify generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Java, and GitHub Actions workflows when defects can survive a successful generation step.
 
-Install seven X-ray extensions together to get deterministic scans, structured findings, and bounded repair workflows, then confirm corrections with a rescan.
+Install eight X-ray extensions together to get deterministic scans, structured findings, and bounded repair workflows, then confirm corrections with a rescan.
 
 ## Quick Start
 
@@ -29,13 +29,15 @@ Install seven X-ray extensions together to get deterministic scans, structured f
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) |
+| [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | [![JAVA-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.java-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | [![JAVA-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.java-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) |
 
-## Current 0.6 series
+## Current 0.7 series
 
 - **PDF-X-RAY:** Scan font embedding, text boundaries, blank pages, local links, metadata, and effective raster-image DPI. Apply bounded blank-page and metadata repairs, scan a workspace, and compare reports.
 - **DIAGRAM-X-RAY:** Scan Mermaid labels, node identities, flow direction, SVG text boundaries, and label collisions. Apply bounded Mermaid source repairs, scan a workspace, and compare reports.
 - **MDX-X-RAY:** Scan MDX compilation, JSX boundaries, frontmatter, imports, headings, links, and code fences. Apply the bounded MDX-002 blank-line repair and compare reports.
-- **Complete seven-extension suite:** Install the Pack once to receive SLIDEX-RAY, SHEET-X-RAY, DOC-X-RAY, PIPE-X-RAY, PDF-X-RAY, DIAGRAM-X-RAY, and MDX-X-RAY together.
+- **JAVA-X-RAY:** Scan Java 17/21 and Spring Boot 3/JPA source for resource, exception, transaction, concurrency, Optional, SQL, and architecture defects. Apply the three bounded source repairs defined by the extension.
+- **Complete eight-extension suite:** Install the Pack once to receive SLIDEX-RAY, SHEET-X-RAY, DOC-X-RAY, PIPE-X-RAY, PDF-X-RAY, DIAGRAM-X-RAY, MDX-X-RAY, and JAVA-X-RAY together.
 
 ## Why use AI-IN-THE-LOOP PACK?
 
@@ -65,7 +67,7 @@ X-ray rescan -> resolved, remaining, or regressed findings
 
 ## Included extensions
 
-Installing this pack installs all seven X-ray extensions.
+Installing this pack installs all eight X-ray extensions.
 
 | Extension | Target formats | Main checks |
 | --- | --- | --- |
@@ -76,6 +78,7 @@ Installing this pack installs all seven X-ray extensions.
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `.pdf` | Checks font embedding, text boundaries, blank pages, local links, metadata, and effective image DPI. Applies bounded blank-page and metadata repairs. |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `.mmd`, `.mermaid`, `.md`, `.svg` | Checks Mermaid labels and identities, dense flows, SVG text boundaries, and label collisions. Applies bounded Mermaid source repairs. |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `.mdx` | Checks compilation, JSX boundaries, frontmatter, imports, components, headings, links, and code fences. Applies the bounded MDX-002 blank-line repair. |
+| [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | `.java` | Checks resource lifetime, exception context, Spring/JPA transaction and N+1 patterns, mutable singleton state, Optional misuse, dynamic SQL, and layer or package drift. Applies bounded Java source repairs. |
 
 ## Built for AI agents and developers
 
@@ -98,6 +101,7 @@ Standalone MCP clients can launch the bundled server documented on each extensio
 - PDF-X-RAY for PDF scan, bounded repair, workspace scan, and report diff tools.
 - DIAGRAM-X-RAY for Mermaid and SVG scan, bounded source repair, workspace scan, and report diff tools.
 - MDX-X-RAY for MDX scan, bounded blank-line repair, workspace scan, and report diff tools.
+- JAVA-X-RAY for Java source scan, bounded repair, workspace package-cycle analysis, report diff, and rule explanation tools.
 
 ## Typical use cases
 
@@ -107,6 +111,7 @@ Standalone MCP clients can launch the bundled server documented on each extensio
 - Detect PDF font, page, link, metadata, and image-quality defects before distribution.
 - Validate generated Mermaid and SVG structure before embedding diagrams in a deliverable.
 - Gate generated GitHub Actions workflows before merge without executing them.
+- Detect Java resource, concurrency, Spring/JPA, SQL, and architecture defects without starting a Java build.
 - Give GitHub Copilot or another MCP-capable agent deterministic evidence for its next correction.
 
 ## Feedback

@@ -4,9 +4,9 @@
 
 # AI-IN-THE-LOOP PACK
 
-VS Code利用者とAIエージェントは、生成したプレゼンテーション、表計算、文書、PDF、図、MDX、GitHub Actionsの構造・レイアウト・依存関係・メタデータの不具合を検証する必要がある。
+VS Code利用者とAIエージェントは、生成したプレゼンテーション、表計算、文書、PDF、図、MDX、Java、GitHub Actionsの構造・レイアウト・依存関係・メタデータの不具合を検証する必要がある。
 
-7つのX-ray拡張をまとめて導入し、確定的なスキャン、構造化された検出結果、対象を限定した修正フローを使い、再スキャンで結果を確認できる。
+8つのX-ray拡張をまとめて導入し、確定的なスキャン、構造化された検出結果、対象を限定した修正フローを使い、再スキャンで結果を確認できる。
 
 ## クイックスタート
 
@@ -24,6 +24,7 @@ VS Code利用者とAIエージェントは、生成したプレゼンテーシ�
 packages/
   xray-core/       # 共通型、差分、レポート、CLI/MCPの接続契約
   slidex-ray/      # PPTXスキャナとVS Code拡張
+  java-xray/       # Java 17/21・Spring BootスキャナとVS Code拡張
   extension-pack/  # 公開済みX-ray拡張を束ねるExtension Pack
 docs/              # 設計、リリースゲート、構想整理
 icons/             # 対象ごとの承認済みシリーズアイコン
@@ -58,7 +59,8 @@ v0.1は `scan` と `diff` を公開した。v0.2では、対象別のoperation a
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `0.1.2` | `.pdf` | 公開済み。診断とメタデータ・白紙ページの対象限定修正 |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `0.1.2` | Mermaid、SVG | 公開済み。診断とMermaidの対象限定修正 |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `0.1.0` | `.mdx` | 診断とJSX空行の限定修正 |
-| [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | `0.6.0` | 上記すべて | 7つのX-ray拡張をまとめて導入 |
+| [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | `0.1.0` | `.java` | Java 17/21とSpring Boot/JPAの診断・限定source修正 |
+| [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | `0.7.0` | 上記すべて | 8つのX-ray拡張をまとめて導入 |
 
 ## 開発コマンド
 
