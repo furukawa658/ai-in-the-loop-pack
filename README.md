@@ -4,9 +4,9 @@
 
 # AI-IN-THE-LOOP PACK
 
-VS Code users and AI agents need to verify generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, and GitHub Actions workflows when structural, layout, dependency, or metadata defects are easy to miss.
+VS Code users and AI agents need to verify generated presentations, spreadsheets, documents, PDFs, diagrams, C# source, MDX, Playwright tests, and GitHub Actions workflows when structural, runtime, dependency, or metadata defects are easy to miss.
 
-Install eight X-ray extensions together to get deterministic scans, structured findings, and bounded repair workflows, then verify the result with a rescan.
+Install nine X-ray extensions together to get deterministic scans, structured findings, and bounded repair workflows, then verify the result with a rescan.
 
 ## Quick Start
 
@@ -25,6 +25,7 @@ packages/
   xray-core/       # Shared types, diffs, reports, and CLI/MCP contracts
   slidex-ray/      # PPTX scanner and VS Code extension
   playwright-xray/ # Playwright test scanner and VS Code extension
+  csharp-xray/     # C# and .NET static scanner and VS Code extension
   extension-pack/  # Extension Pack for published X-ray extensions
 docs/              # Design, release gates, and concept documents
 icons/             # Approved product icon series
@@ -60,7 +61,8 @@ Version 0.1 exposed `scan` and `diff`. Version 0.2 added `apply`, explicit rollb
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `0.1.2` | Mermaid, SVG | Published; diagnostics and bounded Mermaid repair |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `0.1.0` | `.mdx` | Diagnostics and bounded JSX blank-line repair |
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | `0.1.0` | `*.spec.*`, `*.test.*` | Static Playwright test diagnostics and bounded repairs |
-| [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | `0.7.0` | All targets above | Installs all eight X-ray extensions |
+| [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) | `0.1.0` | `.cs`, `.csproj`, `web.config` | C#, ASP.NET Core, EF Core, IIS, and cross-file DI diagnostics with bounded repairs |
+| [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | `0.8.0` | All targets above | Installs all nine X-ray extensions |
 
 ## Development
 
@@ -70,6 +72,7 @@ npm run build
 npm run check
 npm test
 npm run package:slidex-ray
+npm run package:csharp-xray
 ```
 
 ## Design Sources

@@ -4,9 +4,9 @@
 
 # AI-IN-THE-LOOP PACK
 
-VS Code利用者とAIエージェントは、生成したプレゼンテーション、表計算、文書、PDF、図、MDX、Playwrightテスト、GitHub Actionsの構造・レイアウト・依存関係・メタデータの不具合を検証する必要がある。
+VS Code利用者とAIエージェントは、生成したプレゼンテーション、表計算、文書、PDF、図、C#、MDX、Playwrightテスト、GitHub Actionsの構造・実行時・依存関係・メタデータの不具合を検証する必要がある。
 
-8つのX-ray拡張をまとめて導入し、確定的なスキャン、構造化された検出結果、対象を限定した修正フローを使い、再スキャンで結果を確認できる。
+9つのX-ray拡張をまとめて導入し、確定的なスキャン、構造化された検出結果、対象を限定した修正フローを使い、再スキャンで結果を確認できる。
 
 ## クイックスタート
 
@@ -25,6 +25,7 @@ packages/
   xray-core/       # 共通型、差分、レポート、CLI/MCPの接続契約
   slidex-ray/      # PPTXスキャナとVS Code拡張
   playwright-xray/ # PlaywrightテストスキャナとVS Code拡張
+  csharp-xray/     # C#・.NET静的スキャナとVS Code拡張
   extension-pack/  # 公開済みX-ray拡張を束ねるExtension Pack
 docs/              # 設計、リリースゲート、構想整理
 icons/             # 対象ごとの承認済みシリーズアイコン
@@ -60,7 +61,8 @@ v0.1は `scan` と `diff` を公開した。v0.2では、対象別のoperation a
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `0.1.2` | Mermaid、SVG | 公開済み。診断とMermaidの対象限定修正 |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `0.1.0` | `.mdx` | 診断とJSX空行の限定修正 |
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | `0.1.0` | `*.spec.*`、`*.test.*` | Playwrightテストの静的診断と限定修正 |
-| [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | `0.7.0` | 上記すべて | 8つのX-ray拡張をまとめて導入 |
+| [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) | `0.1.0` | `.cs`、`.csproj`、`web.config` | C#・ASP.NET Core・EF Core・IISとDI依存の静的診断、限定修正 |
+| [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | `0.8.0` | 上記すべて | 9つのX-ray拡張をまとめて導入 |
 
 ## 開発コマンド
 
@@ -70,6 +72,7 @@ npm run build
 npm run check
 npm test
 npm run package:slidex-ray
+npm run package:csharp-xray
 ```
 
 ## 設計原典

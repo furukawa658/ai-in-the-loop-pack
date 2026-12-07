@@ -4,9 +4,9 @@
 
 # AI-IN-THE-LOOP PACK
 
-VS Code users and AI agents need to verify generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, and GitHub Actions workflows when defects can survive a successful generation step.
+VS Code users and AI agents need to verify generated presentations, spreadsheets, documents, PDFs, diagrams, C# source, MDX, Playwright tests, and GitHub Actions workflows when defects can survive a successful generation step.
 
-Install eight X-ray extensions together to get deterministic scans, structured findings, and bounded repair workflows, then confirm corrections with a rescan.
+Install nine X-ray extensions together to get deterministic scans, structured findings, and bounded repair workflows, then confirm corrections with a rescan.
 
 ## Quick Start
 
@@ -30,14 +30,16 @@ Install eight X-ray extensions together to get deterministic scans, structured f
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) |
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) |
+| [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) | [![CSHARP-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.csharp-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) | [![CSHARP-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.csharp-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) |
 
-## Current 0.7 series
+## Current 0.8 series
 
 - **PDF-X-RAY:** Scan font embedding, text boundaries, blank pages, local links, metadata, and effective raster-image DPI. Apply bounded blank-page and metadata repairs, scan a workspace, and compare reports.
 - **DIAGRAM-X-RAY:** Scan Mermaid labels, node identities, flow direction, SVG text boundaries, and label collisions. Apply bounded Mermaid source repairs, scan a workspace, and compare reports.
 - **MDX-X-RAY:** Scan MDX compilation, JSX boundaries, frontmatter, imports, headings, links, and code fences. Apply the bounded MDX-002 blank-line repair and compare reports.
 - **PLAYWRIGHT-X-RAY:** Scan JavaScript and TypeScript Playwright tests for flaky waits, brittle locators, missing awaits, weak assertions, and self-repair mutation. Apply bounded, assertion-preserving source repairs.
-- **Complete eight-extension suite:** Install the Pack once to receive SLIDEX-RAY, SHEET-X-RAY, DOC-X-RAY, PIPE-X-RAY, PDF-X-RAY, DIAGRAM-X-RAY, MDX-X-RAY, and PLAYWRIGHT-X-RAY together.
+- **CSHARP-X-RAY:** Scan C#, `.csproj`, and IIS configuration for 21 source and cross-file defects across ASP.NET Core, Minimal API, EF Core, and DI. Apply only bounded repairs and verify the result.
+- **Complete nine-extension suite:** Install the Pack once to receive SLIDEX-RAY, SHEET-X-RAY, DOC-X-RAY, PIPE-X-RAY, PDF-X-RAY, DIAGRAM-X-RAY, MDX-X-RAY, PLAYWRIGHT-X-RAY, and CSHARP-X-RAY together.
 
 ## Why use AI-IN-THE-LOOP PACK?
 
@@ -67,7 +69,7 @@ X-ray rescan -> resolved, remaining, or regressed findings
 
 ## Included extensions
 
-Installing this pack installs all eight X-ray extensions.
+Installing this pack installs all nine X-ray extensions.
 
 | Extension | Target formats | Main checks |
 | --- | --- | --- |
@@ -79,6 +81,7 @@ Installing this pack installs all eight X-ray extensions.
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `.mmd`, `.mermaid`, `.md`, `.svg` | Checks Mermaid labels and identities, dense flows, SVG text boundaries, and label collisions. Applies bounded Mermaid source repairs. |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `.mdx` | Checks compilation, JSX boundaries, frontmatter, imports, components, headings, links, and code fences. Applies the bounded MDX-002 blank-line repair. |
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | `*.spec.*`, `*.test.*` | Checks flaky waits, brittle locators, missing awaits, weak assertions, and self-repair mutation. Applies bounded, assertion-preserving source repairs. |
+| [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) | `.cs`, `.csproj`, `web.config` | Checks ASP.NET Core, Minimal API, EF Core, IIS, and cross-file DI patterns with bounded source repairs. |
 
 ## Built for AI agents and developers
 
@@ -102,6 +105,7 @@ Standalone MCP clients can launch the bundled server documented on each extensio
 - DIAGRAM-X-RAY for Mermaid and SVG scan, bounded source repair, workspace scan, and report diff tools.
 - MDX-X-RAY for MDX scan, bounded blank-line repair, workspace scan, and report diff tools.
 - PLAYWRIGHT-X-RAY for Playwright test scan, bounded source repair, workspace scan, mutation guard, and report diff tools.
+- CSHARP-X-RAY for C# scan, bounded source repair, project-wide DI verification, structure inspection, and report diff tools.
 
 ## Typical use cases
 

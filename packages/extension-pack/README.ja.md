@@ -4,9 +4,9 @@
 
 # AI-IN-THE-LOOP PACK
 
-VS Code利用者とAIエージェントは、生成処理が完了しても残る可能性があるプレゼンテーション、表計算、文書、PDF、図、MDX、Playwrightテスト、GitHub Actionsの不具合を検証する必要がある。
+VS Code利用者とAIエージェントは、生成処理が完了しても残る可能性があるプレゼンテーション、表計算、文書、PDF、図、C#、MDX、Playwrightテスト、GitHub Actionsの不具合を検証する必要がある。
 
-8つのX-ray拡張をまとめて導入し、確定的なスキャン、構造化された検出結果、対象を限定した修正フローを使い、再スキャンで修正を確認できる。
+9つのX-ray拡張をまとめて導入し、確定的なスキャン、構造化された検出結果、対象を限定した修正フローを使い、再スキャンで修正を確認できる。
 
 ## クイックスタート
 
@@ -30,14 +30,16 @@ VS Code利用者とAIエージェントは、生成処理が完了しても残�
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) |
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) |
+| [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) | [![CSHARP-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.csharp-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) | [![CSHARP-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.csharp-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) |
 
-## 0.7系の収録内容
+## 0.8系の収録内容
 
 - **PDF-X-RAY:** フォント埋め込み、文字境界、白紙ページ、ローカルリンク、メタデータ、画像の実効DPIを検証する。白紙ページとメタデータを限定修復し、ワークスペーススキャンとレポート差分を実行できる。
 - **DIAGRAM-X-RAY:** Mermaidのラベル、ノードID、フロー方向、SVGの文字境界、ラベル重なりを検証する。Mermaidソースを限定修復し、ワークスペーススキャンとレポート差分を実行できる。
 - **MDX-X-RAY:** MDXのコンパイル、JSX境界、Frontmatter、Import、見出し、リンク、コードフェンスを検証する。MDX-002の空行挿入を限定修復し、レポート差分を実行できる。
 - **PLAYWRIGHT-X-RAY:** JavaScript・TypeScriptのPlaywrightテストを対象に、flaky wait、脆弱なlocator、await漏れ、弱いassertion、自己修復時の改悪を検出する。assertionを維持する限定source修正を適用する。
-- **8拡張機能の完全構成:** Packを1回インストールすると、SLIDEX-RAY、SHEET-X-RAY、DOC-X-RAY、PIPE-X-RAY、PDF-X-RAY、DIAGRAM-X-RAY、MDX-X-RAYがまとめて導入される。
+- **CSHARP-X-RAY:** C#、`.csproj`、IIS設定を対象に、ASP.NET Core、Minimal API、EF Core、DIの21ルールを検査する。限定修正と再検証を実行できる。
+- **9拡張機能の完全構成:** Packを1回インストールすると、SLIDEX-RAY、SHEET-X-RAY、DOC-X-RAY、PIPE-X-RAY、PDF-X-RAY、DIAGRAM-X-RAY、MDX-X-RAY、PLAYWRIGHT-X-RAY、CSHARP-X-RAYがまとめて導入される。
 
 ## このパックを使う理由
 
@@ -67,7 +69,7 @@ X-ray再スキャン -> 解消・残存・回帰を分類する
 
 ## 収録拡張機能
 
-このパックをインストールすると、次の8拡張機能がまとめて導入される。
+このパックをインストールすると、次の9拡張機能がまとめて導入される。
 
 | 拡張機能 | 対象形式 | 主な検証内容 |
 | --- | --- | --- |
@@ -79,6 +81,7 @@ X-ray再スキャン -> 解消・残存・回帰を分類する
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `.mmd`、`.mermaid`、`.md`、`.svg` | Mermaidラベル・ID、過密フロー、SVG文字境界、ラベル重なりを検証する。Mermaidソースを限定修復する。 |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `.mdx` | コンパイル、JSX境界、Frontmatter、Import、コンポーネント、見出し、リンク、コードフェンスを検証する。MDX-002の空行挿入を限定修復する。 |
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | `*.spec.*`、`*.test.*` | flaky wait、脆弱なlocator、await漏れ、弱いassertion、自己修復時の改悪を検出する。assertionを維持する限定source修正を適用する。 |
+| [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) | `.cs`、`.csproj`、`web.config` | ASP.NET Core、Minimal API、EF Core、IIS、クロスファイルDIを検査し、ソースを限定修復する。 |
 
 ## AIエージェントと開発者向けの機能
 
@@ -102,6 +105,7 @@ VS Codeでは、インストール済み拡張機能がローカルstdio MCPサ�
 - DIAGRAM-X-RAY: Mermaid・SVGスキャン、限定ソース修復、ワークスペーススキャン、レポート差分
 - MDX-X-RAY: MDXスキャン、空行の限定修復、ワークスペーススキャン、レポート差分
 - PLAYWRIGHT-X-RAY: Playwrightテストスキャン、限定source修正、ワークスペーススキャン、改悪防止、レポート差分
+- CSHARP-X-RAY: C#スキャン、限定source修正、プロジェクト全体のDI検証、構造検査、レポート差分
 
 ## 想定する利用場面
 
