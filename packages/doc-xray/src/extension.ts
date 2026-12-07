@@ -17,7 +17,9 @@ function supported(uri: vscode.Uri): boolean {
 
 function updateDiagnostics(uri: vscode.Uri, result: ScanResult): void {
   collection.set(uri, result.anomalies.map((anomaly) => {
-    const diagnostic = new vscode.Diagnostic(new vscode.Range(0, 0, 0, 1), `[${anomaly.code}] ${anomaly.message}`, severity(anomaly.severity));
+    const startLine = Math.max(0, (anomaly.location?.line ?? 1) - 1);
+    const endLine = Math.max(startLine, (anomaly.location?.endLine ?? anomaly.location?.line ?? 1) - 1);
+    const diagnostic = new vscode.Diagnostic(new vscode.Range(startLine, 0, endLine, 1), `[${anomaly.code}] ${anomaly.message}`, severity(anomaly.severity));
     diagnostic.source = "DOC-X-RAY";
     diagnostic.code = anomaly.code;
     return diagnostic;

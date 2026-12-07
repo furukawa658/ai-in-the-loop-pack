@@ -29,6 +29,62 @@ test("scans Markdown structure without modifying it", async () => {
   }
 });
 
+test("integrates Mermaid findings from Markdown with source locations", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-mermaid-"));
+  try {
+    const targetPath = path.join(temporary, "diagram.md");
+    await writeFile(targetPath, [
+      "# Architecture",
+      "",
+      "```js",
+      "A[Input / source] ---> B[Save]",
+      "```",
+      "",
+      "```mermaid",
+      "flowchart LR",
+      "A[Input / source] ---> B[Save]",
+      "A[Duplicate]",
+      "```"
+    ].join("\n"), "utf8");
+
+    const result = await scanMarkdown(targetPath);
+    const mermaidFindings = result.anomalies.filter((item) => item.code.startsWith("DIAG-"));
+    const arrow = mermaidFindings.find((item) => item.code === "DIAG-004" && item.severity === "error");
+    const duplicate = mermaidFindings.find((item) => item.code === "DIAG-002");
+
+    assert.ok(arrow);
+    assert.equal(arrow.location?.line, 9);
+    assert.equal(arrow.evidence.line, 9);
+    assert.equal(arrow.evidence.fenceStartLine, 7);
+    assert.equal(arrow.evidence.mermaidBlock, 1);
+    assert.deepEqual(arrow.targetIds, ["md-l7"]);
+    assert.ok(duplicate);
+    assert.equal(duplicate.location?.line, 10);
+    assert.deepEqual(duplicate.evidence.definitionLines, [9, 10]);
+    assert.equal(result.anomalies.filter((item) => item.code === "DIAG-001").length, 1);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("reports an unclosed Mermaid fence in Markdown at its source line", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-unclosed-mermaid-"));
+  try {
+    const targetPath = path.join(temporary, "unclosed.md");
+    await writeFile(targetPath, "# Architecture\n\n```mermaid\nflowchart TD\nA --> B", "utf8");
+
+    const result = await scanMarkdown(targetPath);
+    const finding = result.anomalies.find((item) => item.code === "DIAG-007");
+
+    assert.ok(finding);
+    assert.equal(finding.location?.line, 3);
+    assert.equal(finding.evidence.line, 3);
+    assert.deepEqual(finding.targetIds, ["md-l3"]);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
 test("scans DOCX parts and detects broken relationships and numbering", async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-"));
   try {
