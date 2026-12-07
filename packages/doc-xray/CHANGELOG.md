@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2 - 2026-12-07
+
+- Integrate Mermaid fence diagnostics into Markdown scans through shared X-RAY rules.
+- Preserve original Markdown source lines in scan reports and VS Code diagnostics.
+- Detect unclosed Mermaid fences without scanning unrelated code fences.
+
 ## 0.2.1 - 2026-12-07
 
 - Reframed the Marketplace README and package metadata around AI-agent MCP use, and synchronized the MCP server version with the package version.
