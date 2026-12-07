@@ -2,8 +2,13 @@
 
 ## 0.8.0 - 2026-12-07
 
-- Added JAVA-X-RAY and CSHARP-X-RAY to the ten-extension Pack and AI-agent install graph.
-- Updated the Marketplace README, package metadata, and package-content checks for Java and C# discovery.
+- Added CSHARP-X-RAY 0.1.0 to the Marketplace Extension Pack install graph.
+- Updated the bundled product count and verification to ten X-ray extensions.
+
+## 0.7.2 - 2026-12-07
+
+- Added JAVA-X-RAY 0.1.0 to the Marketplace Extension Pack install graph.
+- Updated the bundled product count and verification to nine X-ray extensions.
 
 ## 0.7.1 - 2026-12-07
 
