@@ -1,0 +1,146 @@
+{
+  "name": "mdx-xray",
+  "displayName": "MDX-X-RAY",
+  "description": "Deterministic MDX compiler, JSX boundary, frontmatter, import, heading, link, and code-fence diagnostics for AI-edited documentation.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack/tree/main/packages/mdx-xray#readme",
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": [
+    "AI",
+    "Linters",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "mdx",
+    "jsx",
+    "markdown",
+    "docusaurus",
+    "nextjs",
+    "astro",
+    "mcp",
+    "copilot",
+    "ai-agent",
+    "linter",
+    "static-analysis"
+  ],
+  "icon": "media/mdx-xray.jpg",
+  "main": "./dist/extension.cjs",
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onLanguage:mdx",
+    "onMcpServerDefinitionProvider:mdx-xray.local"
+  ],
+  "bin": {
+    "mdx-xray": "./dist/cli.cjs"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "mdxXray.scanActive",
+        "title": "MDX-X-RAY: Scan Active MDX File"
+      },
+      {
+        "command": "mdxXray.scanWorkspace",
+        "title": "MDX-X-RAY: Scan Workspace"
+      },
+      {
+        "command": "mdxXray.repairActive",
+        "title": "MDX-X-RAY: Apply Bounded Repairs"
+      },
+      {
+        "command": "mdxXray.copyAiReport",
+        "title": "MDX-X-RAY: Copy AI Report"
+      },
+      {
+        "command": "mdxXray.saveAiReport",
+        "title": "MDX-X-RAY: Save AI Report"
+      },
+      {
+        "command": "mdxXray.copyMcpConfig",
+        "title": "MDX-X-RAY: Copy MCP Configuration"
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "mdx-xray.local",
+        "label": "MDX-X-RAY local MDX scanner"
+      }
+    ],
+    "configuration": {
+      "title": "MDX-X-RAY",
+      "properties": {
+        "mdxXray.autoScanOnSave": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Scan a changed MDX file when it is saved."
+        },
+        "mdxXray.maxBytes": {
+          "type": "number",
+          "default": 2097152,
+          "minimum": 1,
+          "scope": "resource",
+          "description": "Maximum MDX file size in bytes."
+        },
+        "mdxXray.requiredFrontmatterKeys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "title"
+          ],
+          "scope": "resource",
+          "description": "Frontmatter keys required by MDX-004."
+        },
+        "mdxXray.globalComponents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Globally provided component names that do not require imports."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js && npm run build && node test/transport.mjs",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@ai-in-the-loop/xray-core": "0.1.0",
+    "@mdx-js/mdx": "^3.1.1",
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
+}
