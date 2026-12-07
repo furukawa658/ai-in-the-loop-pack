@@ -1,4 +1,4 @@
-[![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.csharp-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray)
+[![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.csharp-xray-analyzer.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.txt)
 
 # CSHARP-X-RAY
@@ -7,14 +7,14 @@ C#、ASP.NET Core、EF Core、IISアプリケーションを編集する開発�
 
 検出結果はVS Codeの問題パネル、CLI、MCPから受け取れる。自動修正は結果を機械的に確定できる変換だけに限定し、DI、トランザクション、ホスティングの設計判断は診断として残す。
 
-- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray)
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer)
 - [English README](README.md)
 - [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 - [ソース](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 ## クイックスタート
 
-1. `ext install ShunsukeF.csharp-xray` でインストールする。
+1. `ext install ShunsukeF.csharp-xray-analyzer` でインストールする。
 2. `.cs`、`.csproj`、`web.config`を開く。
 3. **CSHARP-X-RAY: Scan Active File** を実行し、**問題**とQuick Fixを確認する。
 4. プロジェクト単位のDI検査は **CSHARP-X-RAY: Scan Project** を実行する。

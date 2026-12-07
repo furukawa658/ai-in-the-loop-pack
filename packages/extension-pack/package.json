@@ -51,7 +51,7 @@
     "ShunsukeF.mdx-xray",
     "ShunsukeF.playwright-xray",
     "ShunsukeF.java-xray",
-    "ShunsukeF.csharp-xray"
+    "ShunsukeF.csharp-xray-analyzer"
   ],
   "scripts": {
     "package": "vsce package --no-dependencies"

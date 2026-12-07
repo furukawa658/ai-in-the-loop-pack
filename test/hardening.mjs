@@ -15,7 +15,7 @@ const products = [
   { directory: "mdx-xray", id: "ShunsukeF.mdx-xray", mcp: "mdx-xray.local", version: "0.1.1" },
   { directory: "playwright-xray", id: "ShunsukeF.playwright-xray", mcp: "playwright-xray.local", version: "0.1.1" },
   { directory: "java-xray", id: "ShunsukeF.java-xray", mcp: "java-xray.local", version: "0.1.0" },
-  { directory: "csharp-xray", id: "ShunsukeF.csharp-xray", mcp: "csharp-xray.local", version: "0.1.0" }
+  { directory: "csharp-xray", id: "ShunsukeF.csharp-xray-analyzer", mcp: "csharp-xray.local", version: "0.1.0" }
 ];
 
 async function sourceFiles(directory) {

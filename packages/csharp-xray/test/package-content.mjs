@@ -43,7 +43,7 @@ const iconEntry = names.find((name) => name.toLowerCase() === "extension/media/c
 const dimensions = jpegDimensions(Buffer.from(files[iconEntry]));
 assert.ok(dimensions.width <= 1024 && dimensions.height <= 1024, `Icon exceeds 1024x1024: ${JSON.stringify(dimensions)}`);
 const manifest = JSON.parse(strFromU8(files[names.find((name) => name.toLowerCase() === "extension/package.json")]));
-assert.equal(manifest.name, "csharp-xray");
+assert.equal(manifest.name, "csharp-xray-analyzer");
 assert.equal(manifest.publisher, "ShunsukeF");
 assert.ok(manifest.contributes.commands.some((item) => item.command === "csharpXray.repairActive"));
 assert.ok(manifest.contributes.mcpServerDefinitionProviders.some((item) => item.id === "csharp-xray.local"));
