@@ -4,9 +4,9 @@
 
 # AI-IN-THE-LOOP PACK
 
-VS Code users and AI agents need to verify generated presentations, spreadsheets, documents, PDFs, diagrams, and GitHub Actions workflows when structural, layout, dependency, or metadata defects are easy to miss.
+VS Code users and AI agents need to verify generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, and GitHub Actions workflows when structural, layout, dependency, or metadata defects are easy to miss.
 
-Install six X-ray extensions together to get deterministic scans, structured findings, and bounded repair workflows, then verify the result with a rescan.
+Install seven X-ray extensions together to get deterministic scans, structured findings, and bounded repair workflows, then verify the result with a rescan.
 
 ## Quick Start
 
@@ -57,7 +57,8 @@ Version 0.1 exposed `scan` and `diff`. Version 0.2 added `apply`, explicit rollb
 | [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | `0.2.2` | GitHub Actions | Published; workflow diagnostics and dependency tracing |
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `0.1.2` | `.pdf` | Published; diagnostics and bounded metadata or blank-page repair |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `0.1.2` | Mermaid, SVG | Published; diagnostics and bounded Mermaid repair |
-| [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | `0.5.2` | All targets above | Published; installs all six X-ray extensions |
+| [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `0.1.0` | `.mdx` | Diagnostics and bounded JSX blank-line repair |
+| [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | `0.6.0` | All targets above | Installs all seven X-ray extensions |
 
 ## Development
 

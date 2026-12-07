@@ -4,9 +4,9 @@
 
 # AI-IN-THE-LOOP PACK
 
-VS Code users and AI agents need to verify generated presentations, spreadsheets, documents, PDFs, diagrams, and GitHub Actions workflows when defects can survive a successful generation step.
+VS Code users and AI agents need to verify generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, and GitHub Actions workflows when defects can survive a successful generation step.
 
-Install six X-ray extensions together to get deterministic scans, structured findings, and bounded repair workflows, then confirm corrections with a rescan.
+Install seven X-ray extensions together to get deterministic scans, structured findings, and bounded repair workflows, then confirm corrections with a rescan.
 
 ## Quick Start
 
@@ -28,12 +28,14 @@ Install six X-ray extensions together to get deterministic scans, structured fin
 | [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | [![PIPE-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.pipe-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | [![PIPE-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pipe-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) |
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) |
+| [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) |
 
-## Current 0.5 series
+## Current 0.6 series
 
 - **PDF-X-RAY:** Scan font embedding, text boundaries, blank pages, local links, metadata, and effective raster-image DPI. Apply bounded blank-page and metadata repairs, scan a workspace, and compare reports.
 - **DIAGRAM-X-RAY:** Scan Mermaid labels, node identities, flow direction, SVG text boundaries, and label collisions. Apply bounded Mermaid source repairs, scan a workspace, and compare reports.
-- **Complete six-extension suite:** Install the Pack once to receive SLIDEX-RAY, SHEET-X-RAY, DOC-X-RAY, PIPE-X-RAY, PDF-X-RAY, and DIAGRAM-X-RAY together.
+- **MDX-X-RAY:** Scan MDX compilation, JSX boundaries, frontmatter, imports, headings, links, and code fences. Apply the bounded MDX-002 blank-line repair and compare reports.
+- **Complete seven-extension suite:** Install the Pack once to receive SLIDEX-RAY, SHEET-X-RAY, DOC-X-RAY, PIPE-X-RAY, PDF-X-RAY, DIAGRAM-X-RAY, and MDX-X-RAY together.
 
 ## Why use AI-IN-THE-LOOP PACK?
 
@@ -63,7 +65,7 @@ X-ray rescan -> resolved, remaining, or regressed findings
 
 ## Included extensions
 
-Installing this pack installs all six X-ray extensions.
+Installing this pack installs all seven X-ray extensions.
 
 | Extension | Target formats | Main checks |
 | --- | --- | --- |
@@ -73,6 +75,7 @@ Installing this pack installs all six X-ray extensions.
 | [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | `.yml`, `.yaml` | Checks GitHub Actions dependencies, permissions, pinning, paths, caches, timeouts, jobs, and workflow structure without running the workflow. |
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `.pdf` | Checks font embedding, text boundaries, blank pages, local links, metadata, and effective image DPI. Applies bounded blank-page and metadata repairs. |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `.mmd`, `.mermaid`, `.md`, `.svg` | Checks Mermaid labels and identities, dense flows, SVG text boundaries, and label collisions. Applies bounded Mermaid source repairs. |
+| [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `.mdx` | Checks compilation, JSX boundaries, frontmatter, imports, components, headings, links, and code fences. Applies the bounded MDX-002 blank-line repair. |
 
 ## Built for AI agents and developers
 
@@ -94,6 +97,7 @@ Standalone MCP clients can launch the bundled server documented on each extensio
 - PIPE-X-RAY for GitHub Actions workflow analysis tools.
 - PDF-X-RAY for PDF scan, bounded repair, workspace scan, and report diff tools.
 - DIAGRAM-X-RAY for Mermaid and SVG scan, bounded source repair, workspace scan, and report diff tools.
+- MDX-X-RAY for MDX scan, bounded blank-line repair, workspace scan, and report diff tools.
 
 ## Typical use cases
 
