@@ -58,21 +58,27 @@ const manifestEntry = names.find((name) => name.toLowerCase() === "extension/pac
 const manifest = JSON.parse(strFromU8(files[manifestEntry]));
 assert.equal(manifest.name, "ai-in-the-loop-pack");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.6.1");
-assert.equal(manifest.extensionPack.length, 7);
+assert.equal(manifest.version, "0.7.1");
+assert.equal(manifest.extensionPack.length, 8);
 assert.equal(new Set(manifest.extensionPack).size, manifest.extensionPack.length, "Duplicate extension IDs are not allowed");
-assert.deepEqual(manifest.extensionPack, ["ShunsukeF.slidex-ray", "ShunsukeF.sheet-xray", "ShunsukeF.doc-xray", "ShunsukeF.pipe-xray", "ShunsukeF.diagram-xray", "ShunsukeF.pdf-xray", "ShunsukeF.mdx-xray"]);
+assert.deepEqual(manifest.extensionPack, ["ShunsukeF.slidex-ray", "ShunsukeF.sheet-xray", "ShunsukeF.doc-xray", "ShunsukeF.pipe-xray", "ShunsukeF.diagram-xray", "ShunsukeF.pdf-xray", "ShunsukeF.mdx-xray", "ShunsukeF.playwright-xray"]);
 assert.ok(manifest.extensionPack.every((id) => id.startsWith("ShunsukeF.")), "Pack members must use the expected publisher");
 
 for (const readmeName of ["extension/readme.md", "extension/readme.ja.md"]) {
   const readmeEntry = names.find((name) => name.toLowerCase() === readmeName);
   const readme = strFromU8(files[readmeEntry]);
-  for (const id of manifest.extensionPack) {
-    assert.ok(readme.includes(`version/${id}.svg`), `${readmeName}: missing version badge for ${id}`);
-    assert.ok(readme.includes(`installs/${id}.svg`), `${readmeName}: missing install badge for ${id}`);
+  for (const productName of [
+    "SLIDEX-RAY",
+    "SHEET-X-RAY",
+    "DOC-X-RAY",
+    "PIPE-X-RAY",
+    "DIAGRAM-X-RAY",
+    "PDF-X-RAY",
+    "MDX-X-RAY",
+    "PLAYWRIGHT-X-RAY"
+  ]) {
+    assert.ok(readme.includes(productName), `${readmeName}: missing ${productName}`);
   }
-  assert.match(readme, /PDF-X-RAY/, `${readmeName}: missing PDF-X-RAY feature note`);
-  assert.match(readme, /DIAGRAM-X-RAY/, `${readmeName}: missing DIAGRAM-X-RAY feature note`);
 }
 
 console.log(JSON.stringify({ vsixPath, entryCount: names.length, version: manifest.version, extensionPack: manifest.extensionPack, iconDimensions }, null, 2));

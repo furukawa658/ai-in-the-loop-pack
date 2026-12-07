@@ -6,7 +6,7 @@
 
 **For AI agents.**
 
-An AI-agent MCP extension pack that installs deterministic X-ray tools for generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, and GitHub Actions workflows.
+An AI-agent MCP extension pack that installs deterministic X-ray tools for generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, and GitHub Actions workflows.
 
 A human installs and approves the extension in VS Code. VS Code only hosts the local MCP server; the AI agent is the primary operator and consumes the machine-readable report.
 
@@ -27,11 +27,11 @@ Example:
 
 ## Why This Exists
 
-The pack does not add a separate scanner. It installs the seven specialist extensions so the active AI agent can select the matching MCP server from the target format.
+The pack does not add a separate scanner. It installs the eight specialist extensions so the active AI agent can select the matching MCP server from the target format.
 
 ## Agent Capabilities
 
-- Bundles seven specialist local MCP servers into one Marketplace install.
+- Bundles eight specialist local MCP servers into one Marketplace install.
 - Lets the agent choose the server by artifact type without a separate manual configuration step.
 - Keeps report contracts, diff classification, and bounded-repair policy product-specific.
 
@@ -46,6 +46,7 @@ The pack does not add a separate scanner. It installs the seven specialist exten
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | PDF diagnostics and bounded repair |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | Mermaid and SVG diagnostics and bounded repair |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | MDX diagnostics and bounded repair |
+| [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | Playwright test diagnostics, bounded repair, and mutation guards |
 
 ## Safety Boundary
 

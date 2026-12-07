@@ -1,0 +1,141 @@
+{
+  "name": "playwright-xray",
+  "displayName": "PLAYWRIGHT-X-RAY",
+  "description": "AI-agent MCP scanner and bounded repair engine for flaky Playwright tests and assertion-preserving self-repair.",
+  "version": "0.1.1",
+  "publisher": "ShunsukeF",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack/tree/main/packages/playwright-xray#readme",
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": [
+    "AI",
+    "Testing",
+    "Linters"
+  ],
+  "keywords": [
+    "playwright",
+    "e2e-testing",
+    "testing",
+    "typescript",
+    "javascript",
+    "mcp",
+    "copilot",
+    "ai-agent",
+    "static-analysis",
+    "flaky-tests",
+    "linter"
+  ],
+  "icon": "media/playwright-xray.jpg",
+  "main": "./dist/extension.cjs",
+  "bin": {
+    "playwright-xray": "./dist/cli.cjs"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact",
+    "onLanguage:javascript",
+    "onLanguage:javascriptreact",
+    "onMcpServerDefinitionProvider:playwright-xray.local"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "playwrightXray.scanActive",
+        "title": "PLAYWRIGHT-X-RAY: Scan Active Test File"
+      },
+      {
+        "command": "playwrightXray.scanWorkspace",
+        "title": "PLAYWRIGHT-X-RAY: Scan Workspace"
+      },
+      {
+        "command": "playwrightXray.repairActive",
+        "title": "PLAYWRIGHT-X-RAY: Apply Safe Repairs"
+      },
+      {
+        "command": "playwrightXray.copyAiReport",
+        "title": "PLAYWRIGHT-X-RAY: Copy AI Report"
+      },
+      {
+        "command": "playwrightXray.saveAiReport",
+        "title": "PLAYWRIGHT-X-RAY: Save AI Report"
+      },
+      {
+        "command": "playwrightXray.copyMcpConfig",
+        "title": "PLAYWRIGHT-X-RAY: Copy MCP Configuration"
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "playwright-xray.local",
+        "label": "PLAYWRIGHT-X-RAY local Playwright scanner"
+      }
+    ],
+    "configuration": {
+      "title": "PLAYWRIGHT-X-RAY",
+      "properties": {
+        "playwrightXray.autoScanOnSave": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Scan changed Playwright test files when saved."
+        },
+        "playwrightXray.maxBytes": {
+          "type": "number",
+          "default": 2097152,
+          "minimum": 1,
+          "scope": "resource",
+          "description": "Maximum test source size in bytes."
+        },
+        "playwrightXray.maxDirectLocatorsInSpec": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0,
+          "scope": "resource",
+          "description": "Direct locator query threshold for PW-009."
+        },
+        "playwrightXray.maxAllowedTimeoutMs": {
+          "type": "number",
+          "default": 10000,
+          "minimum": 1,
+          "scope": "resource",
+          "description": "Explicit timeout threshold in milliseconds for PW-011."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js && npm run build && node test/transport.mjs",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@ai-in-the-loop/xray-core": "0.1.0",
+    "typescript": "^5.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0"
+  }
+}

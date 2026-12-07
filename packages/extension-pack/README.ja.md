@@ -6,7 +6,7 @@
 
 **AIエージェント向け。**
 
-AIエージェントが生成したプレゼンテーション、表計算、文書、PDF、図、MDX、GitHub Actions workflowを確定的に検証するMCP拡張パックである。
+AIエージェントが生成したプレゼンテーション、表計算、文書、PDF、図、MDX、Playwrightテスト、GitHub Actions workflowを確定的に検証するMCP拡張パックである。
 
 人間が行うのはVS Codeへの拡張インストールと利用承認である。VS Codeはlocal MCP serverを登録するhostにすぎず、主な操作者はmachine-readable reportを消費するAIエージェントである。
 
@@ -27,11 +27,11 @@ AIエージェントが生成したプレゼンテーション、表計算、文
 
 ## AI向けである理由
 
-Pack自体はscannerを追加しない。対象formatに合うMCP serverをAIエージェントが選べるよう、7つの専門拡張をまとめてインストールする。
+Pack自体はscannerを追加しない。対象formatに合うMCP serverをAIエージェントが選べるよう、8つの専門拡張をまとめてインストールする。
 
 ## AIエージェント向け機能
 
-- 7つの専門local MCP serverを1回のMarketplace installで導入する。
+- 8つの専門local MCP serverを1回のMarketplace installで導入する。
 - 手動設定なしで対象format別のserverをAIエージェントへ選択させる。
 - report契約、diff分類、限定修正方針は各製品の責務へ分離する。
 
@@ -46,6 +46,7 @@ Pack自体はscannerを追加しない。対象formatに合うMCP serverをAIエ
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | PDF診断と限定修正 |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | Mermaid・SVG診断と限定修正 |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | MDX診断と限定修正 |
+| [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | Playwright test診断、限定修正、改悪防止 |
 
 ## 安全境界
 

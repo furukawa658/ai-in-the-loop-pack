@@ -4,16 +4,16 @@
 
 # AI-IN-THE-LOOP PACK
 
-**For AI agents that generate, edit, and verify non-code artifacts in VS Code.**
+**For AI agents that generate, edit, and verify code and non-code artifacts in VS Code.**
 
-AI-IN-THE-LOOP PACK is an MCP tool suite for AI agents. It converts generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, and GitHub Actions workflows into deterministic, machine-readable evidence that an agent can scan, compare, and act on without relying on a rendered preview.
+AI-IN-THE-LOOP PACK is an MCP tool suite for AI agents. It converts generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, and GitHub Actions workflows into deterministic, machine-readable evidence that an agent can scan, compare, and act on without relying on a rendered preview.
 
 A human installs the extension pack and approves its use. After that, the AI agent is the primary operator.
 
 ## Agent Quick Start
 
 1. Install and approve `ShunsukeF.ai-in-the-loop-pack` in VS Code.
-2. Let the agent discover the local stdio MCP servers contributed by the seven bundled extensions.
+2. Let the agent discover the local stdio MCP servers contributed by the eight bundled extensions.
 3. Ask the agent to scan the target, consume the structured report, apply only an allowed correction, and rescan until the stop condition is met.
 
 Example:
@@ -49,6 +49,7 @@ Each report exposes stable IDs, locations, severity, rule-specific evidence, and
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `.pdf` | `pdfx_scan`, `pdfx_repair`, `pdfx_scan_workspace`, `pdfx_diff_scans` |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | Mermaid, SVG, Markdown | `diagramx_scan`, `diagramx_repair`, `diagramx_scan_workspace`, `diagramx_diff_scans` |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `.mdx` | `mdxx_scan`, `mdxx_repair`, `mdxx_scan_workspace`, `mdxx_diff_scans` |
+| [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | Playwright `*.spec.*`, `*.test.*` | `pwx_scan`, `pwx_repair`, `pwx_scan_workspace`, `pwx_diff_scans` |
 
 ## What The Agent Receives
 
@@ -74,7 +75,8 @@ packages/
   pdf-xray/        # PDF diagnostics and bounded repair
   diagram-xray/    # Mermaid and SVG diagnostics
   mdx-xray/        # MDX diagnostics and bounded repair
-  extension-pack/  # Marketplace bundle for all seven extensions
+  playwright-xray/ # Playwright test diagnostics and bounded repair
+  extension-pack/  # Marketplace bundle for all eight extensions
 ```
 
 ## Development
