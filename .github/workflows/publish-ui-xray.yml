@@ -1,0 +1,57 @@
+name: Publish UI-X-RAY
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['ui-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check --workspace ui-xray
+      - run: npm run test --workspace ui-xray
+      - run: npm run test:native --workspace ui-xray
+      - name: Package and verify UI-X-RAY VSIX
+        shell: bash
+        run: |
+          npm run package --workspace ui-xray
+          VSIX_FILE=$(find packages/ui-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/ui-xray/test/package-content.mjs "$VSIX_FILE"
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          VERSION=$(node -p 'require("./packages/ui-xray/package.json").version')
+          echo "value=ui-v${VERSION}" >> "$GITHUB_OUTPUT"
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.version.outputs.value }}
+        shell: bash
+        run: |
+          if gh release view "$RELEASE_VERSION" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_VERSION" packages/ui-xray/*.vsix --clobber
+          else
+            gh release create "$RELEASE_VERSION" packages/ui-xray/*.vsix --title "UI-X-RAY v${RELEASE_VERSION#ui-v}" --generate-notes --target "$GITHUB_SHA"
+          fi
+      - name: Publish UI-X-RAY to Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/ui-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          npx @vscode/vsce publish --packagePath "$VSIX_FILE"
