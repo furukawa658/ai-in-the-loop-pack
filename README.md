@@ -51,7 +51,7 @@ Each report exposes stable IDs, locations, severity, rule-specific evidence, and
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `.mdx` | `mdxx_scan`, `mdxx_repair`, `mdxx_scan_workspace`, `mdxx_diff_scans` |
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | Playwright `*.spec.*`, `*.test.*` | `pwx_scan`, `pwx_repair`, `pwx_scan_workspace`, `pwx_diff_scans` |
 | [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | `.java` | `javax_scan`, `javax_repair`, `javax_scan_workspace`, `javax_diff_scans`, `javax_explain_rule` |
-| [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) | `.cs`, `.csproj`, `web.config` | `csx_scan`, `csx_repair`, `csx_scan_project`, `csx_inspect_structure`, `csx_diff_scans` |
+| [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer) | `.cs`, `.csproj`, `web.config` | `csx_scan`, `csx_repair`, `csx_scan_project`, `csx_inspect_structure`, `csx_diff_scans` |
 
 ## What The Agent Receives
 

@@ -1,4 +1,4 @@
-[![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.csharp-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray)
+[![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.csharp-xray-analyzer.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.txt)
 
 # CSHARP-X-RAY
@@ -7,14 +7,14 @@ For developers and AI agents editing C#, ASP.NET Core, EF Core, and IIS applicat
 
 It returns deterministic findings through VS Code Problems, CLI, and MCP. Repair is limited to transformations with a mechanically clear result; DI, transaction, and hosting design decisions remain diagnostics for an agent or developer to review.
 
-- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray)
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer)
 - [Japanese README](README.ja.md)
 - [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 - [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 ## Quick Start
 
-1. Install it: `ext install ShunsukeF.csharp-xray`.
+1. Install it: `ext install ShunsukeF.csharp-xray-analyzer`.
 2. Open a `.cs`, `.csproj`, or `web.config` file.
 3. Run **CSHARP-X-RAY: Scan Active File**, review **Problems**, and use a listed Quick Fix or **Apply Safe Repairs**.
 4. Run **CSHARP-X-RAY: Scan Project** for cross-file DI checks.

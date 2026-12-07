@@ -30,7 +30,7 @@ jobs:
       - name: Package and verify CSHARP-X-RAY VSIX
         shell: bash
         run: |
-          npm run package --workspace csharp-xray
+          npm run package --workspace csharp-xray-analyzer
           VSIX_FILE=$(find packages/csharp-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/csharp-xray/test/package-content.mjs "$VSIX_FILE"
       - name: Resolve version
