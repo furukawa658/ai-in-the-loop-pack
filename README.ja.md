@@ -6,14 +6,14 @@
 
 **VS Code上でコードと非コード成果物を生成・編集・検証するAIエージェント向けのMCPツール群である。**
 
-AI-IN-THE-LOOP PACKは、AIエージェント用のMCPツールスイートである。生成したプレゼンテーション、表計算、文書、PDF、図、MDX、Playwrightテスト、Java source、GitHub Actions workflowを、描画結果や手作業へ依存しない確定的で機械可読な根拠へ変換する。エージェントは、その結果をscan、比較、修正へ直接利用できる。
+AI-IN-THE-LOOP PACKは、AIエージェント用のMCPツールスイートである。生成したプレゼンテーション、表計算、文書、PDF、図、MDX、Playwrightテスト、Java、C# source、GitHub Actions workflowを、描画結果や手作業へ依存しない確定的で機械可読な根拠へ変換する。エージェントは、その結果をscan、比較、修正へ直接利用できる。
 
 人間が行うのは拡張機能のインストールと利用承認である。以後の主な操作者はAIエージェントである。
 
 ## エージェント向けクイックスタート
 
 1. VS Codeへ`ShunsukeF.ai-in-the-loop-pack`をインストールし、利用を承認する。
-2. 同梱9拡張が登録したローカルstdio MCPサーバーをAIエージェントへ検出させる。
+2. 同梱10拡張が登録したローカルstdio MCPサーバーをAIエージェントへ検出させる。
 3. エージェントへ対象のscan、構造化結果の解釈、許可された修正、再scan、停止条件の判定を指示する。
 
 指示例:
@@ -51,6 +51,7 @@ AI-IN-THE-LOOP PACKは、AIエージェント用のMCPツールスイートで�
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `.mdx` | `mdxx_scan`、`mdxx_repair`、`mdxx_scan_workspace`、`mdxx_diff_scans` |
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | Playwright `*.spec.*`、`*.test.*` | `pwx_scan`、`pwx_repair`、`pwx_scan_workspace`、`pwx_diff_scans` |
 | [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | `.java` | `javax_scan`、`javax_repair`、`javax_scan_workspace`、`javax_diff_scans`、`javax_explain_rule` |
+| [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) | `.cs`、`.csproj`、`web.config` | `csx_scan`、`csx_repair`、`csx_scan_project`、`csx_inspect_structure`、`csx_diff_scans` |
 
 ## エージェントが受け取る情報
 
@@ -78,7 +79,8 @@ packages/
   mdx-xray/        # MDX診断と限定修正
   playwright-xray/ # Playwright test診断と限定修正
   java-xray/       # Java 17/21・Spring Boot/JPA診断
-  extension-pack/  # 9拡張をまとめるMarketplace Pack
+  csharp-xray/     # C#・ASP.NET Core・EF Core・IIS診断
+  extension-pack/  # 10拡張をまとめるMarketplace Pack
 ```
 
 ## 開発コマンド

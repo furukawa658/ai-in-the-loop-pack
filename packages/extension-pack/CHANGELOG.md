@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 - 2026-12-07
+
+- Added CSHARP-X-RAY 0.1.0 to the Marketplace Extension Pack install graph.
+- Updated the bundled product count and verification to ten X-ray extensions.
+
 ## 0.7.2 - 2026-12-07
 
 - Added JAVA-X-RAY 0.1.0 to the Marketplace Extension Pack install graph.

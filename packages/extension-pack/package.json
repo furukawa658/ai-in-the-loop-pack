@@ -1,8 +1,8 @@
 {
   "name": "ai-in-the-loop-pack",
   "displayName": "AI-IN-THE-LOOP PACK: AI Linter for Generated Artifacts",
-  "description": "MCP extension pack for AI agents that verify Office files, PDFs, diagrams, MDX, Playwright tests, Java, and GitHub Actions.",
-  "version": "0.7.2",
+  "description": "MCP extension pack for AI agents that verify Office files, PDFs, diagrams, source code, MDX, tests, and GitHub Actions.",
+  "version": "0.8.0",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "repository": {
@@ -35,7 +35,10 @@
     "playwright",
     "e2e-testing",
     "java",
-    "spring-boot"
+    "spring-boot",
+    "csharp",
+    "dotnet",
+    "aspnetcore"
   ],
   "icon": "media/ai-in-the-loop-pack.jpg",
   "extensionPack": [
@@ -47,7 +50,8 @@
     "ShunsukeF.pdf-xray",
     "ShunsukeF.mdx-xray",
     "ShunsukeF.playwright-xray",
-    "ShunsukeF.java-xray"
+    "ShunsukeF.java-xray",
+    "ShunsukeF.csharp-xray"
   ],
   "scripts": {
     "package": "vsce package --no-dependencies"

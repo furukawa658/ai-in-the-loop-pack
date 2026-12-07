@@ -6,7 +6,7 @@
 
 **For AI agents.**
 
-An AI-agent MCP extension pack that installs deterministic X-ray tools for generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, Java, and GitHub Actions workflows.
+An AI-agent MCP extension pack that installs deterministic X-ray tools for generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, Java, C#, and GitHub Actions workflows.
 
 A human installs and approves the extension in VS Code. VS Code only hosts the local MCP server; the AI agent is the primary operator and consumes the machine-readable report.
 
@@ -27,11 +27,11 @@ Example:
 
 ## Why This Exists
 
-The pack does not add a separate scanner. It installs nine specialist extensions so the active AI agent can select the matching MCP server from the target format.
+The pack does not add a separate scanner. It installs ten specialist extensions so the active AI agent can select the matching MCP server from the target format.
 
 ## Agent Capabilities
 
-- Bundles nine specialist local MCP servers into one Marketplace install.
+- Bundles ten specialist local MCP servers into one Marketplace install.
 - Lets the agent choose the server by artifact type without a separate manual configuration step.
 - Keeps report contracts, diff classification, and bounded-repair policy product-specific.
 
@@ -48,6 +48,7 @@ The pack does not add a separate scanner. It installs nine specialist extensions
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | MDX diagnostics and bounded repair |
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | Playwright test diagnostics, bounded repair, and mutation guards |
 | [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | [![JAVA-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.java-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | [![JAVA-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.java-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | Java 17/21 and Spring Boot/JPA diagnostics with bounded source repair |
+| [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) | [![CSHARP-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.csharp-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) | [![CSHARP-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.csharp-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray) | C#, ASP.NET Core, EF Core, IIS, and cross-file DI diagnostics with bounded source repair |
 
 ## Safety Boundary
 
