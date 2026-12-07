@@ -4,20 +4,22 @@
 
 # PLAYWRIGHT-X-RAY
 
-Playwrightのテストコードを編集する開発者とAIエージェント向けに、ブラウザーを起動せず、JavaScript・TypeScriptのE2Eテストを不安定・脆弱・検証不足にするソース上のパターンを検出する。
+**AIエージェント向け。**
 
-検出結果はVS Codeの問題パネル、CLI、MCPから受け取れる。自動修正は、意図を一意に解釈でき、assertionを減らさない決定的な置換だけへ限定する。
+PLAYWRIGHT-X-RAYは、JavaScript・TypeScriptのPlaywright testを生成・編集するAIエージェント向けのMCP scannerと限定repair engineである。ブラウザーを起動せず、flaky wait、脆弱なlocator、await漏れ、弱いassertion、自己修復時の回帰を検出する。
+
+人間が行うのはVS Codeへの拡張インストールと利用承認である。VS Codeはlocal MCP serverを登録するhostで、主な操作者はmachine-readable reportを消費するAIエージェントである。
 
 - [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray)
 - [English README](README.md)
 - [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 - [ソース](https://github.com/furukawa658/ai-in-the-loop-pack)
 
-## クイックスタート
+## エージェント向けクイックスタート
 
-1. `ext install ShunsukeF.playwright-xray` でインストールする。
-2. `*.spec.ts`、`*.test.ts`、または対応するJavaScript・TSXファイルを開く。
-3. **PLAYWRIGHT-X-RAY: Scan Active Test File** を実行し、**問題**とQuick Fixを確認する。
+1. `ShunsukeF.playwright-xray`をインストールし、MCP server利用を承認する。
+2. AIエージェントへ`playwright-xray.local`を検出させ、対象testへ`pwx_scan`を実行させる。
+3. reportが許可する`pwx_repair`だけを適用し、再scanとdiffを行う。assertionを維持できない変更または実行時knowledgeが必要な指摘では、evidenceを返して停止する。
 
 ## 検査ルール
 

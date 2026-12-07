@@ -1,63 +1,67 @@
 [![VS Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.doc-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray)
-[![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.doc-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray)
+[![インストール数](https://vsmarketplacebadges.dev/installs/ShunsukeF.doc-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
 # DOC-X-RAY
 
-VS Code利用者とAIエージェントは、見出し、リンク、表、relationship、元textを書き換えずMarkdownとDOCXの構造を検証する必要がある。
+**AIエージェント向け。**
 
-DOC-X-RAYは読み取り専用でスキャンし、document、block、section、paragraph、table、header、footer、image、relationshipの安定した根拠をVS Code、CLI、MCPへ返す。DOCXのZIP/XML scanは同梱するRust/WebAssembly coreで処理し、Markdown、VS Code、CLI、MCP、report layerはTypeScriptのままとする。
+AIエージェントへMarkdown・DOCXの構造、block、relationship、番号、link、header、footer、imageの確定的evidenceを返すMCP scannerである。
 
-10,000 paragraphのproduction benchmarkはmedian 37.923 ms、p95 46.817 ms、peak RSS 156,164 KBであり、TypeScriptによる調査baselineから35.2%、48.7%、51.6%削減した。optimized WASM coreは145,763 byte、0.2.0のpackage済みVSIXは約314 KBである。
+人間が行うのはVS Codeへの拡張インストールと利用承認である。VS Codeはlocal MCP serverを登録するhostにすぎず、主な操作者はmachine-readable reportを消費するAIエージェントである。
 
-## クイックスタート
+## エージェント向けクイックスタート
 
-1. インストールする: `ext install ShunsukeF.doc-xray`。
-2. VS CodeでMarkdownまたは`.docx`を開く。
-3. **DOC-X-RAY: Scan Active Document** を実行し、**問題**を確認する。元資料の変更後は保存済みレポートを比較する。
+1. `ShunsukeF.doc-xray`をインストールし、MCP server利用を承認する。
+2. AIエージェントへ登録済みlocal stdio MCP serverを検出させる。
+3. エージェントに対象のscan、reportに従った限定修正、再scanを実行させ、人間承認または元source再生成が必要ならevidence付きで停止させる。
+
+指示例:
+
+> 対象を生成または編集した後、対応するDOC-X-RAY MCP scanを実行する。確定的に許可された変更だけを適用し、再scanしてreportを比較する。未解消または自動化できない指摘はevidenceとして返す。
 
 - [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray)
 - [English README](README.md)
-- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | [ソース](https://github.com/furukawa658/ai-in-the-loop-pack)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+- [ソース](https://github.com/furukawa658/ai-in-the-loop-pack)
 
-## 検出対象
+## AI向けである理由
 
-- heading levelのjump。
-- 明示IDまたは生成IDの重複。
-- 存在しないlocal anchor link。
-- GFM tableのdelimiterおよびrow column count不一致。
-- DOCXのbroken relationshipとinvalid numbering reference。
-- 各findingのsource identityとline evidence。
+AIエージェントはdocument、blockの安定ID、位置、rule evidenceを利用する。textの書換えやDOCX archiveの変更は行わない。未対応format、size上限、archive制限に達した場合は意味を推測せず停止する。
 
-code fence、external link、未対応document formatはMarkdown構造として解析しない。
+## AIエージェント向け機能
 
-## VS Codeコマンド
+- heading level jump、明示・生成heading ID重複を検出する。
+- local anchor切れ、GFM table delimiter不正、row column count不一致を検出する。
+- DOCXのrelationship、numbering、header、footer、image、section、table、paragraphを検査する。
+- 信頼済みparse前にsize等の上限超過を拒否し、安定したline・source evidenceを返す。
 
-- `DOC-X-RAY: Scan Active Document`
-- `DOC-X-RAY: Scan Workspace`
-- `DOC-X-RAY: Copy AI Report`
-- `DOC-X-RAY: Save AI Report`
+## エージェントの入力と出力
 
-findingはVS Code Problemsへ表示する。extensionは保存後のMarkdown・DOCXをscanし、local stdio MCP serverを自動認識する。
+- 入力: Markdown, `.docx`。
+- tool: `docx_scan`, `docx_scan_workspace`, and `docx_diff_scans`。
+- 出力: ID、元資料位置、重大度、evidence、修正可否、停止条件を含む構造化finding。
+- 検証: 修正前reportを保存し、許可された操作だけを実行し、再scanしてreportを比較する。
 
-## CLI
+## CLI代替
+
+AIが動かす自動処理では、build済みまたは拡張機能内のCLIも利用できる。machine-readable JSONを、scan、修正、再scan、diffの同じloopへ渡す。
 
 ```powershell
-node dist/cli.cjs scan .\guide.md
-node dist/cli.cjs scan .\guide.md --max-bytes 5242880
-node dist/cli.cjs diff .\before.json .\after.json
+node dist/cli.cjs scan <target>
+node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
 ```
 
-MCP toolは`docx_scan`、`docx_scan_workspace`、`docx_diff_scans`。
+subcommandとrepair入力は拡張ごとに異なる。MCP toolをAIエージェントの正規interfaceとする。
 
-## 安全性
+## 安全境界
 
-scanはread-onlyである。Markdownの書換え、DOCX変更、semantic推定、browser描画、text変更は行わない。byte、entry、展開size、entityの設定上限を超えた入力は信頼済みparse前に拒否する。
+- scanとstatic analysisはlocalで実行する。
+- read-only scanは元成果物を変更しない。
+- repair対応toolは明示した確定的方針だけを適用する。
+- 未対応、曖昧、古いreport、範囲外、未検証の変更では停止する。
+- 構造意図を推測できない場合は、元documentまたはgeneratorで再生成する。
 
-## Source
-
-[ai-in-the-loop-pack](https://github.com/furukawa658/ai-in-the-loop-pack)
-
-## License
+## ライセンス
 
 Apache License 2.0。

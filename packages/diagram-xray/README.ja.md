@@ -1,116 +1,67 @@
-[![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray)
-[![Visual Studio Marketplace Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![VS Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray)
+[![インストール数](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
 # DIAGRAM-X-RAY
 
-VS Code利用者とAIエージェントは、描画やレビューの前にMermaidの構文リスク、重複ノードID、過密なflow、SVGの文字境界・ラベル重なりを検出する必要がある。
+**AIエージェント向け。**
 
-DIAGRAM-X-RAYはVS Code、CLI、MCPから確定的な検出結果を返す。対応するMermaidソースだけを対象限定で修正できる。
+AIエージェントへMermaid・SVGのsyntax、ID、flow、text boundary、label衝突のevidenceを返し、限定修正するMCP engineである。
 
-## クイックスタート
+人間が行うのはVS Codeへの拡張インストールと利用承認である。VS Codeはlocal MCP serverを登録するhostにすぎず、主な操作者はmachine-readable reportを消費するAIエージェントである。
 
-1. インストールする: `ext install ShunsukeF.diagram-xray`。
-2. VS CodeでMermaid、Markdown、SVGソースを開く。
-3. **DIAGRAM-X-RAY: Scan Active Diagram** を実行し、**問題**を確認する。利用可能なMermaidの限定修正後は再スキャンする。
+## エージェント向けクイックスタート
+
+1. `ShunsukeF.diagram-xray`をインストールし、MCP server利用を承認する。
+2. AIエージェントへ登録済みlocal stdio MCP serverを検出させる。
+3. エージェントに対象のscan、reportに従った限定修正、再scanを実行させ、人間承認または元source再生成が必要ならevidence付きで停止させる。
+
+指示例:
+
+> 対象を生成または編集した後、対応するDIAGRAM-X-RAY MCP scanを実行する。確定的に許可された変更だけを適用し、再scanしてreportを比較する。未解消または自動化できない指摘はevidenceとして返す。
 
 - [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray)
 - [English README](README.md)
-- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | [ソース](https://github.com/furukawa658/ai-in-the-loop-pack)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+- [ソース](https://github.com/furukawa658/ai-in-the-loop-pack)
 
-## DIAGRAM-X-RAYを使う理由
+## AI向けである理由
 
-AIエージェントは、一見正しい図のソースへ、未クォートの`User / Admin`ラベル、重複ノードID、誤った矢印、過密な`LR`フロー、viewBox外のSVGラベル、重なる文字を含める場合がある。生成処理が完了しても、文書レビューが遅れる原因になる。
+AIエージェントが修正できるのは、確定的なMermaid label quoteと対応するarrow・declaration正規化だけである。重複ID、曖昧なrelation、SVG座標は人間承認または元source再生成へ戻し、再scanで状態を判定する。
 
-DIAGRAM-X-RAYは、生成と検証を次のループでつなぐ。
+## AIエージェント向け機能
 
-```text
-AIエージェントがMermaidまたはSVGを生成・編集する
-                  |
-                  v
-DIAGRAM-X-RAYスキャン -> 問題パネルと構造化結果
-                  |
-                  v
-AIエージェントが限定修正を適用する、または元ソースを再生成する
-                  |
-                  v
-DIAGRAM-X-RAY再スキャン -> 解消・残存・回帰を分類する
-```
+- quoteが必要なMermaid label、重複node ID、過密LR flow、誤arrow、旧graph宣言を検出する。
+- viewBox外のSVG textと、推定範囲が重なるlabelを検出する。
+- 対象Mermaid labelと、対応するarrow・declaration正規化だけを修正する。
+- ID参照とSVG座標はrelationshipやgeometryを捏造せず元sourceで修正する。
 
-## AIエージェントと開発者向けの機能
+## エージェントの入力と出力
 
-- **VS Code診断:** アクティブな図またはワークスペースをスキャンし、問題パネルで検出結果を確認する。
-- **構造化MCP結果:** 対応するVS CodeのAIクライアントは、同梱のローカルstdio MCPサーバーから安定ID、位置、根拠、ルール別の結果を受け取れる。
-- **CLI・CI/CD検査:** JSONレポートを保存し、自動パイプラインで修正前後を比較できる。
-- **対象を限定した修正:** Mermaidの対象ラベルをクォートし、対応する矢印や宣言を正規化する。ID参照とSVG座標は人間確認または元ソース再生成へ戻す。
-- **ローカルで確定的な解析:** MermaidとSVGをブラウザー描画や外部送信なしでスキャンする。
+- 入力: Mermaid, Markdown, `.svg`。
+- tool: `diagramx_scan`, `diagramx_repair`, `diagramx_scan_workspace`, and `diagramx_diff_scans`。
+- 出力: ID、元資料位置、重大度、evidence、修正可否、停止条件を含む構造化finding。
+- 検証: 修正前reportを保存し、許可された操作だけを実行し、再scanしてreportを比較する。
 
-## AIエージェントの操作例
+## CLI代替
 
-Copilot Agent Modeで次のように依頼する。
-
-> アーキテクチャ図を生成した後に`diagramx_scan`を実行し、DIAGRAM-X-RAYの限定修正だけを適用して再検査してください。人間確認が必要な指摘は変更せず報告してください。
-
-次のVS Codeコマンドを利用できる。
-
-- `DIAGRAM-X-RAY: Scan Active Diagram`
-- `DIAGRAM-X-RAY: Scan Workspace`
-- `DIAGRAM-X-RAY: Apply Bounded Repairs`
-- `DIAGRAM-X-RAY: Copy AI Report`
-- `DIAGRAM-X-RAY: Save AI Report`
-
-`diagramXray.autoScanOnSave`は既定で有効である。
-
-## 対応ルール
-
-| ルール | 重大度 | 検出内容 | 限定修正 |
-| --- | --- | --- | --- |
-| `DIAG-001` | Error | クォートが必要なMermaidラベル | 対象ラベルだけをクォートする |
-| `DIAG-002` | Warning | 1つの図にある重複ノードID | 人間確認し、ID参照を推測しない |
-| `DIAG-003` | Warning | はみ出す可能性がある過密な`LR`フローチャート | 人間確認する |
-| `DIAG-004` | Error / Info | 誤った矢印、レガシー`graph`宣言 | 対応する矢印と宣言を正規化する |
-| `DIAG-005` | Error | viewBox外へ出ると推定されるSVG文字 | 人間確認または元ソース再生成へ戻す |
-| `DIAG-006` | Warning | 推定範囲が重なるSVGラベル | 人間確認または元ソース再生成へ戻す |
-
-## MCP連携
-
-拡張機能をインストールすると、対応するVS Codeクライアントへローカルstdio MCPサーバーを登録する。次のツールを提供する。
-
-- `diagramx_scan`
-- `diagramx_repair`
-- `diagramx_scan_workspace`
-- `diagramx_diff_scans`
-
-独立したMCPクライアントでは、拡張機能に同梱されたサーバーを起動できる。`diagramx_repair`はMermaid・Markdownソースだけへ使い、SVGのレイアウト指摘は元ソースで修正する。
-
-## CLI
-
-ビルド済みリポジトリから実行する。
+AIが動かす自動処理では、build済みまたは拡張機能内のCLIも利用できる。machine-readable JSONを、scan、修正、再scan、diffの同じloopへ渡す。
 
 ```powershell
-node dist/cli.cjs scan .\architecture.mmd
-node dist/cli.cjs repair .\architecture.mmd
-node dist/cli.cjs scan .\diagram.svg --json report.json --fail-on-error
-node dist/cli.cjs diff .\before.json .\after.json --fail-on-regressed
+node dist/cli.cjs scan <target>
+node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
 ```
 
-## 想定する利用場面
+subcommandとrepair入力は拡張ごとに異なる。MCP toolをAIエージェントの正規interfaceとする。
 
-- AIが生成したMermaidを設計書・運用文書へ埋め込む前に検証する。
-- 複雑なフローチャートで、重複IDと問題になり得るラベルを描画前に検出する。
-- ブラウザーを開かず、生成SVGの文字境界とラベル重なりを確認する。
-- MCP対応AIエージェントに限定した元ソース修正と再検査を実行させる。
-- マージや文書納品の前に生成した図を検証する。
+## 安全境界
 
-## 安全性と制限
+- scanとstatic analysisはlocalで実行する。
+- read-only scanは元成果物を変更しない。
+- repair対応toolは明示した確定的方針だけを適用する。
+- 未対応、曖昧、古いreport、範囲外、未検証の変更では停止する。
+- 構造意図を推測できない場合は、元documentまたはgeneratorで再生成する。
 
-- スキャン時に図のソースを外部へ送信せず、ブラウザーで描画しない。
-- Mermaidの修正は、確定的なラベルクォートと対応する矢印・宣言正規化だけに限定する。
-- ノードID、関係先、SVG座標を推測で作成・変更しない。
-- SVGの文字境界は保存済みジオメトリとフォント仮定に基づく推定であり、最終レンダリングでの画素単位確認には最終表示環境を使う。
+## ライセンス
 
-## AI-IN-THE-LOOP PACK
-
-[AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)は、AIが生成した非コード成果物を確定的に検証する拡張機能群である。
-
-不具合報告と機能要望は[GitHub Issues](https://github.com/furukawa658/ai-in-the-loop-pack/issues)へ起票する。
+Apache License 2.0。
