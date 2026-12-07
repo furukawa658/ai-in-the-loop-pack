@@ -29,7 +29,7 @@ readline.createInterface({ input: process.stdin, terminal: false }).on("line", a
   let request: Request; try { request = JSON.parse(line) as Request; } catch { return; }
   if (request.id === undefined || request.id === null) return;
   try {
-    if (request.method === "initialize") { send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "pdf-xray", version: "0.1.2" } } }); return; }
+    if (request.method === "initialize") { send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "pdf-xray", version: "0.1.3" } } }); return; }
     if (request.method === "tools/list") { send({ jsonrpc: "2.0", id: request.id, result: { tools: definitions() } }); return; }
     if (request.method === "tools/call") { const params = request.params ?? {}; const result = await call(String(params.name ?? ""), (params.arguments ?? {}) as Record<string, unknown>); send({ jsonrpc: "2.0", id: request.id, result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] } }); return; }
     send({ jsonrpc: "2.0", id: request.id, error: { code: -32601, message: `Method not found: ${request.method}` } });

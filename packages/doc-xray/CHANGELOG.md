@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 - 2026-12-07
+
+- Reframed the Marketplace README and package metadata around AI-agent MCP use, and synchronized the MCP server version with the package version.
+
 ## 0.2.0
 
 - Move DOCX ZIP/XML extraction into a bundled Rust/WebAssembly core while retaining Markdown, VS Code, CLI, MCP, and reporting in TypeScript.

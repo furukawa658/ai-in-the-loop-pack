@@ -4,59 +4,63 @@
 
 # DOC-X-RAY
 
-VS Code users and AI agents need to validate Markdown and DOCX structure without rewriting headings, links, tables, relationships, or source text.
+**For AI agents.**
 
-DOC-X-RAY performs read-only scans and returns stable document, block, section, paragraph, table, header, footer, image, and relationship evidence through VS Code, CLI, and MCP. DOCX ZIP/XML scanning runs in a bundled Rust/WebAssembly core; Markdown and the VS Code, CLI, MCP, and report layers remain TypeScript.
+An AI-agent MCP scanner for deterministic Markdown and DOCX structure, block, relationship, numbering, link, header, footer, and image evidence.
 
-The 10,000-paragraph production benchmark records 37.923 ms median, 46.817 ms p95, and 156,164 KB peak RSS: 35.2%, 48.7%, and 51.6% below the TypeScript investigation baseline. The optimized WASM core is 145,763 bytes, and the packaged 0.2.0 VSIX is about 314 KB.
+A human installs and approves the extension in VS Code. VS Code only hosts the local MCP server; the AI agent is the primary operator and consumes the machine-readable report.
 
-## Quick Start
+## Agent Quick Start
 
-1. Install it: `ext install ShunsukeF.doc-xray`.
-2. Open a Markdown or `.docx` file in VS Code.
-3. Run **DOC-X-RAY: Scan Active Document**, review **Problems**, and compare saved reports after source changes.
+1. Install `ShunsukeF.doc-xray` and approve its MCP server.
+2. Let the active AI agent discover the contributed local stdio server.
+3. Ask the agent to scan the target, follow the report's repair policy, rescan, and stop with evidence when approval or source regeneration is required.
+
+Example:
+
+> Generate or edit the target, run the matching DOC-X-RAY MCP scan, apply only deterministic allowed changes, rescan, compare the reports, and return unresolved or non-automatable findings as evidence.
 
 - [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray)
 - [Japanese README](README.ja.md)
-- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+- [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
 
-## Detects
+## Why This Exists
 
-- Heading level jumps.
-- Duplicate explicit or generated heading IDs.
-- Broken local anchor links.
-- Malformed GFM table delimiters and row column counts.
-- Broken DOCX relationships and invalid numbering references.
-- Source identity and line evidence for each finding.
+The agent consumes stable document and block identities, locations, and rule evidence without rewriting text or mutating the DOCX archive. It stops on unsupported formats or configured size and archive limits instead of guessing at document semantics.
 
-Code fences, external links, and unsupported document formats are not parsed as Markdown structure.
+## Agent Capabilities
 
-## VS Code Commands
+- Detect heading-level jumps and duplicate explicit or generated heading IDs.
+- Detect broken local anchors, malformed GFM table delimiters, and row column-count mismatches.
+- Inspect DOCX relationships, invalid numbering references, headers, footers, images, sections, tables, and paragraphs.
+- Reject over-limit inputs before trusted parsing and return stable line and source evidence.
 
-- `DOC-X-RAY: Scan Active Document`
-- `DOC-X-RAY: Scan Workspace`
-- `DOC-X-RAY: Copy AI Report`
-- `DOC-X-RAY: Save AI Report`
+## Agent Inputs and Outputs
 
-Findings appear in VS Code Problems. The extension scans saved Markdown and DOCX files and discovers its local stdio MCP server automatically.
+- Input: Markdown, `.docx`.
+- Tools: `docx_scan`, `docx_scan_workspace`, and `docx_diff_scans`.
+- Output: structured findings with IDs, source locations, severity, evidence, repair eligibility, and stop conditions.
+- Verification: save the before report, apply only the allowed action, rescan, and compare the reports.
 
-## CLI
+## CLI Fallback
+
+AI-operated automation can invoke the packaged CLI from a build or extension directory. Use the machine-readable JSON output as input to the same scan, correction, rescan, and diff loop.
 
 ```powershell
-node dist/cli.cjs scan .\guide.md
-node dist/cli.cjs scan .\guide.md --max-bytes 5242880
-node dist/cli.cjs diff .\before.json .\after.json
+node dist/cli.cjs scan <target>
+node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
 ```
 
-MCP tools: `docx_scan`, `docx_scan_workspace`, and `docx_diff_scans`.
+CLI subcommands and repair inputs are extension-specific. The MCP tools listed above are the authoritative agent interface.
 
-## Safety
+## Safety Boundary
 
-Scanning is read-only. It does not rewrite Markdown, mutate DOCX, infer semantics, render browser output, or modify text. Inputs and DOCX archives above configured byte, entry, expansion, or entity limits are rejected before trusted parsing.
-
-## Source
-
-[ai-in-the-loop-pack](https://github.com/furukawa658/ai-in-the-loop-pack)
+- Scanning and static analysis stay local.
+- Read-only scans do not mutate the source artifact.
+- A repair-capable tool applies only its explicit deterministic policy.
+- Unsupported, ambiguous, stale, out-of-range, or unverified changes stop the loop.
+- Regeneration belongs to the source document or generator when structural intent cannot be inferred.
 
 ## License
 

@@ -4,87 +4,63 @@
 
 # PIPE-X-RAY
 
-VS Code users and CI maintainers need to detect unsafe expressions, permissions, dependencies, paths, caches, and runtime lifecycle defects in GitHub Actions before a workflow runs.
+**For AI agents.**
 
-PIPE-X-RAY performs local static analysis and exposes stable workflow, job, step, dependency, SARIF, and MCP evidence without executing the workflow.
+An AI-agent MCP static analyzer for GitHub Actions workflow security, dependencies, permissions, paths, caches, runtime controls, and job impact.
 
-## Quick Start
+A human installs and approves the extension in VS Code. VS Code only hosts the local MCP server; the AI agent is the primary operator and consumes the machine-readable report.
 
-1. Install it: `ext install ShunsukeF.pipe-xray`.
-2. Open a GitHub Actions `.yml` or `.yaml` file in VS Code.
-3. Run **PIPE-X-RAY: Scan Active Workflow**, review **Problems**, and rescan after any selected Quick Fix.
+## Agent Quick Start
+
+1. Install `ShunsukeF.pipe-xray` and approve its MCP server.
+2. Let the active AI agent discover the contributed local stdio server.
+3. Ask the agent to scan the target, follow the report's repair policy, rescan, and stop with evidence when approval or source regeneration is required.
+
+Example:
+
+> Generate or edit the target, run the matching PIPE-X-RAY MCP scan, apply only deterministic allowed changes, rescan, compare the reports, and return unresolved or non-automatable findings as evidence.
 
 - [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray)
 - [Japanese README](README.ja.md)
-- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) | [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+- [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
 
-![PIPE-X-RAY Problems and workflow graph](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/pipe-xray/media/pipe-xray-overview.png)
+## Why This Exists
 
-## Detects
+The agent receives exact YAML locations, rule IDs, CWE and attack-path context where available, dependency traces, SARIF-compatible data, and minimum-remediation evidence. Scanning never executes a workflow, contacts GitHub Actions, or resolves secrets.
 
-- Script injection from untrusted event expressions used directly in `run` (`PIPEX-SEC-001`).
-- Untrusted pull request checkout in `pull_request_target` workflows (`PIPEX-SEC-002`).
-- Broad `secrets: inherit` (`PIPEX-SEC-003`) and direct secret interpolation (`PIPEX-SEC-005`).
-- Self-hosted runner exposure in externally triggerable workflows (`PIPEX-SEC-004`).
-- Deprecated runner images and obsolete official Action majors (`PIPEX-OPS-001`).
-- Invalid `needs`, DAG cycles, unpinned actions, `write-all` permissions, broken local paths, unsafe cache keys, and missing timeouts.
+## Agent Capabilities
 
-## VS Code
+- Detect script injection, pull_request_target checkout risk, secrets inheritance and interpolation, self-hosted exposure, obsolete runtimes, and unpinned actions.
+- Check needs errors, DAG cycles, write-all permissions, local paths, cache keys, and missing timeouts.
+- Return exact YAML locations, SARIF-compatible output, rule explanation, CWE or attack-path context, and dependency traces.
+- Scan or diff without workflow execution, network access, secret resolution, or YAML mutation.
 
-- Scan the active workflow or the complete workspace.
-- See findings at their exact YAML line and column in Problems.
-- Apply explicit Quick Fix actions for missing timeouts, `write-all`, and deprecated runners.
-- Show the workflow dependency graph.
-- Copy an AI remediation report with constraints, locations, evidence, and CWE metadata.
-- Copy an MCP server configuration for VS Code, Claude Desktop, or another stdio MCP client.
+## Agent Inputs and Outputs
 
-Commands:
+- Input: GitHub Actions `.yml`, `.yaml`.
+- Tools: `pipex_scan`, `pipex_scan_workspace`, `pipex_diff_scans`, `pipex_explain_rule`, and `pipex_trace_dependency`.
+- Output: structured findings with IDs, source locations, severity, evidence, repair eligibility, and stop conditions.
+- Verification: save the before report, apply only the allowed action, rescan, and compare the reports.
 
-- `PIPE-X-RAY: Scan Active Workflow`
-- `PIPE-X-RAY: Scan Workspace`
-- `PIPE-X-RAY: Show Workflow Graph`
-- `PIPE-X-RAY: Copy AI Report`
-- `PIPE-X-RAY: Save AI Report`
-- `PIPE-X-RAY: Copy MCP Configuration`
+## CLI Fallback
 
-Suppress one rule on the next step or list specific IDs:
-
-```yaml
-# pipexray-ignore: PIPEX-SEC-001
-- run: echo "${{ github.event.issue.title }}"
-```
-
-Configure rule activation and severity in `.pipexray.yml`:
-
-```yaml
-rules:
-  PIPEX-SEC-001:
-    severity: error
-  PIPEX-SEC-004: false
-```
-
-## CLI
+AI-operated automation can invoke the packaged CLI from a build or extension directory. Use the machine-readable JSON output as input to the same scan, correction, rescan, and diff loop.
 
 ```powershell
-node dist/cli.cjs scan .\.github\workflows\ci.yml --workspace .
-node dist/cli.cjs scan .\.github\workflows\ci.yml --workspace . --format sarif --json report.sarif
-node dist/cli.cjs diff .\before.json .\after.json --fail-on-regressed
+node dist/cli.cjs scan <target>
+node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
 ```
 
-MCP tools:
+CLI subcommands and repair inputs are extension-specific. The MCP tools listed above are the authoritative agent interface.
 
-- `pipex_scan` and `pipex_scan_workspace` scan workflows without network access.
-- `pipex_diff_scans` compares saved reports.
-- `pipex_explain_rule` explains a rule, attack path, CWE, and minimum remediation.
-- `pipex_trace_dependency` returns only the upstream and downstream jobs for a target job.
+## Safety Boundary
 
-## Safety
-
-PIPE-X-RAY performs local static analysis only. It does not execute workflows, contact GitHub Actions, resolve secrets, migrate providers, or mutate YAML during a scan. Quick Fixes only change YAML after the user explicitly selects them. Malformed and oversized YAML is rejected without changing the source file.
-
-## Source
-
-[ai-in-the-loop-pack](https://github.com/furukawa658/ai-in-the-loop-pack)
+- Scanning and static analysis stay local.
+- Read-only scans do not mutate the source artifact.
+- A repair-capable tool applies only its explicit deterministic policy.
+- Unsupported, ambiguous, stale, out-of-range, or unverified changes stop the loop.
+- Regeneration belongs to the source document or generator when structural intent cannot be inferred.
 
 ## License
 
