@@ -11,9 +11,9 @@
     "node": ">=22.5.0"
   },
   "scripts": {
-    "build": "npm run build --workspace @ai-in-the-loop/xray-core && npm run build --workspace slidex-ray && npm run build --workspace sheet-xray && npm run build --workspace doc-xray && npm run build --workspace pipe-xray && npm run build --workspace diagram-xray && npm run build --workspace pdf-xray && npm run build --workspace mdx-xray && npm run build --workspace playwright-xray",
-    "check": "npm run build --workspace @ai-in-the-loop/xray-core && npm run check --workspace @ai-in-the-loop/xray-core && npm run check --workspace slidex-ray && npm run check --workspace sheet-xray && npm run check --workspace doc-xray && npm run check --workspace pipe-xray && npm run check --workspace diagram-xray && npm run check --workspace pdf-xray && npm run check --workspace mdx-xray && npm run check --workspace playwright-xray",
-    "test": "npm run build --workspace @ai-in-the-loop/xray-core && npm run test --workspace @ai-in-the-loop/xray-core && npm run test --workspace slidex-ray && npm run test --workspace sheet-xray && npm run test --workspace doc-xray && npm run test --workspace pipe-xray && npm run test --workspace diagram-xray && npm run test --workspace pdf-xray && npm run test --workspace mdx-xray && npm run test --workspace playwright-xray && node test/hardening.mjs",
+    "build": "npm run build --workspace @ai-in-the-loop/xray-core && npm run build --workspace slidex-ray && npm run build --workspace sheet-xray && npm run build --workspace doc-xray && npm run build --workspace pipe-xray && npm run build --workspace diagram-xray && npm run build --workspace pdf-xray && npm run build --workspace mdx-xray && npm run build --workspace playwright-xray && npm run build --workspace java-xray",
+    "check": "npm run build --workspace @ai-in-the-loop/xray-core && npm run check --workspace @ai-in-the-loop/xray-core && npm run check --workspace slidex-ray && npm run check --workspace sheet-xray && npm run check --workspace doc-xray && npm run check --workspace pipe-xray && npm run check --workspace diagram-xray && npm run check --workspace pdf-xray && npm run check --workspace mdx-xray && npm run check --workspace playwright-xray && npm run check --workspace java-xray",
+    "test": "npm run build --workspace @ai-in-the-loop/xray-core && npm run test --workspace @ai-in-the-loop/xray-core && npm run test --workspace slidex-ray && npm run test --workspace sheet-xray && npm run test --workspace doc-xray && npm run test --workspace pipe-xray && npm run test --workspace diagram-xray && npm run test --workspace pdf-xray && npm run test --workspace mdx-xray && npm run test --workspace playwright-xray && npm run test --workspace java-xray && node test/hardening.mjs",
     "package:slidex-ray": "npm --prefix packages/slidex-ray run package",
     "package:sheet-xray": "npm run package --workspace sheet-xray",
     "package:doc-xray": "npm run package --workspace doc-xray",
@@ -21,6 +21,7 @@
     "package:diagram-xray": "npm run package --workspace diagram-xray",
     "package:pdf-xray": "npm run package --workspace pdf-xray",
     "package:mdx-xray": "npm run package --workspace mdx-xray",
+    "package:java-xray": "npm run package --workspace java-xray",
     "package:playwright-xray": "npm run package --workspace playwright-xray",
     "package:extension-pack": "npm run package --workspace ai-in-the-loop-pack"
   }

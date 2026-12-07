@@ -91,6 +91,13 @@ jobs:
         run: |
           VSIX_FILE=$(find packages/playwright-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/playwright-xray/test/package-content.mjs "$VSIX_FILE"
+      - name: Package JAVA-X-RAY
+        run: npm run package --workspace java-xray
+      - name: Verify JAVA-X-RAY VSIX contents
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/java-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/java-xray/test/package-content.mjs "$VSIX_FILE"
       - name: Package AI-IN-THE-LOOP PACK
         run: npm run package --workspace ai-in-the-loop-pack
       - name: Verify Extension Pack VSIX contents
@@ -110,5 +117,6 @@ jobs:
             packages/pdf-xray/*.vsix
             packages/mdx-xray/*.vsix
             packages/playwright-xray/*.vsix
+            packages/java-xray/*.vsix
             packages/extension-pack/*.vsix
           if-no-files-found: error
