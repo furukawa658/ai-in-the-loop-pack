@@ -1,8 +1,8 @@
 {
   "name": "ai-in-the-loop-pack",
   "displayName": "AI-IN-THE-LOOP PACK: AI Linter for Generated Artifacts",
-  "description": "AI-agent linter and MCP extension pack for generated Office files, PDFs, Mermaid/SVG diagrams, MDX, Markdown, and GitHub Actions workflows.",
-  "version": "0.6.0",
+  "description": "MCP extension pack for AI agents that generate and verify Office files, PDFs, diagrams, MDX, Playwright tests, and GitHub Actions.",
+  "version": "0.7.0",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "repository": {
@@ -31,7 +31,9 @@
     "mdx",
     "jsx",
     "github-actions",
-    "self-healing"
+    "self-healing",
+    "playwright",
+    "e2e-testing"
   ],
   "icon": "media/ai-in-the-loop-pack.jpg",
   "extensionPack": [
@@ -41,7 +43,8 @@
     "ShunsukeF.pipe-xray",
     "ShunsukeF.diagram-xray",
     "ShunsukeF.pdf-xray",
-    "ShunsukeF.mdx-xray"
+    "ShunsukeF.mdx-xray",
+    "ShunsukeF.playwright-xray"
   ],
   "scripts": {
     "package": "vsce package --no-dependencies"
