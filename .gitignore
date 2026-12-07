@@ -7,3 +7,4 @@ dist-ts/
 .DS_Store
 .vscode-test/
 coverage/
+target/

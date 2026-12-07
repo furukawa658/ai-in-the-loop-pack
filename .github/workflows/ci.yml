@@ -98,6 +98,20 @@ jobs:
         run: |
           VSIX_FILE=$(find packages/java-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/java-xray/test/package-content.mjs "$VSIX_FILE"
+      - name: Package CSHARP-X-RAY
+        run: npm run package --workspace csharp-xray-analyzer
+      - name: Verify CSHARP-X-RAY VSIX contents
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/csharp-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/csharp-xray/test/package-content.mjs "$VSIX_FILE"
+      - name: Package UI-X-RAY
+        run: npm run package --workspace ui-xray
+      - name: Verify UI-X-RAY VSIX contents
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/ui-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/ui-xray/test/package-content.mjs "$VSIX_FILE"
       - name: Package AI-IN-THE-LOOP PACK
         run: npm run package --workspace ai-in-the-loop-pack
       - name: Verify Extension Pack VSIX contents
@@ -118,5 +132,7 @@ jobs:
             packages/mdx-xray/*.vsix
             packages/playwright-xray/*.vsix
             packages/java-xray/*.vsix
+            packages/csharp-xray/*.vsix
+            packages/ui-xray/*.vsix
             packages/extension-pack/*.vsix
           if-no-files-found: error

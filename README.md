@@ -6,14 +6,14 @@
 
 **For AI agents that generate, edit, and verify code and non-code artifacts in VS Code.**
 
-AI-IN-THE-LOOP PACK is an MCP tool suite for AI agents. It converts generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, Java, C# source, and GitHub Actions workflows into deterministic, machine-readable evidence that an agent can scan, compare, and act on without relying on a rendered preview.
+AI-IN-THE-LOOP PACK is an MCP tool suite for AI agents. It converts generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, Java, C# source, Windows/browser UI state, and GitHub Actions workflows into deterministic, machine-readable evidence that an agent can scan, compare, and act on without relying on a rendered preview.
 
 A human installs the extension pack and approves its use. After that, the AI agent is the primary operator.
 
 ## Agent Quick Start
 
 1. Install and approve `ShunsukeF.ai-in-the-loop-pack` in VS Code.
-2. Let the agent discover the local stdio MCP servers contributed by the ten bundled extensions.
+2. Let the agent discover the local stdio MCP servers contributed by the eleven bundled extensions.
 3. Ask the agent to scan the target, consume the structured report, apply only an allowed correction, and rescan until the stop condition is met.
 
 Example:
@@ -52,6 +52,7 @@ Each report exposes stable IDs, locations, severity, rule-specific evidence, and
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | Playwright `*.spec.*`, `*.test.*` | `pwx_scan`, `pwx_repair`, `pwx_scan_workspace`, `pwx_diff_scans` |
 | [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | `.java` | `javax_scan`, `javax_repair`, `javax_scan_workspace`, `javax_diff_scans`, `javax_explain_rule` |
 | [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer) | `.cs`, `.csproj`, `web.config` | `csx_scan`, `csx_repair`, `csx_scan_project`, `csx_inspect_structure`, `csx_diff_scans` |
+| [UI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | Windows UI Automation and CDP browser UI | `ui_scan`, `ui_act` |
 
 ## What The Agent Receives
 
@@ -80,7 +81,8 @@ packages/
   playwright-xray/ # Playwright test diagnostics and bounded repair
   java-xray/       # Java 17/21 and Spring Boot/JPA diagnostics
   csharp-xray/     # C#, ASP.NET Core, EF Core, and IIS diagnostics
-  extension-pack/  # Marketplace bundle for all ten extensions
+  ui-xray/         # Windows UIA and browser CDP scan/action/diff
+  extension-pack/  # Marketplace bundle for all eleven extensions
 ```
 
 ## Development

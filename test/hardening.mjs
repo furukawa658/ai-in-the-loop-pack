@@ -72,6 +72,18 @@ for (const product of products) {
   assert.match(scannerSource, /schemaVersion:\s*"1\.0\.0"/, `${product.directory}: ScanResult schema version`);
 }
 
+const uiRoot = path.join(root, "packages", "ui-xray");
+const uiManifest = JSON.parse(await readFile(path.join(uiRoot, "package.json"), "utf8"));
+assert.equal(uiManifest.version, "0.1.0", "ui-xray: version");
+assert.equal(uiManifest.publisher, "ShunsukeF", "ui-xray: publisher");
+assert.equal(uiManifest.extensionKind?.[0], "workspace", "ui-xray: extension kind");
+assert.equal(uiManifest.capabilities?.untrustedWorkspaces?.supported, false, "ui-xray: untrusted workspace boundary");
+assert.ok(uiManifest.contributes?.languageModelTools?.some((tool) => tool.name === "ui_scan"), "ui-xray: ui_scan tool");
+assert.ok(uiManifest.contributes?.languageModelTools?.some((tool) => tool.name === "ui_act"), "ui-xray: ui_act tool");
+assert.ok(uiManifest.contributes?.mcpServerDefinitionProviders?.some((provider) => provider.id === "ui-xray.local"), "ui-xray: MCP provider");
+assert.ok(existsSync(path.join(uiRoot, "bin", "win32-x64", "ui-xray.exe")), "ui-xray: Windows binary");
+assert.ok(existsSync(path.join(uiRoot, "test", "transport.mjs")), "ui-xray: transport test");
+
 const lifecycleSource = await readFile(path.join(root, "packages", "xray-core", "src", "lifecycle.ts"), "utf8");
 const slidePatchSource = await readFile(path.join(root, "packages", "slidex-ray", "src", "patch.ts"), "utf8");
 assert.match(lifecycleSource, /runPatchLifecycle/, "shared patch lifecycle export");
@@ -80,13 +92,13 @@ assert.match(slidePatchSource, /runPatchLifecycle/, "SLIDEX-RAY shared lifecycle
 const packRoot = path.join(root, "packages", "extension-pack");
 const pack = JSON.parse(await readFile(path.join(packRoot, "package.json"), "utf8"));
 assert.equal(pack.version, "0.8.0", "Pack version");
-assert.deepEqual(pack.extensionPack, products.map((product) => product.id), "Pack install graph");
+assert.deepEqual(pack.extensionPack, [...products.map((product) => product.id), "ShunsukeF.ui-xray"], "Pack install graph");
 assert.equal(new Set(pack.extensionPack).size, pack.extensionPack.length, "Pack member duplicates");
 assert.ok(existsSync(path.join(packRoot, "test", "package-content.mjs")), "Pack package-content test");
 
 console.log(JSON.stringify({
   status: "passed",
-  products: products.map(({ directory, version }) => ({ directory, version })),
+  products: [...products.map(({ directory, version }) => ({ directory, version })), { directory: "ui-xray", version: uiManifest.version }],
   packVersion: pack.version,
   packMembers: pack.extensionPack
 }, null, 2));

@@ -1,0 +1,9 @@
+**/*
+!package.json
+!README.md
+!README.ja.md
+!copilot-instructions.md
+!LICENSE.txt
+!media/**
+!dist/**
+!bin/**

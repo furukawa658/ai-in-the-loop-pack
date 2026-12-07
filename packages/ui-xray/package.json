@@ -1,0 +1,120 @@
+{
+  "name": "ui-xray",
+  "displayName": "UI-X-RAY",
+  "description": "Deterministic UI scanner and actor for Windows applications and CDP-enabled browsers.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack/tree/main/packages/ui-xray#readme",
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": ["AI", "Testing"],
+  "keywords": ["ui-automation", "ui-testing", "accessibility", "cdp", "mcp", "copilot", "ai-agent", "windows", "set-of-mark"],
+  "icon": "media/ui-xray.jpg",
+  "main": "./dist/extension.cjs",
+  "bin": {
+    "ui-xray": "./dist/cli.cjs"
+  },
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onMcpServerDefinitionProvider:ui-xray.local",
+    "onCommand:uiXray.scanWindow",
+    "onCommand:uiXray.scanCdp"
+  ],
+  "contributes": {
+    "commands": [
+      { "command": "uiXray.scanWindow", "title": "UI-X-RAY: Scan Windows Window" },
+      { "command": "uiXray.scanCdp", "title": "UI-X-RAY: Scan Browser via CDP" },
+      { "command": "uiXray.copyAiReport", "title": "UI-X-RAY: Copy Latest AI Report" }
+    ],
+    "mcpServerDefinitionProviders": [
+      { "id": "ui-xray.local", "label": "UI-X-RAY local UI scanner and actor" }
+    ],
+    "languageModelTools": [
+      {
+        "name": "ui_scan",
+        "tags": ["ui", "automation", "testing", "windows", "cdp"],
+        "toolReferenceName": "ui_scan",
+        "displayName": "UI-X-RAY: Scan Window or Browser UI",
+        "modelDescription": "Scan a Windows application through UI Automation or a browser through Chrome DevTools Protocol into a compact UI tree with stable element IDs, bounds, state, and optional Set-of-Mark image.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mode": { "type": "string", "enum": ["uia", "cdp"] },
+            "windowTitle": { "type": "string" },
+            "processName": { "type": "string" },
+            "cdpEndpoint": { "type": "string", "default": "http://127.0.0.1:9222" },
+            "urlSubstr": { "type": "string" },
+            "withSomImage": { "type": "boolean", "default": false }
+          }
+        }
+      },
+      {
+        "name": "ui_act",
+        "tags": ["ui", "automation", "testing", "windows", "cdp"],
+        "toolReferenceName": "ui_act",
+        "displayName": "UI-X-RAY: Act and Return UI Diff",
+        "modelDescription": "Execute click, double-click, focus, or text input on an ID from the latest ui_scan, then return only the deterministic UI state diff.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "required": ["id", "action"],
+          "properties": {
+            "id": { "type": "integer" },
+            "action": { "type": "string", "enum": ["click", "double_click", "type", "focus"] },
+            "text": { "type": "string" },
+            "waitMs": { "type": "integer", "default": 120, "minimum": 0 }
+          }
+        }
+      }
+    ],
+    "configuration": {
+      "title": "UI-X-RAY",
+      "properties": {
+        "uiXray.cdpEndpoint": {
+          "type": "string",
+          "default": "http://127.0.0.1:9222",
+          "description": "Default Chrome DevTools Protocol HTTP endpoint."
+        },
+        "uiXray.actionWaitMs": {
+          "type": "number",
+          "default": 120,
+          "minimum": 0,
+          "description": "Delay before rescanning after ui_act."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit && node scripts/check-native.mjs",
+    "test": "tsc -p tsconfig.json && node --test dist-ts/test/*.test.js && npm run build && node test/transport.mjs",
+    "test:native": "node scripts/test-native.mjs",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@ai-in-the-loop/xray-core": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0"
+  }
+}
