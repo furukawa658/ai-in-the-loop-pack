@@ -1,0 +1,104 @@
+[![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray)
+[![Visual Studio Marketplace Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+# PLAYWRIGHT-X-RAY
+
+For developers and AI agents editing Playwright test files, PLAYWRIGHT-X-RAY detects source patterns that make JavaScript and TypeScript E2E tests flaky, weak, or difficult to maintain without launching a browser.
+
+It returns deterministic findings through VS Code Problems, CLI, and MCP. Automatic repair is limited to source transformations whose intent is mechanically unambiguous and assertion-preserving.
+
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray)
+- [Japanese README](README.ja.md)
+- [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
+- [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
+
+## Quick Start
+
+1. Install it: `ext install ShunsukeF.playwright-xray`.
+2. Open a `*.spec.ts`, `*.test.ts`, or JavaScript/TSX equivalent.
+3. Run **PLAYWRIGHT-X-RAY: Scan Active Test File**, review **Problems**, and use a listed Quick Fix or **Apply Safe Repairs**.
+
+## Rules
+
+| Rule | Severity | Detects | Bounded repair |
+| --- | --- | --- | --- |
+| `PW-001` | Error | `waitForTimeout(...)` | Guidance only |
+| `PW-002` | Warning | Brittle CSS, XPath, generated class selectors, or raw semantic selectors | Converts recognized `data-testid`, placeholder, alt, title, role/text, and text-engine selectors |
+| `PW-003` | Error | Missing `await` on common Playwright actions and web-first assertions | Inserts `await` |
+| `PW-004` | Error | Non-retrying checks such as `expect(await locator.isVisible()).toBe(true)` | Converts to supported web-first assertions |
+| `PW-005` | Warning | Legacy `$`, `$$`, `$eval`, or `$$eval` APIs | Converts simple `$()` calls to `locator()` |
+| `PW-006` | Error | `test.skip`, `test.only`, or `test.fixme` | Removes the modifier |
+| `PW-007` | Error | Tautological assertions or a test block with no assertion | Human or agent edit |
+| `PW-008` | Warning | `waitForLoadState('networkidle')` | Human or agent edit |
+| `PW-009` | Warning | Excess direct locator and DOM actions inside a spec file | Human or agent extraction to a Page Object |
+| `PW-010` | Error / Warning | Unawaited soft assertions or action-before-`waitForResponse` races | Inserts `await` where safe |
+| `PW-011` | Warning | Explicit timeouts above the configured threshold | Human or agent edit |
+
+## Mutation Guard
+
+Repair compares the original and candidate source before writing. It rejects a candidate when it detects:
+
+- fewer `test` calls,
+- fewer `expect` or `expect.soft` assertions,
+- more `skip`, `only`, or `fixme` calls,
+- more `waitForTimeout` calls,
+- timeout inflation above the configured limit.
+
+Rejected repairs leave the source unchanged. The resulting JSON reports the before/after metrics and violation messages.
+
+## VS Code
+
+The extension contributes these commands:
+
+- `PLAYWRIGHT-X-RAY: Scan Active Test File`
+- `PLAYWRIGHT-X-RAY: Scan Workspace`
+- `PLAYWRIGHT-X-RAY: Apply Safe Repairs`
+- `PLAYWRIGHT-X-RAY: Copy AI Report`
+- `PLAYWRIGHT-X-RAY: Save AI Report`
+- `PLAYWRIGHT-X-RAY: Copy MCP Configuration`
+
+Save-time scanning is enabled by default for Playwright spec and test files. Quick Fixes are offered only for findings with a deterministic source patch.
+
+## MCP integration
+
+The extension registers a local stdio MCP server with compatible VS Code clients. It exposes:
+
+- `pwx_scan`
+- `pwx_repair`
+- `pwx_scan_workspace`
+- `pwx_diff_scans`
+
+Standalone MCP clients can use **Copy MCP Configuration** to obtain the server command. MCP stdout contains JSON-RPC responses only.
+
+## CLI
+
+From a built repository checkout:
+
+```powershell
+node dist/cli.cjs scan .\tests
+node dist/cli.cjs scan .\tests\login.spec.ts --json .\report.json --fail-on-error
+node dist/cli.cjs repair .\tests\login.spec.ts
+node dist/cli.cjs diff .\before.json .\after.json --fail-on-regressed
+```
+
+## Configuration
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `playwrightXray.autoScanOnSave` | `true` | Scan changed Playwright spec and test files |
+| `playwrightXray.maxBytes` | `2097152` | Reject source files larger than this byte limit |
+| `playwrightXray.maxDirectLocatorsInSpec` | `3` | PW-009 direct locator/action threshold |
+| `playwrightXray.maxAllowedTimeoutMs` | `10000` | PW-011 explicit timeout threshold |
+
+## Safety and limitations
+
+- Scanning is local and does not launch Playwright, a browser, a test runner, or an external service.
+- The scanner does not resolve application state, runtime selectors, accessibility roles, or Playwright configuration semantics.
+- Automatic repair does not rewrite arbitrary CSS selectors into semantic locators because the intended accessible name cannot be inferred safely.
+- The extension requires VS Code `^1.102.0` and is not enabled in untrusted workspaces.
+- Static checks complement, but do not replace, Playwright test execution, trace review, or accessibility review.
+
+## Part of AI-IN-THE-LOOP PACK
+
+[AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) installs the X-ray extensions together. Report bugs and request features in [GitHub Issues](https://github.com/furukawa658/ai-in-the-loop-pack/issues).

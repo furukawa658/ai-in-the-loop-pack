@@ -4,9 +4,9 @@
 
 # AI-IN-THE-LOOP PACK
 
-VS Code利用者とAIエージェントは、生成処理が完了しても残る可能性があるプレゼンテーション、表計算、文書、PDF、図、MDX、Java、GitHub Actionsの不具合を検証する必要がある。
+VS Code利用者とAIエージェントは、生成処理が完了しても残る可能性があるプレゼンテーション、表計算、文書、PDF、図、MDX、Playwrightテスト、Java、GitHub Actionsの不具合を検証する必要がある。
 
-8つのX-ray拡張をまとめて導入し、確定的なスキャン、構造化された検出結果、対象を限定した修正フローを使い、再スキャンで修正を確認できる。
+9つのX-ray拡張をまとめて導入し、確定的なスキャン、構造化された検出結果、対象を限定した修正フローを使い、再スキャンで修正を確認できる。
 
 ## クイックスタート
 
@@ -29,6 +29,7 @@ VS Code利用者とAIエージェントは、生成処理が完了しても残�
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) |
+| [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) |
 | [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | [![JAVA-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.java-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | [![JAVA-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.java-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) |
 
 ## 0.7系の収録内容
@@ -36,8 +37,9 @@ VS Code利用者とAIエージェントは、生成処理が完了しても残�
 - **PDF-X-RAY:** フォント埋め込み、文字境界、白紙ページ、ローカルリンク、メタデータ、画像の実効DPIを検証する。白紙ページとメタデータを限定修復し、ワークスペーススキャンとレポート差分を実行できる。
 - **DIAGRAM-X-RAY:** Mermaidのラベル、ノードID、フロー方向、SVGの文字境界、ラベル重なりを検証する。Mermaidソースを限定修復し、ワークスペーススキャンとレポート差分を実行できる。
 - **MDX-X-RAY:** MDXのコンパイル、JSX境界、Frontmatter、Import、見出し、リンク、コードフェンスを検証する。MDX-002の空行挿入を限定修復し、レポート差分を実行できる。
+- **PLAYWRIGHT-X-RAY:** JavaScript・TypeScriptのPlaywrightテストを対象に、flaky wait、脆弱なlocator、await漏れ、弱いassertion、自己修復時の改悪を検出する。assertionを維持する限定source修正を適用する。
 - **JAVA-X-RAY:** Java 17/21、Spring Boot 3、JPAのresource、exception、transaction、並行処理、Optional、SQL、architectureの欠陥を検出する。定義済み3種類の限定source修正を適用できる。
-- **8拡張機能の完全構成:** Packを1回インストールすると、SLIDEX-RAY、SHEET-X-RAY、DOC-X-RAY、PIPE-X-RAY、PDF-X-RAY、DIAGRAM-X-RAY、MDX-X-RAY、JAVA-X-RAYがまとめて導入される。
+- **9拡張機能の完全構成:** Packを1回インストールすると、この表にあるすべてのX-ray拡張が導入される。
 
 ## このパックを使う理由
 
@@ -67,7 +69,7 @@ X-ray再スキャン -> 解消・残存・回帰を分類する
 
 ## 収録拡張機能
 
-このパックをインストールすると、次の8拡張機能がまとめて導入される。
+このパックをインストールすると、次の9拡張機能がまとめて導入される。
 
 | 拡張機能 | 対象形式 | 主な検証内容 |
 | --- | --- | --- |
@@ -78,6 +80,7 @@ X-ray再スキャン -> 解消・残存・回帰を分類する
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `.pdf` | フォント埋め込み、文字境界、白紙ページ、ローカルリンク、メタデータ、画像の実効DPIを検証する。白紙ページとメタデータを限定修復する。 |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | `.mmd`、`.mermaid`、`.md`、`.svg` | Mermaidラベル・ID、過密フロー、SVG文字境界、ラベル重なりを検証する。Mermaidソースを限定修復する。 |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `.mdx` | コンパイル、JSX境界、Frontmatter、Import、コンポーネント、見出し、リンク、コードフェンスを検証する。MDX-002の空行挿入を限定修復する。 |
+| [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | `*.spec.*`、`*.test.*` | flaky wait、脆弱なlocator、await漏れ、弱いassertion、自己修復時の改悪を検出する。assertionを維持する限定source修正を適用する。 |
 | [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | `.java` | resource lifetime、例外context、Spring/JPAのtransaction・N+1、可変singleton、Optional、動的SQL、layer/package driftを検出する。限定source修正を適用する。 |
 
 ## AIエージェントと開発者向けの機能
@@ -101,6 +104,7 @@ VS Codeでは、インストール済み拡張機能がローカルstdio MCPサ�
 - PDF-X-RAY: PDFスキャン、限定修復、ワークスペーススキャン、レポート差分
 - DIAGRAM-X-RAY: Mermaid・SVGスキャン、限定ソース修復、ワークスペーススキャン、レポート差分
 - MDX-X-RAY: MDXスキャン、空行の限定修復、ワークスペーススキャン、レポート差分
+- PLAYWRIGHT-X-RAY: Playwrightテストスキャン、限定source修正、ワークスペーススキャン、改悪防止、レポート差分
 - JAVA-X-RAY: Java source scan、限定修復、package cycleを含むworkspace scan、report差分、rule説明
 
 ## 想定する利用場面

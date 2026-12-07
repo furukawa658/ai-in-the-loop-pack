@@ -13,6 +13,7 @@ const products = [
   { directory: "diagram-xray", id: "ShunsukeF.diagram-xray", mcp: "diagram-xray.local", version: "0.1.2" },
   { directory: "pdf-xray", id: "ShunsukeF.pdf-xray", mcp: "pdf-xray.local", version: "0.1.2" },
   { directory: "mdx-xray", id: "ShunsukeF.mdx-xray", mcp: "mdx-xray.local", version: "0.1.0" },
+  { directory: "playwright-xray", id: "ShunsukeF.playwright-xray", mcp: "playwright-xray.local", version: "0.1.0" },
   { directory: "java-xray", id: "ShunsukeF.java-xray", mcp: "java-xray.local", version: "0.1.0" }
 ];
 

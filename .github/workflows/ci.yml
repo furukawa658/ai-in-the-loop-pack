@@ -84,6 +84,13 @@ jobs:
         run: |
           VSIX_FILE=$(find packages/mdx-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/mdx-xray/test/package-content.mjs "$VSIX_FILE"
+      - name: Package PLAYWRIGHT-X-RAY
+        run: npm run package --workspace playwright-xray
+      - name: Verify PLAYWRIGHT-X-RAY VSIX contents
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/playwright-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/playwright-xray/test/package-content.mjs "$VSIX_FILE"
       - name: Package JAVA-X-RAY
         run: npm run package --workspace java-xray
       - name: Verify JAVA-X-RAY VSIX contents
@@ -109,6 +116,7 @@ jobs:
             packages/diagram-xray/*.vsix
             packages/pdf-xray/*.vsix
             packages/mdx-xray/*.vsix
+            packages/playwright-xray/*.vsix
             packages/java-xray/*.vsix
             packages/extension-pack/*.vsix
           if-no-files-found: error
