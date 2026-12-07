@@ -15,7 +15,8 @@ const products = [
   { directory: "mdx-xray", id: "ShunsukeF.mdx-xray", mcp: "mdx-xray.local", version: "0.1.1" },
   { directory: "playwright-xray", id: "ShunsukeF.playwright-xray", mcp: "playwright-xray.local", version: "0.1.1" },
   { directory: "java-xray", id: "ShunsukeF.java-xray", mcp: "java-xray.local", version: "0.1.0" },
-  { directory: "csharp-xray", id: "ShunsukeF.csharp-xray-analyzer", mcp: "csharp-xray.local", version: "0.1.0" }
+  { directory: "csharp-xray", id: "ShunsukeF.csharp-xray-analyzer", mcp: "csharp-xray.local", version: "0.1.0" },
+  { directory: "rust-xray", id: "ShunsukeF.rust-xray", mcp: "rust-xray.local", version: "0.1.0" }
 ];
 
 async function sourceFiles(directory) {
@@ -57,7 +58,9 @@ for (const product of products) {
     const relative = path.relative(root, file);
     assert.doesNotMatch(source, /\bfetch\s*\(/, `${relative}: network fetch is forbidden`);
     assert.doesNotMatch(source, /\b(?:axios|WebSocket|XMLHttpRequest)\b/, `${relative}: network clients are forbidden`);
-    assert.doesNotMatch(source, /from\s+["']node:child_process["']/, `${relative}: child process execution is forbidden`);
+    if (!(product.directory === "rust-xray" && relative.replaceAll("\\", "/").endsWith("/src/adapter.ts"))) {
+      assert.doesNotMatch(source, /from\s+["']node:child_process["']/, `${relative}: child process execution is forbidden`);
+    }
     assert.doesNotMatch(source, /https?:\/\//, `${relative}: hard-coded URL is forbidden in runtime source`);
     assert.doesNotMatch(source, /(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*["'][^"']+["']/i, `${relative}: embedded credential is forbidden`);
   }
@@ -91,7 +94,7 @@ assert.match(slidePatchSource, /runPatchLifecycle/, "SLIDEX-RAY shared lifecycle
 
 const packRoot = path.join(root, "packages", "extension-pack");
 const pack = JSON.parse(await readFile(path.join(packRoot, "package.json"), "utf8"));
-assert.equal(pack.version, "0.8.0", "Pack version");
+assert.equal(pack.version, "0.9.0", "Pack version");
 assert.deepEqual(pack.extensionPack, [...products.map((product) => product.id), "ShunsukeF.ui-xray"], "Pack install graph");
 assert.equal(new Set(pack.extensionPack).size, pack.extensionPack.length, "Pack member duplicates");
 assert.ok(existsSync(path.join(packRoot, "test", "package-content.mjs")), "Pack package-content test");

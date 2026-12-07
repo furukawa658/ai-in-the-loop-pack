@@ -105,6 +105,13 @@ jobs:
         run: |
           VSIX_FILE=$(find packages/csharp-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/csharp-xray/test/package-content.mjs "$VSIX_FILE"
+      - name: Package RUST-X-RAY
+        run: npm run package --workspace rust-xray
+      - name: Verify RUST-X-RAY VSIX contents
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/rust-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/rust-xray/test/package-content.mjs "$VSIX_FILE"
       - name: Package UI-X-RAY
         run: npm run package --workspace ui-xray
       - name: Verify UI-X-RAY VSIX contents
@@ -133,6 +140,7 @@ jobs:
             packages/playwright-xray/*.vsix
             packages/java-xray/*.vsix
             packages/csharp-xray/*.vsix
+            packages/rust-xray/*.vsix
             packages/ui-xray/*.vsix
             packages/extension-pack/*.vsix
           if-no-files-found: error
