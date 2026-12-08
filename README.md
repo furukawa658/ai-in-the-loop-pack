@@ -13,7 +13,7 @@ A human installs the extension pack and approves its use. After that, the AI age
 ## Agent Quick Start
 
 1. Install and approve `ShunsukeF.ai-in-the-loop-pack` in VS Code.
-2. Let the agent discover the local stdio MCP servers contributed by the fourteen bundled extensions.
+2. Let the agent discover the local stdio MCP servers contributed by the fifteen bundled extensions.
 3. Ask the agent to scan the target, consume the structured report, apply only an allowed correction, and rescan until the stop condition is met.
 
 Example:
@@ -56,6 +56,7 @@ Each report exposes stable IDs, locations, severity, rule-specific evidence, and
 | [OPENAPI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | OpenAPI 3.1 YAML / JSON | `openapi_scan`, `openapi_heal`, `openapi_scan_project`, `openapi_check_drift`, `openapi_probe`, `openapi_slice` |
 | [UI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | Windows UI Automation and CDP browser UI | `ui_scan`, `ui_act` |
 | [ZOD-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | TypeScript Zod schemas | `zod_scan`, `zod_heal`, `zod_preview`, `zod_fuzz`, `zod_compile_llm_schema`, `zod_slice` |
+| [MOCK-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mock-xray) | OpenAPI, Zod, C# DTO schemas and `*.fixtures.json` | `generate_edge_fixtures`, `audit_test_data`, `heal_test_fixtures`, `start_edge_mock_server`, `stop_edge_mock_server` |
 
 ## What The Agent Receives
 
@@ -87,7 +88,7 @@ packages/
   rust-xray/       # Rust AST diagnostics and guarded repairs
   openapi-xray/    # OpenAPI 3.1, contract drift, and bounded repair
   ui-xray/         # Windows UIA and browser CDP scan/action/diff
-  extension-pack/  # Marketplace bundle for all fourteen extensions
+  extension-pack/  # Marketplace bundle for all fifteen extensions
 ```
 
 ## Development

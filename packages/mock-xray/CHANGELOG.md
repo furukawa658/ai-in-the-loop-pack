@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.1.0
+
+- Add deterministic edge-case fixture generation (`MOCK-001` through `MOCK-010`) from OpenAPI 3.x, Zod, and C# DTO schemas.
+- Add JSON and `node:sqlite` fixture export.
+- Add happy-path bias scanner (`MOCK-AUDIT-001` through `008`) and non-destructive self-healing.
+- Add snapshot diff and chaos mock HTTP server (`X-Mock-Profile`, `X-Mock-Case`, `X-Mock-Latency`, `X-Mock-Flaky`).
+- Add CLI, stdio MCP server, and VS Code diagnostics with automatic MCP registration.
+- Add this extension to AI-IN-THE-LOOP PACK.

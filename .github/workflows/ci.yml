@@ -119,6 +119,13 @@ jobs:
         run: |
           VSIX_FILE=$(find packages/openapi-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/openapi-xray/test/package-content.mjs "$VSIX_FILE"
+      - name: Package MOCK-X-RAY
+        run: npm run package --workspace mock-xray
+      - name: Verify MOCK-X-RAY VSIX contents
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/mock-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/mock-xray/test/package-content.mjs "$VSIX_FILE"
       - name: Package UI-X-RAY
         run: npm run package --workspace ui-xray
       - name: Verify UI-X-RAY VSIX contents
@@ -142,6 +149,7 @@ jobs:
             packages/doc-xray/*.vsix
             packages/pipe-xray/*.vsix
             packages/openapi-xray/*.vsix
+            packages/mock-xray/*.vsix
             packages/diagram-xray/*.vsix
             packages/pdf-xray/*.vsix
             packages/mdx-xray/*.vsix
