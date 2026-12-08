@@ -22,7 +22,7 @@ import {
 } from "./patch.js";
 import { scanPptx } from "./scanner.js";
 
-const VERSION = "0.5.0";
+
 const DEFAULT_MARGIN: SafeMargin = { left: 0.05, right: 0.05, top: 0.06, bottom: 0.07 };
 const DEFAULT_MAX_ANOMALIES = 30;
 
@@ -394,7 +394,7 @@ input.on("line", async (line: string) => {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "slidex-ray", version: VERSION },
+          serverInfo: { name: "slidex-ray", version: "0.5.0" },
           instructions: INSTRUCTIONS
         }
       });
