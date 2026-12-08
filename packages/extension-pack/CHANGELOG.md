@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0 - 2026-12-08
+
+- Added OPENAPI-X-RAY 0.1.0 to the Marketplace Extension Pack install graph.
+- Updated the bundled product count, README coverage, keywords, and package verification to fourteen extensions.
+
 ## 0.9.2 - 2026-12-08
 
 - Added ZOD-X-RAY to the Marketplace Extension Pack install graph.

@@ -58,10 +58,10 @@ const manifestEntry = names.find((name) => name.toLowerCase() === "extension/pac
 const manifest = JSON.parse(strFromU8(files[manifestEntry]));
 assert.equal(manifest.name, "ai-in-the-loop-pack");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.9.2");
-assert.equal(manifest.extensionPack.length, 13);
+assert.equal(manifest.version, "0.10.0");
+assert.equal(manifest.extensionPack.length, 14);
 assert.equal(new Set(manifest.extensionPack).size, manifest.extensionPack.length, "Duplicate extension IDs are not allowed");
-assert.deepEqual(manifest.extensionPack, ["ShunsukeF.slidex-ray", "ShunsukeF.sheet-xray", "ShunsukeF.doc-xray", "ShunsukeF.pipe-xray", "ShunsukeF.diagram-xray", "ShunsukeF.pdf-xray", "ShunsukeF.mdx-xray", "ShunsukeF.playwright-xray", "ShunsukeF.java-xray", "ShunsukeF.csharp-xray-analyzer", "ShunsukeF.rust-xray", "ShunsukeF.ui-xray", "ShunsukeF.zod-xray"]);
+assert.deepEqual(manifest.extensionPack, ["ShunsukeF.slidex-ray", "ShunsukeF.sheet-xray", "ShunsukeF.doc-xray", "ShunsukeF.pipe-xray", "ShunsukeF.diagram-xray", "ShunsukeF.pdf-xray", "ShunsukeF.mdx-xray", "ShunsukeF.playwright-xray", "ShunsukeF.java-xray", "ShunsukeF.csharp-xray-analyzer", "ShunsukeF.rust-xray", "ShunsukeF.openapi-xray", "ShunsukeF.ui-xray", "ShunsukeF.zod-xray"]);
 assert.ok(manifest.extensionPack.every((id) => id.startsWith("ShunsukeF.")), "Pack members must use the expected publisher");
 
 for (const readmeName of ["extension/readme.md", "extension/readme.ja.md"]) {
@@ -79,6 +79,7 @@ for (const readmeName of ["extension/readme.md", "extension/readme.ja.md"]) {
     "JAVA-X-RAY",
     "CSHARP-X-RAY",
     "RUST-X-RAY",
+    "OPENAPI-X-RAY",
     "UI-X-RAY",
     "ZOD-X-RAY"
   ]) {
