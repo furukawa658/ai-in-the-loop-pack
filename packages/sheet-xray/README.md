@@ -2,6 +2,10 @@
 [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.sheet-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
+![SHEET-X-RAY feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/sheet-xray/media/readme/sheet-xray-demo.gif)
+
+SHEET-X-RAY exposes spreadsheet references, formulas, merges, and layout risks.
+
 # SHEET-X-RAY
 
 **For AI agents.**

@@ -2,7 +2,7 @@
   "name": "slidex-ray",
   "displayName": "SLIDEX-RAY",
   "description": "AI-agent MCP scanner and bounded repair engine for PowerPoint PPTX geometry, group layout, and typography.",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "type": "module",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3 - 2026-12-08
+
+- Added a feature spotlight GIF to the Marketplace README first view.
+
 ## 0.2.2 - 2026-12-07
 
 - Integrate Mermaid fence diagnostics into Markdown scans through shared X-RAY rules.

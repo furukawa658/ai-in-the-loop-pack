@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 - 2026-12-07
+
+- Added a feature spotlight GIF to the Marketplace README first view.
+
 ## 0.2.1 - 2026-12-07
 
 - Reframed the Marketplace README and package metadata around AI-agent MCP use, and synchronized the MCP server version with the package version.

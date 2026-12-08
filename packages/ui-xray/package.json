@@ -2,7 +2,7 @@
   "name": "ui-xray",
   "displayName": "UI-X-RAY",
   "description": "Deterministic UI scanner and actor for Windows applications and CDP-enabled browsers.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

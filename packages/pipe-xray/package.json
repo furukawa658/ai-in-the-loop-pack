@@ -2,7 +2,7 @@
   "name": "pipe-xray",
   "displayName": "PIPE-X-RAY",
   "description": "AI-agent MCP static analyzer for GitHub Actions security, dependencies, permissions, and workflow impact.",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

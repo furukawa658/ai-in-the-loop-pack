@@ -2,7 +2,7 @@
   "name": "playwright-xray",
   "displayName": "PLAYWRIGHT-X-RAY",
   "description": "AI-agent MCP scanner and bounded repair engine for flaky Playwright tests and assertion-preserving self-repair.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

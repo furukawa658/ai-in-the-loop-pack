@@ -2,6 +2,10 @@
 [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pipe-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
+![PIPE-X-RAY feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/pipe-xray/media/readme/pipe-xray-demo.gif)
+
+PIPE-X-RAY maps workflow dependencies and surfaces CI/CD security and impact risks.
+
 # PIPE-X-RAY
 
 **For AI agents.**

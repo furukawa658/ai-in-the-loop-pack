@@ -37,7 +37,7 @@ assert.ok(iconDimensions.width <= 1024 && iconDimensions.height <= 1024);
 const manifest = JSON.parse(strFromU8(files["extension/package.json"]));
 assert.equal(manifest.name, "doc-xray");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.2.2");
+assert.equal(manifest.version, "0.2.3");
 assert.equal(manifest.main, "./dist/extension.cjs");
 const wasm = files["extension/dist/native/doc-xray-native.wasm"];
 assert.ok(wasm.byteLength > 0 && wasm.byteLength <= 500_000, `Unexpected WASM size: ${wasm.byteLength}`);

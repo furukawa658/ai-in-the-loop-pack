@@ -37,7 +37,7 @@ assert.ok(iconDimensions.width <= 1024 && iconDimensions.height <= 1024);
 const manifest = JSON.parse(strFromU8(files["extension/package.json"]));
 assert.equal(manifest.name, "pipe-xray");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.2.3");
+assert.equal(manifest.version, "0.2.4");
 assert.equal(manifest.main, "./dist/extension.cjs");
 assert.ok(manifest.contributes.commands.some((item) => item.command === "pipeXray.scanActive"));
 assert.ok(manifest.contributes.commands.some((item) => item.command === "pipeXray.showWorkflowGraph"));

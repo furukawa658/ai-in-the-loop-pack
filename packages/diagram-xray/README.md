@@ -2,6 +2,10 @@
 [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
+![DIAGRAM-X-RAY feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/diagram-xray/media/readme/diagram-xray-demo.gif)
+
+DIAGRAM-X-RAY exposes silent Mermaid and SVG defects that can break or distort a diagram.
+
 # DIAGRAM-X-RAY
 
 **For AI agents.**

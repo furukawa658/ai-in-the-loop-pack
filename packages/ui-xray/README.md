@@ -2,6 +2,10 @@
 [![Visual Studio Marketplace Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ui-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.txt)
 
+![UI-X-RAY feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/ui-xray/media/readme/ui-xray-demo.gif)
+
+UI-X-RAY exposes Windows and browser UI structure for deterministic agent inspection.
+
 # UI-X-RAY
 
 UI-X-RAY gives AI agents deterministic access to Windows applications and CDP-enabled browser pages. It extracts interactive accessibility elements, keeps stable IDs, performs click/focus/type actions, and returns a compact UI state diff instead of another full screenshot.

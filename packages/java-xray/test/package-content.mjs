@@ -50,7 +50,7 @@ const manifestEntry = names.find((name) => name.toLowerCase() === "extension/pac
 const manifest = JSON.parse(strFromU8(files[manifestEntry]));
 assert.equal(manifest.name, "java-xray");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.1.0");
+assert.equal(manifest.version, "0.1.1");
 assert.ok(manifest.contributes.commands.some((item) => item.command === "javaXray.repairActive"));
 assert.ok(manifest.contributes.mcpServerDefinitionProviders.some((item) => item.id === "java-xray.local"));
 console.log(JSON.stringify({ vsixPath, entryCount: names.length, version: manifest.version, iconDimensions }, null, 2));

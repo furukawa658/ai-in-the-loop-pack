@@ -2,7 +2,7 @@
   "name": "pdf-xray",
   "displayName": "PDF-X-RAY",
   "description": "AI-agent MCP scanner and bounded repair engine for PDF fonts, pages, links, metadata, and image DPI.",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

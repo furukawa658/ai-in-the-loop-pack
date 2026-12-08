@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5 - 2026-12-08
+
+- Added a feature spotlight GIF to the Marketplace README first view.
+
 ## 0.1.4 - 2026-12-07
 
 - Share Mermaid extraction and scanning rules with Markdown-aware X-RAY tools.

@@ -1,6 +1,10 @@
 [![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.csharp-xray-analyzer.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.txt)
 
+![CSHARP-X-RAY feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/csharp-xray/media/readme/csharp-xray-analyzer-demo.gif)
+
+CSHARP-X-RAY finds runtime-prone C#, EF Core, DI, and IIS patterns before deployment.
+
 # CSHARP-X-RAY
 
 For developers and AI agents editing C#, ASP.NET Core, EF Core, and IIS applications, CSHARP-X-RAY detects source patterns that compile but can fail at request time, under load, or only after deployment.
