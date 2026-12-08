@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 - 2026-12-08
+
+- Made MCP output token-lean: `slidex_scan` returns counts and compact findings by default (76.8% smaller on the 3-slide fixture), with `detail` (summary/anomalies/full) and `maxAnomalies`; MCP JSON is compact.
+- Every scan is saved to `reportPath` so follow-up tools take paths instead of pasted reports. `slidex_scan_workspace` returns one summary row per deck.
+- Added `slidex_get_shapes` (per-slide drill-down) and `slidex_plan_patch` (safe-margin patch drafting).
+- `slidex_apply_patch` and `slidex_heal` accept inline `patches` and return a compact verification, a diff and `applyResultPath` for `slidex_rollback`.
+- Added usage instructions to the MCP initialize response.
+- Breaking for MCP clients: `slidex_scan` no longer returns the full report unless `detail=full`.
+
 ## 0.4.2 - 2026-12-07
 
 - Added a feature spotlight GIF to the Marketplace README first view.

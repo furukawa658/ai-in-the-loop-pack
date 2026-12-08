@@ -90,7 +90,8 @@ try {
     assert.equal(initialized.result.serverInfo.name, "slidex-ray");
     assert.equal(initialized.result.serverInfo.version, packageManifest.version);
     const tools = await client.request("tools/list", {});
-    for (const name of ["slidex_scan", "slidex_apply_patch", "slidex_rollback", "slidex_heal"]) {
+    assert.match(initialized.result.instructions, /slidex_scan/);
+    for (const name of ["slidex_scan", "slidex_get_shapes", "slidex_plan_patch", "slidex_apply_patch", "slidex_rollback", "slidex_heal"]) {
       assert.ok(tools.result.tools.some((tool) => tool.name === name), `Missing MCP tool ${name}`);
     }
     const scanResponse = await client.request("tools/call", {
@@ -105,10 +106,31 @@ try {
       cliResult.anomalies.map((anomaly) => anomaly.code).sort()
     );
 
+    assert.equal(mcpResult.units, undefined);
+    assert.ok(scanResponse.result.content[0].text.length < stdout.length, "summary must be smaller than the full CLI report");
+    assert.ok(!scanResponse.result.content[0].text.includes("\n"), "MCP JSON must be compact");
+
     const beforePath = path.join(fixtureDir, "before.json");
-    const afterPath = path.join(fixtureDir, "after.json");
+    const afterPath = mcpResult.reportPath;
     await writeFile(beforePath, JSON.stringify(cliResult), "utf8");
-    await writeFile(afterPath, JSON.stringify(mcpResult), "utf8");
+    const savedReport = JSON.parse(await readFile(afterPath, "utf8"));
+    assert.equal(savedReport.units.length, cliResult.units.length);
+
+    const shapesResponse = await client.request("tools/call", {
+      name: "slidex_get_shapes",
+      arguments: { reportPath: afterPath, slide: cliResult.units[0].index, limit: 1 }
+    });
+    const shapes = JSON.parse(shapesResponse.result.content[0].text);
+    assert.equal(shapes.shapes.length, 1);
+    assert.equal(shapes.shapeCount, cliResult.units[0].shapes.length);
+
+    const planResponse = await client.request("tools/call", {
+      name: "slidex_plan_patch",
+      arguments: { reportPath: afterPath }
+    });
+    const plan = JSON.parse(planResponse.result.content[0].text);
+    assert.ok(plan.plannedCount >= 1);
+    assert.ok((await readFile(plan.patchSetPath, "utf8")).includes("move_shape"));
     const diffProcess = await execFileAsync(process.execPath, [
       path.join(packageRoot, "dist", "cli.cjs"),
       "diff",
@@ -152,7 +174,7 @@ try {
 
     const mcpPatchPath = path.join(fixtureDir, "mcp-patch.json");
     const mcpSnapshotPath = path.join(fixtureDir, "mcp-snapshot.pptx");
-    await writeFile(mcpPatchPath, JSON.stringify(patchSetFor(mcpResult)), "utf8");
+    await writeFile(mcpPatchPath, JSON.stringify(patchSetFor(savedReport)), "utf8");
     const mcpApplyResponse = await client.request("tools/call", {
       name: "slidex_apply_patch",
       arguments: {
@@ -163,12 +185,12 @@ try {
     });
     const mcpApply = JSON.parse(mcpApplyResponse.result.content[0].text);
     assert.equal(mcpApply.status, "applied");
-    assert.deepEqual(Object.keys(mcpApply).sort(), Object.keys(cliApply).sort());
-    const mcpApplyPath = path.join(fixtureDir, "mcp-apply-result.json");
-    await writeFile(mcpApplyPath, JSON.stringify(mcpApply), "utf8");
+    assert.equal(mcpApply.verification.units, undefined);
+    assert.equal(mcpApply.diff.counts.regressed, 0);
+    assert.ok(mcpApply.applyResultPath);
     const mcpRollbackResponse = await client.request("tools/call", {
       name: "slidex_rollback",
-      arguments: { applyResultPath: mcpApplyPath }
+      arguments: { applyResultPath: mcpApply.applyResultPath }
     });
     const mcpRollback = JSON.parse(mcpRollbackResponse.result.content[0].text);
     assert.equal(mcpRollback.status, cliRollback.status);
@@ -219,11 +241,9 @@ try {
     });
     const mcpHeal = JSON.parse(mcpHealResponse.result.content[0].text);
     assert.equal(mcpHeal.status, "applied");
-    const mcpHealPath = path.join(fixtureDir, "mcp-heal-result.json");
-    await writeFile(mcpHealPath, JSON.stringify(mcpHeal), "utf8");
     const mcpHealRollbackResponse = await client.request("tools/call", {
       name: "slidex_rollback",
-      arguments: { applyResultPath: mcpHealPath }
+      arguments: { applyResultPath: mcpHeal.applyResultPath }
     });
     const mcpHealRollback = JSON.parse(mcpHealRollbackResponse.result.content[0].text);
     assert.equal(mcpHealRollback.status, "rolled_back");
