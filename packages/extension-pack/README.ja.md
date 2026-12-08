@@ -6,7 +6,7 @@
 
 **AIエージェント向け。**
 
-AIエージェントが生成したプレゼンテーション、表計算、文書、PDF、図、MDX、Playwrightテスト、Java source、C# source、Rust source、Windows/ブラウザUI、GitHub Actions workflowを確定的に検証するMCP拡張パックである。
+AIエージェントが生成したプレゼンテーション、表計算、文書、PDF、図、MDX、Playwrightテスト、TypeScript Zod schema、Java source、C# source、Rust source、Windows/ブラウザUI、GitHub Actions workflowを確定的に検証するMCP拡張パックである。
 
 人間が行うのはVS Codeへの拡張インストールと利用承認である。VS Codeはlocal MCP serverを登録するhostにすぎず、主な操作者はmachine-readable reportを消費するAIエージェントである。
 
@@ -27,11 +27,11 @@ AIエージェントが生成したプレゼンテーション、表計算、文
 
 ## AI向けである理由
 
-Pack自体はscannerを追加しない。対象formatに合うMCP serverをAIエージェントが選べるよう、12の専門拡張をまとめてインストールする。
+Pack自体はscannerを追加しない。対象formatに合うMCP serverをAIエージェントが選べるよう、13の専門拡張をまとめてインストールする。
 
 ## AIエージェント向け機能
 
-- 12の専門local MCP serverを1回のMarketplace installで導入する。
+- 13の専門local MCP serverを1回のMarketplace installで導入する。
 - 手動設定なしで対象format別のserverをAIエージェントへ選択させる。
 - report契約、diff分類、限定修正方針は各製品の責務へ分離する。
 
@@ -51,6 +51,7 @@ Pack自体はscannerを追加しない。対象formatに合うMCP serverをAIエ
 | [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer) | [![CSHARP-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.csharp-xray-analyzer.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer) | [![CSHARP-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.csharp-xray-analyzer.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer) | C#、ASP.NET Core、EF Core、IIS、クロスファイルDIの診断と限定source修正 |
 | [RUST-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | [![RUST-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.rust-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | [![RUST-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.rust-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | Rust AST診断とsource・Cargo.tomlの限定修正 |
 | [UI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | [![UI-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.ui-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | [![UI-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ui-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | Windows UI Automation・CDP browserのscan、action、diff |
+| [ZOD-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | [![ZOD-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.zod-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | [![ZOD-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.zod-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | TypeScript Zod schemaのscan、安全なrepair preview、strict LLM JSON Schema、確定的fuzz入力、依存slice |
 
 ## 安全境界
 

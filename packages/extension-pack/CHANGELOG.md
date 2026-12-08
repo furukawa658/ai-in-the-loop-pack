@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.2 - 2026-12-08
+
+- Added ZOD-X-RAY to the Marketplace Extension Pack install graph.
+- Updated the bundled product count, README coverage, keywords, and package verification to thirteen extensions.
+
 ## 0.9.1 - 2026-12-08
 
 - Added a feature spotlight GIF to the Marketplace README first view.

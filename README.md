@@ -6,14 +6,14 @@
 
 **For AI agents that generate, edit, and verify code and non-code artifacts in VS Code.**
 
-AI-IN-THE-LOOP PACK is an MCP tool suite for AI agents. It converts generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, Java, C#, Rust source, Windows/browser UI state, and GitHub Actions workflows into deterministic, machine-readable evidence that an agent can scan, compare, and act on without relying on a rendered preview.
+AI-IN-THE-LOOP PACK is an MCP tool suite for AI agents. It converts generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, TypeScript Zod schemas, Java, C#, Rust source, Windows/browser UI state, and GitHub Actions workflows into deterministic, machine-readable evidence that an agent can scan, compare, and act on without relying on a rendered preview.
 
 A human installs the extension pack and approves its use. After that, the AI agent is the primary operator.
 
 ## Agent Quick Start
 
 1. Install and approve `ShunsukeF.ai-in-the-loop-pack` in VS Code.
-2. Let the agent discover the local stdio MCP servers contributed by the twelve bundled extensions.
+2. Let the agent discover the local stdio MCP servers contributed by the thirteen bundled extensions.
 3. Ask the agent to scan the target, consume the structured report, apply only an allowed correction, and rescan until the stop condition is met.
 
 Example:
@@ -54,6 +54,7 @@ Each report exposes stable IDs, locations, severity, rule-specific evidence, and
 | [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer) | `.cs`, `.csproj`, `web.config` | `csx_scan`, `csx_repair`, `csx_scan_project`, `csx_inspect_structure`, `csx_diff_scans` |
 | [RUST-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | `.rs`, `Cargo.toml` | `rust_scan`, `rust_heal` |
 | [UI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | Windows UI Automation and CDP browser UI | `ui_scan`, `ui_act` |
+| [ZOD-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | TypeScript Zod schemas | `zod_scan`, `zod_heal`, `zod_preview`, `zod_fuzz`, `zod_compile_llm_schema`, `zod_slice` |
 
 ## What The Agent Receives
 
@@ -84,7 +85,7 @@ packages/
   csharp-xray/     # C#, ASP.NET Core, EF Core, and IIS diagnostics
   rust-xray/       # Rust AST diagnostics and guarded repairs
   ui-xray/         # Windows UIA and browser CDP scan/action/diff
-  extension-pack/  # Marketplace bundle for all twelve extensions
+  extension-pack/  # Marketplace bundle for all thirteen extensions
 ```
 
 ## Development
