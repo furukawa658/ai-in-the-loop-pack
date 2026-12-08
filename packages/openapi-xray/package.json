@@ -1,0 +1,113 @@
+{
+  "name": "openapi-xray",
+  "displayName": "OPENAPI-X-RAY",
+  "description": "Deterministic OpenAPI 3.1 scanner, bounded self-healer, and contract drift verifier for AI agents.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack/tree/main/packages/openapi-xray#readme",
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": [
+    "AI",
+    "Linters",
+    "Testing"
+  ],
+  "keywords": [
+    "openapi",
+    "openapi-3-1",
+    "json-schema",
+    "api-contract",
+    "yaml",
+    "json",
+    "mcp",
+    "copilot",
+    "ai-agent",
+    "static-analysis",
+    "contract-testing",
+    "self-healing"
+  ],
+  "icon": "media/openapi-xray.jpg",
+  "main": "./dist/extension.cjs",
+  "bin": {
+    "openapi-xray": "./dist/cli.cjs"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onLanguage:yaml",
+    "onLanguage:json",
+    "onLanguage:jsonc",
+    "onMcpServerDefinitionProvider:openapi-xray.local"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "openapiXray.scanActive",
+        "title": "OPENAPI-X-RAY: Scan Active Specification"
+      },
+      {
+        "command": "openapiXray.scanWorkspace",
+        "title": "OPENAPI-X-RAY: Scan Workspace"
+      },
+      {
+        "command": "openapiXray.healActive",
+        "title": "OPENAPI-X-RAY: Apply Bounded Repairs"
+      },
+      {
+        "command": "openapiXray.copyMcpConfig",
+        "title": "OPENAPI-X-RAY: Copy MCP Configuration"
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "openapi-xray.local",
+        "label": "OPENAPI-X-RAY local OpenAPI analyzer"
+      }
+    ],
+    "configuration": {
+      "title": "OPENAPI-X-RAY",
+      "properties": {
+        "openapiXray.autoScanOnSave": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Scan an OpenAPI YAML or JSON document when it is saved."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js && npm run build && node test/transport.mjs",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@ai-in-the-loop/xray-core": "0.1.0",
+    "yaml": "^2.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
+}

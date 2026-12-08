@@ -16,7 +16,8 @@ const products = [
   { directory: "playwright-xray", id: "ShunsukeF.playwright-xray", mcp: "playwright-xray.local" },
   { directory: "java-xray", id: "ShunsukeF.java-xray", mcp: "java-xray.local" },
   { directory: "csharp-xray", id: "ShunsukeF.csharp-xray-analyzer", mcp: "csharp-xray.local" },
-  { directory: "rust-xray", id: "ShunsukeF.rust-xray", mcp: "rust-xray.local" }
+  { directory: "rust-xray", id: "ShunsukeF.rust-xray", mcp: "rust-xray.local" },
+  { directory: "openapi-xray", id: "ShunsukeF.openapi-xray", mcp: "openapi-xray.local" }
 ];
 
 const productVersions = new Map();
@@ -59,7 +60,9 @@ for (const product of products) {
   for (const file of files) {
     const source = await readFile(file, "utf8");
     const relative = path.relative(root, file);
-    assert.doesNotMatch(source, /\bfetch\s*\(/, `${relative}: network fetch is forbidden`);
+    if (!(product.directory === "openapi-xray" && relative.replaceAll("\\", "/").endsWith("/src/runtime.ts"))) {
+      assert.doesNotMatch(source, /\bfetch\s*\(/, `${relative}: network fetch is forbidden`);
+    }
     assert.doesNotMatch(source, /\b(?:axios|WebSocket|XMLHttpRequest)\b/, `${relative}: network clients are forbidden`);
     if (!(product.directory === "rust-xray" && relative.replaceAll("\\", "/").endsWith("/src/adapter.ts"))) {
       assert.doesNotMatch(source, /from\s+["']node:child_process["']/, `${relative}: child process execution is forbidden`);
@@ -72,6 +75,12 @@ for (const product of products) {
     assert.equal(existsSync(path.join(packageRoot, secretName)), false, `${product.directory}: ${secretName} is forbidden`);
   }
 
+  if (product.directory === "openapi-xray") {
+    const runtimeSource = await readFile(path.join(sourceRoot, "runtime.ts"), "utf8");
+    assert.match(runtimeSource, /\["localhost", "127\.0\.0\.1", "::1"\]/, "openapi-xray: localhost-only probe boundary");
+    assert.match(runtimeSource, /redirect: "error"/, "openapi-xray: probe redirects are forbidden");
+    assert.match(runtimeSource, /AbortSignal\.timeout/, "openapi-xray: probe timeout is required");
+  }
   const mcpSource = await readFile(path.join(sourceRoot, "mcp.ts"), "utf8");
   assert.match(mcpSource, new RegExp(`version: \\"${manifest.version.replaceAll(".", "\\.")}\\"`), `${product.directory}: MCP version`);
   const scannerSource = await readFile(path.join(sourceRoot, "scanner.ts"), "utf8");
@@ -97,7 +106,7 @@ assert.match(slidePatchSource, /runPatchLifecycle/, "SLIDEX-RAY shared lifecycle
 
 const packRoot = path.join(root, "packages", "extension-pack");
 const pack = JSON.parse(await readFile(path.join(packRoot, "package.json"), "utf8"));
-assert.equal(pack.version, "0.9.2", "Pack version");
+assert.equal(pack.version, "0.10.0", "Pack version");
 assert.deepEqual(pack.extensionPack, [...products.map((product) => product.id), "ShunsukeF.ui-xray", "ShunsukeF.zod-xray"], "Pack install graph");
 assert.equal(new Set(pack.extensionPack).size, pack.extensionPack.length, "Pack member duplicates");
 assert.ok(existsSync(path.join(packRoot, "test", "package-content.mjs")), "Pack package-content test");
