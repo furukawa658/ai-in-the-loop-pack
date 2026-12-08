@@ -21,8 +21,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run check
-      - run: npm test
+      - run: npm run build --workspace @ai-in-the-loop/xray-core
+      - run: npm run check --workspace mock-xray
+      - run: npm test --workspace mock-xray
       - name: Package and verify MOCK-X-RAY VSIX
         shell: bash
         run: |
