@@ -2,7 +2,7 @@
   "name": "sheet-xray",
   "displayName": "SHEET-X-RAY",
   "description": "AI-agent MCP scanner for XLSX and CSV formulas, references, merges, visibility, and clipping evidence.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

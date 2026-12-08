@@ -2,7 +2,7 @@
   "name": "mdx-xray",
   "displayName": "MDX-X-RAY",
   "description": "AI-agent MCP scanner and bounded repair engine for MDX compile, JSX, frontmatter, import, and link defects.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

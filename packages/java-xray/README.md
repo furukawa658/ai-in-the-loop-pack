@@ -2,6 +2,10 @@
 [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.java-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
+![JAVA-X-RAY feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/java-xray/media/readme/java-xray-demo.gif)
+
+JAVA-X-RAY checks generated Java and Spring Boot code with deterministic, JDK-free rules.
+
 # JAVA-X-RAY
 
 For VS Code users and AI agents that generate or modify Java 17/21 and Spring Boot 3/JPA code, JAVA-X-RAY reports silent defects that can compile successfully and still fail under production traffic, concurrency, persistence, or architecture review.

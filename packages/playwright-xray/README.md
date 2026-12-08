@@ -2,6 +2,10 @@
 [![Visual Studio Marketplace Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
+![PLAYWRIGHT-X-RAY feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/playwright-xray/media/readme/playwright-xray-demo.gif)
+
+PLAYWRIGHT-X-RAY finds flaky test patterns and preserves assertions during bounded repair.
+
 # PLAYWRIGHT-X-RAY
 
 **For AI agents.**

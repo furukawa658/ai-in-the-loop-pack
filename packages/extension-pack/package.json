@@ -2,7 +2,7 @@
   "name": "ai-in-the-loop-pack",
   "displayName": "AI-IN-THE-LOOP PACK: AI Linter for Generated Artifacts",
   "description": "MCP extension pack for AI agents that verify Office files, PDFs, diagrams, Rust and .NET source, UI workflows, MDX, tests, and GitHub Actions.",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "repository": {

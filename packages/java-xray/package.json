@@ -2,7 +2,7 @@
   "name": "java-xray",
   "displayName": "JAVA-X-RAY",
   "description": "JDK-free Java 17/21 and Spring Boot static scanner with deterministic repairs for AI-generated code.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

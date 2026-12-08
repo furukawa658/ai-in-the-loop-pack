@@ -2,7 +2,7 @@
   "name": "diagram-xray",
   "displayName": "DIAGRAM-X-RAY",
   "description": "AI-agent MCP scanner and bounded repair engine for Mermaid and SVG structure and layout evidence.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

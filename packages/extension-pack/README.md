@@ -2,6 +2,10 @@
 [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
+![AI-IN-THE-LOOP PACK: AI Linter for Generated Artifacts feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/extension-pack/media/readme/ai-in-the-loop-pack-demo.gif)
+
+One install gives AI agents format-specific scanners for generated artifacts and source.
+
 # AI-IN-THE-LOOP PACK
 
 **For AI agents.**

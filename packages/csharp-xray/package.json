@@ -2,7 +2,7 @@
   "name": "csharp-xray-analyzer",
   "displayName": "CSHARP-X-RAY",
   "description": "Deterministic C# scanner and safe repair guard for AI-generated ASP.NET Core, EF Core, and IIS code.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

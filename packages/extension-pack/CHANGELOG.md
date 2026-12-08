@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1 - 2026-12-08
+
+- Added a feature spotlight GIF to the Marketplace README first view.
+
 ## 0.9.0 - 2026-12-07
 
 - Added RUST-X-RAY 0.1.0 to the Marketplace Extension Pack install graph.
