@@ -1,0 +1,142 @@
+{
+  "name": "rust-xray",
+  "displayName": "RUST-X-RAY",
+  "description": "Deterministic Rust AST gate and guarded repair for AI-generated code, async workflows, and FFI boundaries.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack/tree/main/packages/rust-xray#readme",
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": [
+    "AI",
+    "Programming Languages",
+    "Linters"
+  ],
+  "keywords": [
+    "rust",
+    "ast",
+    "static-analysis",
+    "mcp",
+    "copilot",
+    "ai-agent",
+    "tokio",
+    "ffi",
+    "self-healing"
+  ],
+  "icon": "media/rust-xray.jpg",
+  "main": "./dist/extension.cjs",
+  "bin": {
+    "rust-xray": "./dist/cli.cjs"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onLanguage:rust",
+    "onMcpServerDefinitionProvider:rust-xray.local"
+  ],
+  "contributes": {
+    "commands": [
+      { "command": "rustXray.scanActive", "title": "RUST-X-RAY: Scan Active File" },
+      { "command": "rustXray.scanWorkspace", "title": "RUST-X-RAY: Scan Workspace" },
+      { "command": "rustXray.healActive", "title": "RUST-X-RAY: Apply Safe Repairs to Active File" },
+      { "command": "rustXray.healWorkspace", "title": "RUST-X-RAY: Apply Safe Repairs to Workspace" },
+      { "command": "rustXray.copyAiReport", "title": "RUST-X-RAY: Copy AI Report" },
+      { "command": "rustXray.saveAiReport", "title": "RUST-X-RAY: Save AI Report" },
+      { "command": "rustXray.copyMcpConfig", "title": "RUST-X-RAY: Copy MCP Configuration" }
+    ],
+    "mcpServerDefinitionProviders": [
+      { "id": "rust-xray.local", "label": "RUST-X-RAY local Rust scanner" }
+    ],
+    "languageModelTools": [
+      {
+        "name": "rust_scan",
+        "tags": ["rust", "static-analysis", "mcp", "ai-agent"],
+        "toolReferenceName": "rust_scan",
+        "displayName": "RUST-X-RAY: Scan Rust Source",
+        "modelDescription": "Scan Rust source for RUST-001 through RUST-015 and return a compact deterministic X-RAY ScanResult.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "required": ["path"],
+          "properties": {
+            "path": { "type": "string" },
+            "addMissingDeps": { "type": "boolean", "default": false }
+          }
+        }
+      },
+      {
+        "name": "rust_heal",
+        "tags": ["rust", "repair", "mcp", "ai-agent"],
+        "toolReferenceName": "rust_heal",
+        "displayName": "RUST-X-RAY: Apply Guarded Rust Repairs",
+        "modelDescription": "Apply only guarded deterministic TextEdit repairs for Rust source and Cargo.toml, then rescan and return before/after evidence.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "required": ["path"],
+          "properties": {
+            "path": { "type": "string" },
+            "rules": { "type": "array", "items": { "type": "string" } },
+            "addMissingDeps": { "type": "boolean", "default": false }
+          }
+        }
+      }
+    ],
+    "configuration": {
+      "title": "RUST-X-RAY",
+      "properties": {
+        "rustXray.autoScanOnSave": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Scan Rust files automatically after save."
+        },
+        "rustXray.addMissingDeps": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Allow guarded repair to add minimal tokio features to Cargo.toml."
+        },
+        "rustXray.binaryPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "description": "Optional path to a custom rust-xray native binary."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test dist-ts/test/*.test.js && node test/transport.mjs",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@ai-in-the-loop/xray-core": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
+}
