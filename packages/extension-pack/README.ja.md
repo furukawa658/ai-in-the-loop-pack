@@ -27,11 +27,11 @@ AIエージェントが生成したプレゼンテーション、表計算、文
 
 ## AI向けである理由
 
-Pack自体はscannerを追加しない。対象formatに合うMCP serverをAIエージェントが選べるよう、14の専門拡張をまとめてインストールする。
+Pack自体はscannerを追加しない。対象formatに合うMCP serverをAIエージェントが選べるよう、15の専門拡張をまとめてインストールする。
 
 ## AIエージェント向け機能
 
-- 14の専門local MCP serverを1回のMarketplace installで導入する。
+- 15の専門local MCP serverを1回のMarketplace installで導入する。
 - 手動設定なしで対象format別のserverをAIエージェントへ選択させる。
 - report契約、diff分類、限定修正方針は各製品の責務へ分離する。
 
@@ -39,6 +39,7 @@ Pack自体はscannerを追加しない。対象formatに合うMCP serverをAIエ
 
 | 製品 | version | install | AIエージェントの役割 |
 | --- | --- | --- | --- |
+| [MOCK-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mock-xray) | [![MOCK-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.mock-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mock-xray) | [![MOCK-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.mock-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mock-xray) | OpenAPI・Zod・C# DTOから確定的なエッジケースJSON/SQLite fixtureを生成し、fixtureの偏重監査・修復とカオスモックサーバーを提供する |
 | [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | [![SLIDEX-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.slidex-ray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | [![SLIDEX-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.slidex-ray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | PowerPoint scan、限定修正、diff、rollback |
 | [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | [![SHEET-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.sheet-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | [![SHEET-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.sheet-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | XLSX・CSV診断 |
 | [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | [![DOC-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.doc-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | [![DOC-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.doc-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | DOCX・Markdown構造診断 |

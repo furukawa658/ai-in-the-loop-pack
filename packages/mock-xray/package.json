@@ -1,0 +1,77 @@
+{
+  "name": "mock-xray",
+  "displayName": "MOCK-X-RAY",
+  "description": "Deterministic edge-case fixture generator, test-data linter, and chaos mock server for AI agents. OpenAPI, Zod, and C# DTO to boundary, evil-string, and null-storm fixtures.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack/tree/main/packages/mock-xray#readme",
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": ["AI", "Testing", "Linters"],
+  "keywords": [
+    "mock", "mock-server", "fixtures", "test-data", "edge-cases", "boundary-testing",
+    "chaos-testing", "openapi", "zod", "csharp", "dto", "sqlite", "japanese",
+    "cp932", "unicode", "mcp", "copilot", "ai-agent", "self-healing"
+  ],
+  "icon": "media/mock-xray.jpg",
+  "main": "./dist/extension.cjs",
+  "bin": {
+    "mock-xray": "./dist/cli.cjs"
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onMcpServerDefinitionProvider:mock-xray.local"
+  ],
+  "contributes": {
+    "commands": [
+      { "command": "mockXray.scanActive", "title": "MOCK-X-RAY: Scan Active Fixture" },
+      { "command": "mockXray.healActive", "title": "MOCK-X-RAY: Heal Active Fixture" },
+      { "command": "mockXray.copyMcpConfig", "title": "MOCK-X-RAY: Copy MCP Server Configuration" }
+    ],
+    "configuration": {
+      "title": "MOCK-X-RAY",
+      "properties": {
+        "mockXray.schemaPaths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "OpenAPI JSON, Zod TypeScript, or C# DTO files and directories used to derive expected fixture fields. Relative paths resolve from the workspace root."
+        },
+        "mockXray.autoScanOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Scan *.fixtures.json files when opened or saved."
+        }
+      }
+    },
+    "mcpServerDefinitionProviders": [
+      { "id": "mock-xray.local", "label": "MOCK-X-RAY" }
+    ]
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit && node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "fflate": "^0.8.2",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}
+

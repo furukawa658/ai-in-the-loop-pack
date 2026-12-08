@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0 - 2026-12-09
+
+- Added MOCK-X-RAY 0.1.0 to the Marketplace Extension Pack install graph.
+- Updated the bundled product count, README coverage, keywords, and package verification to fifteen extensions.
+
 ## 0.10.0 - 2026-12-08
 
 - Added OPENAPI-X-RAY 0.1.0 to the Marketplace Extension Pack install graph.
