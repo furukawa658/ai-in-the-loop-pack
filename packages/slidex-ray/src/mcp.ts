@@ -1,14 +1,37 @@
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
 import { diffScanResults, type ScanResult, type XrayPatchSet } from "@ai-in-the-loop/xray-core";
 import {
+  buildPatches,
+  compactDiff,
+  compactJson,
+  compactLifecycle,
+  compactScan,
+  parseDetail,
+  selectShapes,
+  type InlinePatch
+} from "./agent-output.js";
+import {
   applySlidePatchSet,
+  createSafeMarginPatchSet,
   defaultSlideSnapshotPath,
   rollbackSlidePatch,
+  type SafeMargin,
   type SlidePatchApplyResult
 } from "./patch.js";
 import { scanPptx } from "./scanner.js";
+
+const VERSION = "0.5.0";
+const DEFAULT_MARGIN: SafeMargin = { left: 0.05, right: 0.05, top: 0.06, bottom: 0.07 };
+const DEFAULT_MAX_ANOMALIES = 30;
+
+const INSTRUCTIONS = [
+  "PPTX layout checker. Loop: slidex_scan -> (slidex_get_shapes) -> slidex_plan_patch or slidex_apply_patch -> read verification -> stop.",
+  "Responses are compact by default; every scan is saved to reportPath and later tools take that path, so never paste reports back.",
+  "Use detail=anomalies for evidence, detail=full only when the whole shape tree is needed.",
+  "Stop and report when verification shows regressed findings, a rollback, or an unsupported finding."
+].join(" ");
 
 interface JsonRpcRequest {
   jsonrpc: "2.0";
@@ -41,23 +64,54 @@ async function listPptxFiles(root: string): Promise<string[]> {
   return output.sort();
 }
 
+const DETAIL_PROPERTY = {
+  type: "string",
+  enum: ["summary", "anomalies", "full"],
+  default: "summary",
+  description: "summary: counts and short findings. anomalies: adds evidence. full: entire shape tree (large)."
+};
+
+const PATCH_PROPERTIES = {
+  baseReportPath: { type: "string", description: "reportPath returned by slidex_scan." },
+  patchSetPath: { type: "string", description: "Patch set file, e.g. from slidex_plan_patch. Omit when passing patches." },
+  patches: {
+    type: "array",
+    description: "Inline patches. Ops: move_shape, resize_shape, move_group_child, resize_group_child, set_text_autofit, shrink_font_size.",
+    items: {
+      type: "object",
+      required: ["op", "unitIndex", "targetId", "arguments"],
+      properties: {
+        op: { type: "string" },
+        unitIndex: { type: "number" },
+        targetId: { type: "string" },
+        arguments: { type: "object" },
+        anomalyId: { type: "string" }
+      }
+    }
+  },
+  snapshotPath: { type: "string" }
+};
+
 function toolDefinitions(): unknown[] {
   return [
     {
       name: "slidex_scan",
-      description: "Scan a PPTX file and return normalized slide, shape, anomaly, and evidence data for an AI agent.",
+      description: "Scan a PPTX for clipping, overlap, safe-margin and text-overflow defects. Returns compact findings and saves the full report to reportPath for follow-up tools.",
       inputSchema: {
         type: "object",
         required: ["filePath"],
         properties: {
           filePath: { type: "string" },
-          includeHidden: { type: "boolean", default: true }
+          includeHidden: { type: "boolean", default: true },
+          detail: DETAIL_PROPERTY,
+          maxAnomalies: { type: "number", default: DEFAULT_MAX_ANOMALIES, minimum: 1, maximum: 500 },
+          reportPath: { type: "string", description: "Where to save the full report. Default: .slidex/ next to the deck." }
         }
       }
     },
     {
       name: "slidex_scan_workspace",
-      description: "Find and scan PPTX files below a workspace root.",
+      description: "Find PPTX files below a root and return one-line-per-file counts. Full reports are saved; use slidex_scan on a file for findings.",
       inputSchema: {
         type: "object",
         properties: {
@@ -67,8 +121,22 @@ function toolDefinitions(): unknown[] {
       }
     },
     {
+      name: "slidex_get_shapes",
+      description: "Read shapes (box, trimmed text, metrics) of one slide from a saved report. Use after slidex_scan to inspect only the affected slide.",
+      inputSchema: {
+        type: "object",
+        required: ["reportPath", "slide"],
+        properties: {
+          reportPath: { type: "string" },
+          slide: { type: "number", description: "Slide index from a finding's slide field." },
+          targetIds: { type: "array", items: { type: "string" } },
+          limit: { type: "number", default: 40, minimum: 1, maximum: 500 }
+        }
+      }
+    },
+    {
       name: "slidex_diff_scans",
-      description: "Compare two SLIDEX-RAY JSON scan reports and classify resolved, persisted, and regressed anomalies.",
+      description: "Compare two saved scan reports and list resolved, persisted, and regressed findings.",
       inputSchema: {
         type: "object",
         required: ["baseReportPath", "targetReportPath"],
@@ -79,41 +147,45 @@ function toolDefinitions(): unknown[] {
       }
     },
     {
-      name: "slidex_apply_patch",
-      description: "Validate and apply bounded PPTX geometry or typography patches, then rescan and roll back on regression.",
+      name: "slidex_plan_patch",
+      description: "Draft a patch set that moves SAFE_MARGIN_VIOLATION shapes inside the safe margin. Returns patchSetPath for slidex_apply_patch; other findings are listed as skipped.",
       inputSchema: {
         type: "object",
-        required: ["baseReportPath", "patchSetPath"],
+        required: ["reportPath"],
         properties: {
-          baseReportPath: { type: "string" },
-          patchSetPath: { type: "string" },
-          snapshotPath: { type: "string" }
+          reportPath: { type: "string" },
+          anomalyIds: { type: "array", items: { type: "string" }, description: "Default: every safe-margin finding." },
+          safeMargin: { type: "object", description: "Normalized left/right/top/bottom margins." }
         }
       }
     },
     {
+      name: "slidex_apply_patch",
+      description: "Validate and apply bounded patches (patchSetPath or inline patches), rescan, and roll back on regression. Returns a compact verification and applyResultPath.",
+      inputSchema: {
+        type: "object",
+        required: ["baseReportPath"],
+        properties: PATCH_PROPERTIES
+      }
+    },
+    {
       name: "slidex_rollback",
-      description: "Restore a successfully applied PPTX patch from its verified persisted snapshot.",
+      description: "Restore the deck from the snapshot of an applied patch.",
       inputSchema: {
         type: "object",
         required: ["applyResultPath"],
         properties: {
-          applyResultPath: { type: "string" }
+          applyResultPath: { type: "string", description: "applyResultPath returned by slidex_apply_patch." }
         }
       }
     },
     {
       name: "slidex_heal",
-      description: "Run one explicitly bounded patch, rescan, and rollback cycle.",
+      description: "Run one bounded patch, rescan, and rollback cycle (same inputs as slidex_apply_patch).",
       inputSchema: {
         type: "object",
-        required: ["baseReportPath", "patchSetPath"],
-        properties: {
-          baseReportPath: { type: "string" },
-          patchSetPath: { type: "string" },
-          snapshotPath: { type: "string" },
-          maxAttempts: { type: "number", const: 1, default: 1 }
-        }
+        required: ["baseReportPath"],
+        properties: { ...PATCH_PROPERTIES, maxAttempts: { type: "number", const: 1, default: 1 } }
       }
     }
   ];
@@ -123,18 +195,93 @@ async function readJson<T>(reportPath: string): Promise<T> {
   return JSON.parse(await readFile(path.resolve(reportPath), "utf8")) as T;
 }
 
+async function writeJson(filePath: string, value: unknown): Promise<string> {
+  const resolved = path.resolve(filePath);
+  await mkdir(path.dirname(resolved), { recursive: true });
+  await writeFile(resolved, compactJson(value), "utf8");
+  return resolved;
+}
+
+function defaultReportPath(scan: ScanResult): string {
+  const target = path.resolve(scan.targetPath);
+  return path.join(path.dirname(target), ".slidex", `${path.basename(target)}.${scan.targetHash.slice(0, 12)}.scan.json`);
+}
+
+async function scanAndSave(filePath: string, includeHidden: boolean, reportPath?: string): Promise<{ scan: ScanResult; reportPath: string }> {
+  const scan = await scanPptx(filePath, { includeHidden });
+  return { scan, reportPath: await writeJson(reportPath ?? defaultReportPath(scan), scan) };
+}
+
+function clampNumber(value: unknown, fallback: number, min: number, max: number): number {
+  return typeof value === "number" ? Math.max(min, Math.min(max, Math.trunc(value))) : fallback;
+}
+
+async function planPatchTool(argumentsValue: Record<string, unknown>): Promise<unknown> {
+  const reportPath = String(argumentsValue.reportPath ?? "");
+  if (!reportPath) {
+    throw new Error("reportPath is required.");
+  }
+  const scan = await readJson<ScanResult>(reportPath);
+  const requested = Array.isArray(argumentsValue.anomalyIds) ? argumentsValue.anomalyIds.map(String) : undefined;
+  const margin = { ...DEFAULT_MARGIN, ...((argumentsValue.safeMargin ?? {}) as Partial<SafeMargin>) };
+  const candidates = scan.anomalies.filter((anomaly) => requested ? requested.includes(anomaly.id) : anomaly.code === "SAFE_MARGIN_VIOLATION");
+  const patches: XrayPatchSet["patches"] = [];
+  const skipped: { id: string; reason: string }[] = [];
+  for (const anomaly of candidates) {
+    try {
+      patches.push(...createSafeMarginPatchSet(scan, anomaly.id, margin).patches);
+    } catch (error: unknown) {
+      skipped.push({ id: anomaly.id, reason: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  for (const id of requested ?? []) {
+    if (!candidates.some((anomaly) => anomaly.id === id)) {
+      skipped.push({ id, reason: "Finding not found in report." });
+    }
+  }
+  const patchSet: XrayPatchSet = { schemaVersion: "1.0.0", targetPath: scan.targetPath, targetHash: scan.targetHash, patches };
+  const patchSetPath = patches.length > 0
+    ? await writeJson(reportPath.replace(/\.scan\.json$/, "") + ".patchset.json", patchSet)
+    : undefined;
+  return {
+    plannedCount: patches.length,
+    planned: patches.map((patch) => ({ id: patch.id, op: patch.op, slide: patch.unitIndex, target: patch.targetId, arguments: patch.arguments })),
+    skipped,
+    ...(patchSetPath ? { patchSetPath, next: "slidex_apply_patch {baseReportPath, patchSetPath}" } : { next: "Nothing automatable. Author inline patches or report as unresolved." })
+  };
+}
+
 async function applyPatchTool(argumentsValue: Record<string, unknown>): Promise<unknown> {
   const baseReportPath = String(argumentsValue.baseReportPath ?? "");
-  const patchSetPath = String(argumentsValue.patchSetPath ?? "");
-  if (!baseReportPath || !patchSetPath) {
-    throw new Error("baseReportPath and patchSetPath are required.");
+  if (!baseReportPath) {
+    throw new Error("baseReportPath is required.");
   }
   const baseScan = await readJson<ScanResult>(baseReportPath);
-  const patchSet = await readJson<XrayPatchSet>(patchSetPath);
+  let patchSet: XrayPatchSet;
+  if (Array.isArray(argumentsValue.patches)) {
+    patchSet = {
+      schemaVersion: "1.0.0",
+      targetPath: baseScan.targetPath,
+      targetHash: baseScan.targetHash,
+      patches: buildPatches(baseScan, argumentsValue.patches as InlinePatch[])
+    };
+  } else if (argumentsValue.patchSetPath) {
+    patchSet = await readJson<XrayPatchSet>(String(argumentsValue.patchSetPath));
+  } else {
+    throw new Error("patchSetPath or patches is required.");
+  }
   const snapshotPath = argumentsValue.snapshotPath
     ? path.resolve(String(argumentsValue.snapshotPath))
     : defaultSlideSnapshotPath(patchSet.targetPath, patchSet.targetHash);
-  return applySlidePatchSet(baseScan, patchSet, { includeHidden: true, snapshotPath });
+  const result = await applySlidePatchSet(baseScan, patchSet, { includeHidden: true, snapshotPath });
+  const applyResultPath = await writeJson(`${snapshotPath}.result.json`, result);
+  const verificationReportPath = result.verificationScan
+    ? await writeJson(defaultReportPath(result.verificationScan), result.verificationScan)
+    : undefined;
+  return compactLifecycle(result as unknown as Record<string, unknown>, {
+    applyResultPath,
+    ...(verificationReportPath ? { verificationReportPath } : {})
+  });
 }
 
 async function callTool(name: string, argumentsValue: Record<string, unknown>): Promise<unknown> {
@@ -143,16 +290,41 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
     if (!filePath) {
       throw new Error("filePath is required.");
     }
-    return scanPptx(filePath, { includeHidden: argumentsValue.includeHidden !== false });
+    const { scan, reportPath } = await scanAndSave(
+      filePath,
+      argumentsValue.includeHidden !== false,
+      argumentsValue.reportPath ? String(argumentsValue.reportPath) : undefined
+    );
+    return compactScan(scan, {
+      detail: parseDetail(argumentsValue.detail),
+      maxAnomalies: clampNumber(argumentsValue.maxAnomalies, DEFAULT_MAX_ANOMALIES, 1, 500),
+      reportPath
+    });
+  }
+
+  if (name === "slidex_get_shapes") {
+    const reportPath = String(argumentsValue.reportPath ?? "");
+    if (!reportPath || typeof argumentsValue.slide !== "number") {
+      throw new Error("reportPath and slide are required.");
+    }
+    return selectShapes(await readJson<ScanResult>(reportPath), argumentsValue.slide, {
+      targetIds: Array.isArray(argumentsValue.targetIds) ? argumentsValue.targetIds.map(String) : undefined,
+      limit: clampNumber(argumentsValue.limit, 40, 1, 500)
+    });
+  }
+
+  if (name === "slidex_plan_patch") {
+    return planPatchTool(argumentsValue);
   }
 
   if (name === "slidex_scan_workspace") {
     const workspaceRoot = path.resolve(String(argumentsValue.workspaceRoot ?? process.env.SLIDEX_WORKSPACE_ROOT ?? process.cwd()));
     const maxFiles = typeof argumentsValue.maxFiles === "number" ? Math.max(1, Math.min(100, argumentsValue.maxFiles)) : 20;
     const files = await listPptxFiles(workspaceRoot);
-    const results: ScanResult[] = [];
+    const results: unknown[] = [];
     for (const file of files.slice(0, maxFiles)) {
-      results.push(await scanPptx(file));
+      const { scan, reportPath } = await scanAndSave(file, true);
+      results.push({ file: scan.targetPath, ...scan.summary, reportPath });
     }
     return {
       workspaceRoot,
@@ -169,7 +341,7 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
     if (!baseReportPath || !targetReportPath) {
       throw new Error("baseReportPath and targetReportPath are required.");
     }
-    return diffScanResults(await readJson<ScanResult>(baseReportPath), await readJson<ScanResult>(targetReportPath));
+    return compactDiff(diffScanResults(await readJson<ScanResult>(baseReportPath), await readJson<ScanResult>(targetReportPath)));
   }
 
   if (name === "slidex_apply_patch") {
@@ -181,7 +353,8 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
     if (!applyResultPath) {
       throw new Error("applyResultPath is required.");
     }
-    return rollbackSlidePatch(await readJson<SlidePatchApplyResult>(applyResultPath), { includeHidden: true });
+    const result = await rollbackSlidePatch(await readJson<SlidePatchApplyResult>(applyResultPath), { includeHidden: true });
+    return compactLifecycle(result as unknown as Record<string, unknown>, {});
   }
 
   if (name === "slidex_heal") {
@@ -221,7 +394,8 @@ input.on("line", async (line: string) => {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "slidex-ray", version: "0.4.2" }
+          serverInfo: { name: "slidex-ray", version: VERSION },
+          instructions: INSTRUCTIONS
         }
       });
       return;
@@ -241,7 +415,7 @@ input.on("line", async (line: string) => {
       send({
         jsonrpc: "2.0",
         id: request.id,
-        result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] }
+        result: { content: [{ type: "text", text: compactJson(result) }] }
       });
       return;
     }

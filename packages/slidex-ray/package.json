@@ -1,8 +1,8 @@
 {
   "name": "slidex-ray",
   "displayName": "SLIDEX-RAY",
-  "description": "AI-agent MCP scanner and bounded repair engine for PowerPoint PPTX geometry, group layout, and typography.",
-  "version": "0.4.2",
+  "description": "Token-lean MCP scanner and bounded self-repair loop that lets AI agents find and fix PowerPoint PPTX layout defects.",
+  "version": "0.5.0",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "type": "module",
@@ -114,7 +114,7 @@
     "build:native": "cargo build --locked --release --target wasm32-unknown-unknown --manifest-path rust-core/Cargo.toml",
     "build": "npm run build:native && tsc -p tsconfig.json && node build.mjs",
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "cargo test --locked --manifest-path rust-core/Cargo.toml && npm run build:native && tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js dist-ts/test/patch.test.js dist-ts/test/extension-repair.test.js && npm run build && node test/transport.mjs",
+    "test": "cargo test --locked --manifest-path rust-core/Cargo.toml && npm run build:native && tsc -p tsconfig.json && node --test dist-ts/test/agent-output.test.js dist-ts/test/scanner.test.js dist-ts/test/patch.test.js dist-ts/test/extension-repair.test.js && npm run build && node test/transport.mjs",
     "benchmark:native": "cargo test --locked --manifest-path rust-core/Cargo.toml && npm run build:native && tsc -p tsconfig.json && node test/benchmark-native.mjs",
     "test:vsix": "node test/vsix-smoke.mjs",
     "package": "npm run build && vsce package --no-dependencies"

@@ -6,7 +6,7 @@
 
 **AIエージェント向け。**
 
-AIエージェントがPowerPoint `.pptx` のgeometry、group child、text fittingを検査し、対象を限定して修正するMCP engineである。
+AIエージェントがPowerPoint `.pptx` のgeometry、group child、text fittingを検査し、対象を限定して修正するMCP engineである。既定の出力は生のdumpよりトークンを大幅に抑える。
 
 人間が行うのはVS Codeへの拡張インストールと利用承認である。VS Codeはlocal MCP serverを登録するhostにすぎず、主な操作者はmachine-readable reportを消費するAIエージェントである。
 
@@ -25,6 +25,18 @@ AIエージェントがPowerPoint `.pptx` のgeometry、group child、text fitti
 - [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 - [ソース](https://github.com/furukawa658/ai-in-the-loop-pack)
 
+## エージェントに選ばれる理由
+
+- **既定で省トークン。** scanはshape treeではなく件数と短いfindingだけを返す。3 slideのテストdeckで76.8%小さく、deckが大きいほど差が広がる。compact JSON、重大度順、`maxAnomalies`上限と省略件数を備える。
+- **reportを貼り戻さない。** scan結果は`reportPath`へ保存され、後続toolはそのpathを受け取る。大きなJSONがcontext windowを往復しない。
+- **必要な所だけ掘り下げる。** `slidex_get_shapes`は1 slide分を短縮textで返す。`detail=anomalies`でevidence、`detail=full`で全量を取得する。
+- **修正loopを自走できる。** `slidex_plan_patch`がsafe-margin移動を起案し、`slidex_apply_patch`はinline `patches`も受け付ける。適用ごとに圧縮済みverification、diff、rollback用`applyResultPath`を返す。
+- **使い方を内蔵。** 接続時にserverが利用手順を送るため、追加のpromptなしでloopを実行できる。
+
+```text
+slidex_scan -> slidex_get_shapes -> slidex_plan_patch -> slidex_apply_patch -> verification（回帰時は自動rollback）
+```
+
 ## AI向けである理由
 
 AIエージェントはslide、shape、group、座標、text metric、anomalyのevidenceを受け取る。修正はallowlist内のgeometry・typography operationだけで行い、再scanする。古いhash、nested group、範囲外結果、rollback不能な回帰では停止する。
@@ -40,7 +52,7 @@ AIエージェントはslide、shape、group、座標、text metric、anomalyの
 ## エージェントの入力と出力
 
 - 入力: `.pptx`。
-- tool: `slidex_scan`, `slidex_scan_workspace`, `slidex_diff_scans`, `slidex_apply_patch`, `slidex_heal`, and `slidex_rollback`。
+- tool: `slidex_scan`, `slidex_scan_workspace`, `slidex_get_shapes`, `slidex_diff_scans`, `slidex_plan_patch`, `slidex_apply_patch`, `slidex_heal`, `slidex_rollback`。
 - 出力: ID、元資料位置、重大度、evidence、修正可否、停止条件を含む構造化finding。
 - 検証: 修正前reportを保存し、許可された操作だけを実行し、再scanしてreportを比較する。
 
