@@ -27,11 +27,11 @@ AIエージェントが生成したプレゼンテーション、表計算、文
 
 ## AI向けである理由
 
-Pack自体はscannerを追加しない。対象formatに合うMCP serverをAIエージェントが選べるよう、15の専門拡張をまとめてインストールする。
+Packは、対象作業に合うscanner、generator、verifier、決定論的fault injectorをAIエージェントが選べるよう、16の専門拡張をまとめてインストールする。
 
 ## AIエージェント向け機能
 
-- 15の専門local MCP serverを1回のMarketplace installで導入する。
+- 16の専門local MCP serverを1回のMarketplace installで導入する。
 - 手動設定なしで対象format別のserverをAIエージェントへ選択させる。
 - report契約、diff分類、限定修正方針は各製品の責務へ分離する。
 
@@ -54,6 +54,7 @@ Pack自体はscannerを追加しない。対象formatに合うMCP serverをAIエ
 | [OPENAPI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | [![OPENAPI-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.openapi-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | [![OPENAPI-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.openapi-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | OpenAPI 3.1 scan、限定修正、分割reference、契約drift、runtime probe、context slicing |
 | [UI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | [![UI-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.ui-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | [![UI-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ui-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | Windows UI Automation・CDP browserのscan、action、diff |
 | [ZOD-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | [![ZOD-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.zod-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | [![ZOD-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.zod-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | TypeScript Zod schemaのscan、安全なrepair preview、strict LLM JSON Schema、確定的fuzz入力、依存slice |
+| [ChaosForge](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chaos-forge) | [![ChaosForge version](https://vsmarketplacebadges.dev/version/ShunsukeF.chaos-forge.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chaos-forge) | [![ChaosForge installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.chaos-forge.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chaos-forge) | CLI、MCP、VS Codeからloopback HTTP/TCP/stream/state/protocol/resourceへ再現可能なfaultを注入する |
 
 ## 安全境界
 

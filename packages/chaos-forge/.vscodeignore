@@ -1,0 +1,9 @@
+src/**
+test/**
+dist-ts/**
+node_modules/**
+tmp-*.json
+tmp-*.yaml
+tsconfig.json
+build.mjs
+*.vsix

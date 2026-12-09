@@ -1,0 +1,7 @@
+# Changelog
+
+## 0.1.0 - 2026-12-09
+
+- Added deterministic `CHAOS-001` through `CHAOS-024` proxy and mock rules.
+- Added loopback-only CLI, MCP tools, VS Code status bar, event stream, replay commands, and configuration validation.
+- Added English and Japanese Marketplace documentation, icon, package content checks, and release automation integration.

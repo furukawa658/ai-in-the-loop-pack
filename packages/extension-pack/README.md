@@ -31,11 +31,11 @@ Example:
 
 ## Why This Exists
 
-The pack does not add a separate scanner. It installs fifteen specialist extensions so the active AI agent can select the matching MCP server from the target format.
+The pack installs sixteen specialist extensions so the active AI agent can select the right scanner, generator, verifier, or deterministic fault injector for the current task.
 
 ## Agent Capabilities
 
-- Bundles fifteen specialist local MCP servers into one Marketplace install.
+- Bundles sixteen specialist local MCP servers into one Marketplace install.
 - Lets the agent choose the server by artifact type without a separate manual configuration step.
 - Keeps report contracts, diff classification, and bounded-repair policy product-specific.
 
@@ -58,6 +58,7 @@ The pack does not add a separate scanner. It installs fifteen specialist extensi
 | [UI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | [![UI-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.ui-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | [![UI-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ui-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | Windows UI Automation and CDP browser scan, action, and diff |
 | [ZOD-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | [![ZOD-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.zod-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | [![ZOD-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.zod-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | TypeScript Zod schema scan, safe repair previews, strict LLM JSON Schema, deterministic fuzz inputs, and dependency slices |
 | [MOCK-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mock-xray) | [![MOCK-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.mock-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mock-xray) | [![MOCK-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.mock-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mock-xray) | Deterministic edge-case JSON/SQLite fixtures, fixture bias audit and healing, and a chaos mock server from OpenAPI, Zod, and C# DTOs |
+| [ChaosForge](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chaos-forge) | [![ChaosForge version](https://vsmarketplacebadges.dev/version/ShunsukeF.chaos-forge.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chaos-forge) | [![ChaosForge installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.chaos-forge.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chaos-forge) | Reproducible loopback HTTP/TCP/stream/state/protocol/resource fault injection through CLI, MCP, and VS Code |
 
 ## Safety Boundary
 
