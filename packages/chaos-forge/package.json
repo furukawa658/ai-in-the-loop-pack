@@ -1,0 +1,85 @@
+{
+  "name": "chaos-forge",
+  "displayName": "ChaosForge",
+  "description": "Zero-LLM deterministic chaos proxy and mock server for AI agents, with reproducible HTTP, TCP, timing, state, and resource faults.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack/tree/main/packages/chaos-forge#readme",
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0",
+    "node": ">=22.5.0"
+  },
+  "categories": ["AI", "Testing", "Debuggers"],
+  "keywords": [
+    "chaos-engineering", "chaos-testing", "fault-injection", "mock-server",
+    "reverse-proxy", "deterministic", "mcp", "copilot", "ai-agent", "playwright",
+    "network-testing", "latency", "resilience", "http", "sse", "tcp"
+  ],
+  "icon": "media/chaos-forge.jpg",
+  "main": "./dist/extension.cjs",
+  "bin": {
+    "chaos-forge": "./dist/cli.cjs"
+  },
+  "activationEvents": ["onStartupFinished", "onMcpServerDefinitionProvider:chaos-forge.local"],
+  "contributes": {
+    "commands": [
+      { "command": "chaosForge.start", "title": "ChaosForge: Start Proxy or Mock Server", "icon": "$(play)" },
+      { "command": "chaosForge.stop", "title": "ChaosForge: Stop Server", "icon": "$(debug-stop)" },
+      { "command": "chaosForge.switchProfile", "title": "ChaosForge: Switch Profile" },
+      { "command": "chaosForge.copyReplayCurl", "title": "ChaosForge: Copy Replay Command", "icon": "$(copy)" },
+      { "command": "chaosForge.refreshEvents", "title": "ChaosForge: Refresh Event Stream", "icon": "$(refresh)" },
+      { "command": "chaosForge.copyMcpConfig", "title": "ChaosForge: Copy MCP Server Configuration" }
+    ],
+    "viewsContainers": {
+      "activitybar": [{ "id": "chaos-forge-explorer", "title": "ChaosForge", "icon": "$(flame)" }]
+    },
+    "views": {
+      "chaos-forge-explorer": [{ "id": "chaosForge.eventsView", "name": "Chaos Event Stream" }]
+    },
+    "menus": {
+      "view/title": [
+        { "command": "chaosForge.start", "when": "view == chaosForge.eventsView", "group": "navigation" },
+        { "command": "chaosForge.stop", "when": "view == chaosForge.eventsView", "group": "navigation" },
+        { "command": "chaosForge.refreshEvents", "when": "view == chaosForge.eventsView", "group": "navigation" }
+      ],
+      "view/item/context": [
+        { "command": "chaosForge.copyReplayCurl", "when": "view == chaosForge.eventsView && viewItem == chaosEvent", "group": "inline" }
+      ]
+    },
+    "mcpServerDefinitionProviders": [{ "id": "chaos-forge.local", "label": "ChaosForge" }],
+    "configuration": {
+      "title": "ChaosForge",
+      "properties": {
+        "chaosForge.port": { "type": "number", "default": 4020, "minimum": 0, "maximum": 65535, "description": "Loopback port for the ChaosForge server." },
+        "chaosForge.targetUrl": { "type": "string", "default": "", "description": "Optional loopback HTTP(S) upstream URL. Leave empty for standalone mock mode." },
+        "chaosForge.defaultProfile": { "type": "string", "default": "race-and-flaky", "enum": ["passthrough", "race-and-flaky", "network-hell", "protocol-traps", "auth-and-state"], "description": "Default deterministic chaos profile." },
+        "chaosForge.configPath": { "type": "string", "default": "chaos-forge.json", "description": "Workspace-relative ChaosForge configuration path." }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit && node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "pretest": "npm run build",
+    "test": "vitest run",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "fflate": "^0.8.2",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

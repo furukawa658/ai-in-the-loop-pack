@@ -1,8 +1,8 @@
 {
   "name": "ai-in-the-loop-pack",
   "displayName": "AI-IN-THE-LOOP PACK: AI Linter for Generated Artifacts",
-  "description": "MCP extension pack for AI agents that verify Office files, PDFs, diagrams, OpenAPI contracts, TypeScript Zod schemas, Rust and .NET source, UI workflows, tests, and GitHub Actions.",
-  "version": "0.11.0",
+  "description": "MCP extension pack for AI agents that verify generated artifacts and inject deterministic local chaos into HTTP, stream, state, protocol, and resource boundaries.",
+  "version": "0.12.0",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "repository": {
@@ -43,6 +43,8 @@
     "structured-outputs",
     "openapi",
     "mock-server",
+    "chaos-engineering",
+    "fault-injection",
     "test-data-generator",
     "json-schema",
     "api-contract",
@@ -70,7 +72,8 @@
     "ShunsukeF.openapi-xray",
     "ShunsukeF.ui-xray",
     "ShunsukeF.zod-xray",
-    "ShunsukeF.mock-xray"
+    "ShunsukeF.mock-xray",
+    "ShunsukeF.chaos-forge"
   ],
   "scripts": {
     "package": "vsce package --no-dependencies"
