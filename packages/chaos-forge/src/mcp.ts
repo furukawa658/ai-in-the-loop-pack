@@ -22,7 +22,9 @@ export function startMcpStdioServer(): void {
 
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.on(signal, () => {
-      void activeServer?.stop().finally(() => process.exit(0));
+      const stopping = activeServer?.stop();
+      if (stopping) void stopping.finally(() => process.exit(0));
+      else process.exit(0);
     });
   }
 

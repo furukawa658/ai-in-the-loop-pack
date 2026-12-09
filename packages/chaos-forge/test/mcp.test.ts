@@ -14,7 +14,7 @@ const children: ChildProcessWithoutNullStreams[] = [];
 afterEach(async () => {
   while (children.length > 0) {
     const child = children.pop();
-    if (!child || child.exitCode !== null) continue;
+    if (!child || child.exitCode !== null || child.signalCode !== null) continue;
     child.kill("SIGTERM");
     await new Promise<void>((resolve) => child.once("exit", () => resolve()));
   }
@@ -70,6 +70,12 @@ describe("ChaosForge MCP stdio server", () => {
 
     const stopped = await client.request("tools/call", { name: "stop_chaos_proxy", arguments: {} });
     expect(parseContent(stopped)).toEqual({ status: "stopped" });
+
+    client.child.kill("SIGTERM");
+    await Promise.race([
+      new Promise<void>((resolve) => client.child.once("exit", () => resolve())),
+      new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("MCP process did not exit after SIGTERM")), 5000))
+    ]);
   }, 20_000);
 });
 
