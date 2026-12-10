@@ -49,7 +49,7 @@ const manifestEntry = names.find((name) => name.toLowerCase() === "extension/pac
 const manifest = JSON.parse(strFromU8(files[manifestEntry]));
 assert.equal(manifest.name, "chaos-forge");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.1.0");
+assert.equal(manifest.version, "0.1.1");
 assert.ok(manifest.keywords.includes("chaos-engineering"));
 assert.ok(manifest.contributes.commands.some((command) => command.command === "chaosForge.switchProfile"));
 assert.ok(manifest.contributes.mcpServerDefinitionProviders.some((provider) => provider.id === "chaos-forge.local"));

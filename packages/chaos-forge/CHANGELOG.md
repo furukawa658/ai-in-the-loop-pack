@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 - 2026-12-10
+
+- Fixed MCP array schemas so Copilot can register ChaosForge tools.
+
 ## 0.1.0 - 2026-12-09
 
 - Added deterministic `CHAOS-001` through `CHAOS-024` proxy and mock rules.
