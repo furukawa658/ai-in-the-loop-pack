@@ -11,7 +11,11 @@ import { generateFixtureMatrix } from '../src/generator/matrix.js';
 import { exportFixturesToSqlite } from '../src/generator/sqliteOut.js';
 import { scanFixtureContent, scanFixtureFile } from '../src/scanner.js';
 import { MockXrayAdapter } from '../src/adapter.js';
-import { startEdgeMockServer, type RunningMockServer } from '../src/server/mockServer.js';
+import {
+  serializeTraceJsonl,
+  startEdgeMockServer,
+  type RunningMockServer,
+} from '../src/server/mockServer.js';
 
 describe('Mock-X-RAY Core Suite', () => {
   let tmpDir: string;
@@ -583,10 +587,17 @@ describe('Mock-X-RAY Core Suite', () => {
         matched: true,
         expectedStatus: trace[0]!.status,
         actualStatus: trace[0]!.status,
+        expectedProfile: trace[0]!.profile,
+        actualProfile: trace[0]!.profile,
+        expectedCaseId: trace[0]!.caseId,
+        actualCaseId: trace[0]!.caseId,
+        expectedRuleId: trace[0]!.ruleId,
+        actualRuleId: trace[0]!.ruleId,
         expectedResponseBodyHash: trace[0]!.responseBodyHash,
         actualResponseBodyHash: trace[0]!.responseBodyHash,
       });
       expect(server.getTrace()).toHaveLength(1);
+      expect(JSON.parse(serializeTraceJsonl(trace).trim())).toEqual(trace[0]);
 
       const exported = await fetch(`${server.url}/__mock__/trace`);
       const exportedBody = (await exported.json()) as { entries: unknown[] };

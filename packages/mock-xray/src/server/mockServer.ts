@@ -45,6 +45,12 @@ export interface MockTraceReplayResult {
   matched: boolean;
   expectedStatus: number | null;
   actualStatus: number | null;
+  expectedProfile: string | null;
+  actualProfile: string | null;
+  expectedCaseId: string | null;
+  actualCaseId: string | null;
+  expectedRuleId: string | null;
+  actualRuleId: string | null;
   expectedResponseBodyHash: string;
   actualResponseBodyHash: string | null;
   reason: string | null;
@@ -352,6 +358,12 @@ export async function startEdgeMockServer(
             matched: false,
             expectedStatus: entry.status,
             actualStatus: null,
+            expectedProfile: entry.profile,
+            actualProfile: null,
+            expectedCaseId: entry.caseId,
+            actualCaseId: null,
+            expectedRuleId: entry.ruleId,
+            actualRuleId: null,
             expectedResponseBodyHash: entry.responseBodyHash,
             actualResponseBodyHash: null,
             reason: 'request body is not retained; only GET traces can be replayed',
@@ -368,11 +380,25 @@ export async function startEdgeMockServer(
           const replayed = await fetch(`http://${host}:${actualPort}${replayPath}`, { headers });
           const replayedBody = await replayed.text();
           const actualResponseBodyHash = sha256(replayedBody);
+          const actualProfile = replayed.headers.get('X-Mock-Xray-Profile');
+          const actualCaseId = replayed.headers.get('X-Mock-Xray-Case');
+          const actualRuleId = replayed.headers.get('X-Mock-Xray-Rule');
           results.push({
             sourceSequence: entry.sequence,
-            matched: replayed.status === entry.status && actualResponseBodyHash === entry.responseBodyHash,
+            matched:
+              replayed.status === entry.status &&
+              actualProfile === entry.profile &&
+              actualCaseId === entry.caseId &&
+              actualRuleId === entry.ruleId &&
+              actualResponseBodyHash === entry.responseBodyHash,
             expectedStatus: entry.status,
             actualStatus: replayed.status,
+            expectedProfile: entry.profile,
+            actualProfile,
+            expectedCaseId: entry.caseId,
+            actualCaseId,
+            expectedRuleId: entry.ruleId,
+            actualRuleId,
             expectedResponseBodyHash: entry.responseBodyHash,
             actualResponseBodyHash,
             reason: null,
@@ -383,6 +409,12 @@ export async function startEdgeMockServer(
             matched: false,
             expectedStatus: entry.status,
             actualStatus: null,
+            expectedProfile: entry.profile,
+            actualProfile: null,
+            expectedCaseId: entry.caseId,
+            actualCaseId: null,
+            expectedRuleId: entry.ruleId,
+            actualRuleId: null,
             expectedResponseBodyHash: entry.responseBodyHash,
             actualResponseBodyHash: null,
             reason: error instanceof Error ? error.message : String(error),
@@ -393,6 +425,10 @@ export async function startEdgeMockServer(
     },
   };
   return runningServer;
+}
+
+export function serializeTraceJsonl(entries: readonly MockTraceEntry[]): string {
+  return entries.length > 0 ? `${entries.map((entry) => JSON.stringify(entry)).join('\n')}\n` : '';
 }
 
 function filterRecords(

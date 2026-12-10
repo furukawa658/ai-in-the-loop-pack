@@ -7,7 +7,11 @@ import { MockXrayAdapter, type MockSnapshotState } from './adapter.js';
 import { generateFixtureMatrix } from './generator/matrix.js';
 import { exportFixturesToSqlite } from './generator/sqliteOut.js';
 import { scanFixtureDirectory, scanFixtureFile } from './scanner.js';
-import { startEdgeMockServer, type RunningMockServer } from './server/mockServer.js';
+import {
+  serializeTraceJsonl,
+  startEdgeMockServer,
+  type RunningMockServer,
+} from './server/mockServer.js';
 
 interface ParsedArgs {
   command: string;
@@ -276,8 +280,19 @@ async function runMcpStdioServer(): Promise<void> {
       inputSchema: { type: 'object', properties: {} },
     },
     {
+      name: 'export_edge_mock_trace',
+      description: 'Export the active metadata-only HTTP trace to a JSONL file. One retained entry is written per line; request and response bodies are never included.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          outputPath: { type: 'string', description: 'Destination .jsonl file path.' },
+        },
+        required: ['outputPath'],
+      },
+    },
+    {
       name: 'replay_edge_mock_trace',
-      description: 'Replay GET requests from retained trace metadata and compare HTTP status and response body hashes. Request bodies are never retained.',
+      description: 'Replay GET requests from retained trace metadata and compare HTTP status, MOCK-X-RAY headers, and response body hashes. Request bodies are never retained.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -468,6 +483,35 @@ async function runMcpStdioServer(): Promise<void> {
               },
             ],
           });
+          continue;
+        }
+
+        if (toolName === 'export_edge_mock_trace') {
+          if (!activeMockServer) {
+            sendRpc(msg.id, {
+              content: [{ type: 'text', text: JSON.stringify({ status: 'not_running', entryCount: 0 }) }],
+            });
+          } else {
+            const outputPath = path.resolve(String(toolArgs.outputPath ?? ''));
+            if (!outputPath || !String(toolArgs.outputPath ?? '').trim()) {
+              throw new Error('outputPath is required');
+            }
+            const entries = activeMockServer.getTrace();
+            fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+            fs.writeFileSync(outputPath, serializeTraceJsonl(entries), 'utf-8');
+            sendRpc(msg.id, {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify(
+                    { status: 'exported', outputPath, entryCount: entries.length, format: 'jsonl', metadataOnly: true },
+                    null,
+                    2
+                  ),
+                },
+              ],
+            });
+          }
           continue;
         }
 

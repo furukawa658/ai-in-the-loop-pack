@@ -98,7 +98,8 @@ curl -X POST http://127.0.0.1:4010/__mock__/trace/replay -H "Content-Type: appli
 - `heal_test_fixtures`: 既存レコードを上書きせず不足エッジケースを追記
 - `start_edge_mock_server` / `stop_edge_mock_server`: プロセス内カオスモックサーバーの起動・停止
 - `get_edge_mock_trace` / `clear_edge_mock_trace`: 本文を保存しない契約証跡の取得・削除
-- `replay_edge_mock_trace`: GETトレースを再生し、状態と本文ハッシュの不一致を報告
+- `export_edge_mock_trace`: 指定したファイルへ契約証跡を1行1件のJSONLで出力
+- `replay_edge_mock_trace`: GETトレースを再生し、状態・MOCK-X-RAYヘッダー・本文ハッシュの不一致を報告
 
 ## ライセンス
 

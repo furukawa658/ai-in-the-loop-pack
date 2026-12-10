@@ -96,8 +96,9 @@ OpenAPI JSON included in `--schema` is also used to report response type, requir
 - `audit_test_data`: score existing fixtures (0 to 100) and flag missing edge dimensions.
 - `heal_test_fixtures`: append missing deterministic edge cases without overwriting records.
 - `start_edge_mock_server` / `stop_edge_mock_server`: control an in-process chaos HTTP mock endpoint.
-- `get_edge_mock_trace` / `clear_edge_mock_trace`: export or clear metadata-only request evidence.
-- `replay_edge_mock_trace`: replay retained GET traces and report status/body-hash mismatches.
+- `get_edge_mock_trace` / `clear_edge_mock_trace`: read or clear metadata-only request evidence.
+- `export_edge_mock_trace`: write one metadata-only trace entry per JSONL line to an explicit path.
+- `replay_edge_mock_trace`: replay retained GET traces and report status, MOCK-X-RAY header, and body-hash mismatches.
 
 ## License
 
