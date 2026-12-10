@@ -2,7 +2,7 @@
   "name": "mock-xray",
   "displayName": "MOCK-X-RAY",
   "description": "Deterministic edge-case fixture generator, test-data linter, and chaos mock server for AI agents. OpenAPI, Zod, and C# DTO to boundary, evil-string, and null-storm fixtures.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

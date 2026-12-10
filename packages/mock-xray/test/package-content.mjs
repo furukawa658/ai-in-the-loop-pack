@@ -31,9 +31,10 @@ const icon = names.find((name) => name.toLowerCase() === "extension/media/mock-x
 const dimensions = jpegDimensions(Buffer.from(files[icon]));
 assert.ok(dimensions.width <= 1024 && dimensions.height <= 1024, `Icon exceeds 1024x1024: ${JSON.stringify(dimensions)}`);
 const manifest = JSON.parse(strFromU8(files[names.find((name) => name.toLowerCase() === "extension/package.json")]));
+const packageManifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
 assert.equal(manifest.name, "mock-xray");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.1.0");
+assert.equal(manifest.version, packageManifest.version);
 assert.ok(manifest.contributes.commands.some((command) => command.command === "mockXray.healActive"));
 assert.ok(manifest.contributes.mcpServerDefinitionProviders.some((provider) => provider.id === "mock-xray.local"));
 console.log(JSON.stringify({ vsixPath, entryCount: names.length, version: manifest.version, iconDimensions: dimensions }, null, 2));
