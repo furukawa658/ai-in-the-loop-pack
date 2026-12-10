@@ -2,7 +2,7 @@
   "name": "doc-xray",
   "displayName": "DOC-X-RAY",
   "description": "AI-agent MCP scanner for deterministic Markdown and DOCX structure and relationship evidence.",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

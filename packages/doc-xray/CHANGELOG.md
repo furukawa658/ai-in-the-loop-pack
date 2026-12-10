@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4 - 2026-12-10
+
+- Correlate embedded Mermaid findings with DIAGRAM-X-RAY through a shared target ID, content hash, source range, and heading context.
+- Detect empty headings, missing code-fence languages, and broken relative Markdown links.
+- Attach review disposition to ambiguous Markdown findings so agents know when to stop before editing.
+
 ## 0.2.3 - 2026-12-08
 
 - Added a feature spotlight GIF to the Marketplace README first view.

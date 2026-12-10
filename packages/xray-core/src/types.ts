@@ -1,4 +1,5 @@
 export type XraySeverity = "error" | "warning" | "info";
+export type XrayReviewDisposition = "automatic" | "ai_review" | "human_review";
 
 export interface NormalizedBox {
   x: number;
@@ -26,6 +27,7 @@ export interface ArtifactUnit {
   hidden: boolean;
   sourcePath: string;
   shapes: ArtifactShape[];
+  metrics?: Record<string, number | string | boolean | null>;
 }
 
 export interface XrayPatch {
@@ -109,6 +111,11 @@ export interface RemediationHint {
   exampleSnippet?: string;
 }
 
+export interface XrayReview {
+  disposition: XrayReviewDisposition;
+  reason: string;
+}
+
 export interface XrayAnomaly {
   id: string;
   code: string;
@@ -121,6 +128,7 @@ export interface XrayAnomaly {
   location?: SourceLocation;
   remediationHint?: string;
   remediation?: RemediationHint;
+  review?: XrayReview;
   cwe?: string;
   suggestedPatches?: XrayPatch[];
 }

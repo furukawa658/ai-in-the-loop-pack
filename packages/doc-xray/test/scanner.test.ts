@@ -57,11 +57,40 @@ test("integrates Mermaid findings from Markdown with source locations", async ()
     assert.equal(arrow.evidence.line, 9);
     assert.equal(arrow.evidence.fenceStartLine, 7);
     assert.equal(arrow.evidence.mermaidBlock, 1);
-    assert.deepEqual(arrow.targetIds, ["md-l7"]);
+    assert.ok(typeof arrow.evidence.diagramTargetId === "string");
+    assert.equal(arrow.evidence.diagramTargetId, arrow.targetIds[0]);
+    assert.equal(typeof arrow.evidence.contentHash, "string");
+    assert.equal(result.units[0]?.shapes.some((shape) => shape.id === arrow.evidence.diagramTargetId), true);
     assert.ok(duplicate);
     assert.equal(duplicate.location?.line, 10);
     assert.deepEqual(duplicate.evidence.definitionLines, [9, 10]);
     assert.equal(result.anomalies.filter((item) => item.code === "DIAG-001").length, 1);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("reports actionable Markdown structure defects", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-structure-"));
+  try {
+    const targetPath = path.join(temporary, "structure.md");
+    await writeFile(targetPath, [
+      "# Structure",
+      "",
+      "##",
+      "",
+      "```",
+      "plain text",
+      "```",
+      "",
+      "[Missing](./missing.md)"
+    ].join("\n"), "utf8");
+
+    const result = await scanMarkdown(targetPath);
+    const codes = new Set(result.anomalies.map((item) => item.code));
+    for (const code of ["EMPTY_HEADING", "CODE_FENCE_LANGUAGE_MISSING", "BROKEN_RELATIVE_LINK"]) {
+      assert.ok(codes.has(code), code);
+    }
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
@@ -79,7 +108,8 @@ test("reports an unclosed Mermaid fence in Markdown at its source line", async (
     assert.ok(finding);
     assert.equal(finding.location?.line, 3);
     assert.equal(finding.evidence.line, 3);
-    assert.deepEqual(finding.targetIds, ["md-l3"]);
+    assert.equal(finding.targetIds[0], finding.evidence.diagramTargetId);
+    assert.equal(result.units[0]?.shapes.some((shape) => shape.id === finding.evidence.diagramTargetId), true);
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
