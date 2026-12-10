@@ -4,7 +4,7 @@
 
 ![DOC-X-RAY feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/doc-xray/media/readme/doc-xray-demo.gif)
 
-DOC-X-RAY turns document structure into deterministic evidence for AI review.
+DOC-X-RAY turns document structure into deterministic evidence for AI review and correlates embedded Mermaid diagrams with DIAGRAM-X-RAY.
 
 # DOC-X-RAY
 
@@ -35,8 +35,10 @@ The agent consumes stable document and block identities, locations, and rule evi
 
 ## Agent Capabilities
 
-- Detect heading-level jumps and duplicate explicit or generated heading IDs.
-- Detect broken local anchors, malformed GFM table delimiters, and row column-count mismatches.
+- Detect heading-level jumps, empty headings, and duplicate explicit or generated heading IDs.
+- Detect broken local anchors and relative links, malformed GFM table delimiters, and row column-count mismatches.
+- Detect code fences without a language and return actionable review disposition for ambiguous fixes.
+- Expose embedded Mermaid blocks with a shared diagram target ID, content hash, source range, and surrounding heading for direct DIAGRAM-X-RAY correlation.
 - Inspect DOCX relationships, invalid numbering references, headers, footers, images, sections, tables, and paragraphs.
 - Reject over-limit inputs before trusted parsing and return stable line and source evidence.
 

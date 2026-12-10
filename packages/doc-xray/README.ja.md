@@ -31,8 +31,10 @@ AIエージェントはdocument、blockの安定ID、位置、rule evidenceを�
 
 ## AIエージェント向け機能
 
-- heading level jump、明示・生成heading ID重複を検出する。
-- local anchor切れ、GFM table delimiter不正、row column count不一致を検出する。
+- heading level jump、空heading、明示・生成heading ID重複を検出する。
+- local anchor切れ、relative link切れ、GFM table delimiter不正、row column count不一致を検出する。
+- language未指定のcode fenceを検出し、曖昧な修正へreview dispositionを付与する。
+- Markdown内Mermaidへ共有diagram target ID、content hash、source範囲、直前headingを付与し、DIAGRAM-X-RAYの指摘と直接相関させる。
 - DOCXのrelationship、numbering、header、footer、image、section、table、paragraphを検査する。
 - 信頼済みparse前にsize等の上限超過を拒否し、安定したline・source evidenceを返す。
 

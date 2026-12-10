@@ -29,11 +29,14 @@ AIエージェントが生成したプレゼンテーション、表計算、文
 
 Packは、対象作業に合うscanner、generator、verifier、決定論的fault injectorをAIエージェントが選べるよう、16の専門拡張をまとめてインストールする。
 
+DOC-X-RAYとDIAGRAM-X-RAYは、安定したMermaid target ID、content hash、source範囲、heading contextを共有する。AIエージェントは完全に同じblockへ対応する文書指摘と図指摘を相関し、自動修正とAI・人間のreviewを区別できる。
+
 ## AIエージェント向け機能
 
 - 16の専門local MCP serverを1回のMarketplace installで導入する。
+- DOC-X-RAYの文書evidenceとDIAGRAM-X-RAYのMermaid evidenceを共有block identityで相関する。
 - 手動設定なしで対象format別のserverをAIエージェントへ選択させる。
-- report契約、diff分類、限定修正方針は各製品の責務へ分離する。
+- report契約、review disposition、diff分類、限定修正方針は各製品の責務へ分離する。
 
 ## 同梱するエージェントtool
 

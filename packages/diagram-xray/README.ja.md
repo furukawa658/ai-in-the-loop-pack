@@ -31,8 +31,10 @@ AIエージェントが修正できるのは、確定的なMermaid label quote�
 
 ## AIエージェント向け機能
 
-- quoteが必要なMermaid label、重複node ID、過密LR flow、誤arrow、旧graph宣言を検出する。
+- quoteが必要なMermaid label、重複node ID、過密LR flow、誤arrow、旧graph宣言、宣言欠落・空宣言、重複edge、self-loop、空decision、長すぎるlabelを検出する。
 - viewBox外のSVG textと、推定範囲が重なるlabelを検出する。
+- DOC-X-RAYのfindingと直接相関できる共有diagram target ID、content hash、source範囲、直前headingを返す。
+- findingをautomatic、AI-review、human-reviewへ分類し、停止して確認すべき境界をAIへ示す。
 - 対象Mermaid labelと、対応するarrow・declaration正規化だけを修正する。
 - ID参照とSVG座標はrelationshipやgeometryを捏造せず元sourceで修正する。
 

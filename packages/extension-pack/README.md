@@ -33,11 +33,14 @@ Example:
 
 The pack installs sixteen specialist extensions so the active AI agent can select the right scanner, generator, verifier, or deterministic fault injector for the current task.
 
+DOC-X-RAY and DIAGRAM-X-RAY now share stable Mermaid target IDs, content hashes, source spans, and heading context. The agent can correlate document-level and diagram-level findings for the exact same block, then distinguish automatic fixes from AI or human review.
+
 ## Agent Capabilities
 
 - Bundles sixteen specialist local MCP servers into one Marketplace install.
+- Correlates DOC-X-RAY document evidence with DIAGRAM-X-RAY Mermaid evidence through shared block identity.
 - Lets the agent choose the server by artifact type without a separate manual configuration step.
-- Keeps report contracts, diff classification, and bounded-repair policy product-specific.
+- Keeps report contracts, review disposition, diff classification, and bounded-repair policy product-specific.
 
 ## Bundled Agent Tools
 

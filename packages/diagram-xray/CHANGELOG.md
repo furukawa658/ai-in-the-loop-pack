@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6 - 2026-12-10
+
+- Correlate Mermaid findings with DOC-X-RAY through a shared target ID, content hash, source range, and heading context.
+- Detect empty diagrams, missing declarations, duplicate edges, self-loops, empty decisions, and oversized labels.
+- Classify deterministic and semantic findings with explicit review disposition for AI-in-the-loop operation.
+
 ## 0.1.5 - 2026-12-08
 
 - Added a feature spotlight GIF to the Marketplace README first view.

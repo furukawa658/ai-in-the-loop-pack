@@ -62,8 +62,9 @@ Each report exposes stable IDs, locations, severity, rule-specific evidence, and
 ## What The Agent Receives
 
 - Stable artifact, block, shape, cell, page, node, job, and finding identities where the format exposes them.
+- Cross-tool Mermaid correlation from DOC-X-RAY to DIAGRAM-X-RAY through shared target ID, content hash, source span, and heading context.
 - Source locations and numeric or structural evidence, not screenshots alone.
-- Rule IDs, severity, repair eligibility, and bounded patch inputs.
+- Rule IDs, severity, review disposition, repair eligibility, and bounded patch inputs.
 - Before-and-after report comparison for resolved, persisted, and regressed findings.
 - Explicit limitations that distinguish agent repair from source regeneration or human review.
 

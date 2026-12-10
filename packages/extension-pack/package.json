@@ -2,7 +2,7 @@
   "name": "ai-in-the-loop-pack",
   "displayName": "AI-IN-THE-LOOP PACK: AI Linter for Generated Artifacts",
   "description": "MCP extension pack for AI agents that verify generated artifacts and inject deterministic local chaos into HTTP, stream, state, protocol, and resource boundaries.",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "repository": {

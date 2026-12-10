@@ -38,6 +38,8 @@ AI-IN-THE-LOOP PACKは、AIエージェント用のMCPツールスイートで�
 
 各reportは安定ID、位置、重大度、rule別evidence、構造化された修正入力を返す。前後差分は解消、残存、回帰へ分類する。破壊的または曖昧な修正は推測せず、元ソース再生成や明示承認が必要な場合はevidenceを残して停止する。
 
+DOC-X-RAYとDIAGRAM-X-RAYは、Markdown内の同じMermaid blockへ一致するtarget ID、content hash、source範囲、直前headingを返す。AIエージェントは文書構造のfindingと図のsyntax・relationship findingを直接相関し、推測なしでレビュー対象を絞り込める。
+
 ## 同梱MCPツール
 
 | 製品 | AIエージェントの入力 | 主なMCPツール |
@@ -62,8 +64,9 @@ AI-IN-THE-LOOP PACKは、AIエージェント用のMCPツールスイートで�
 ## エージェントが受け取る情報
 
 - 形式が保持するartifact、block、shape、cell、page、node、job、findingの安定ID。
+- DOC-X-RAYからDIAGRAM-X-RAYへ共有するtarget ID、content hash、source範囲、heading context。
 - screenshotだけではない、元資料上の位置と数値・構造evidence。
-- rule ID、重大度、修正可否、対象を限定したpatch入力。
+- rule ID、重大度、review disposition、修正可否、対象を限定したpatch入力。
 - 解消、残存、回帰を判定する前後report比較。
 - エージェント修正、元ソース再生成、人間確認の境界。
 

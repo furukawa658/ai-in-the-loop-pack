@@ -47,6 +47,10 @@ test("DIAGRAM-X-RAY scans only Mermaid fences and preserves Markdown source line
     assert.ok(arrow);
     assert.equal(arrow.location?.line, 9);
     assert.equal(before.anomalies.filter((item) => item.code === "DIAG-001").length, 1);
+    const diagramUnit = before.units[0];
+    assert.ok(diagramUnit?.metrics?.diagramTargetId);
+    assert.equal(diagramUnit?.metrics?.diagramTargetId, arrow.evidence.diagramTargetId);
+    assert.equal(arrow.targetIds[0], diagramUnit?.metrics?.diagramTargetId);
 
     const repaired = await repairDiagram(target);
     assert.equal(repaired.modified, true);

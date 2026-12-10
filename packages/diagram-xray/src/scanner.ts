@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { stat, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { extractMermaidSourceBlocks, repairMermaidSource, scanMermaidSource } from "@ai-in-the-loop/xray-core";
+import { createMermaidSourceBlock, extractMermaidSourceBlocks, repairMermaidSource, scanMermaidSource } from "@ai-in-the-loop/xray-core";
 import type { ArtifactUnit, MermaidSourceBlock, ScanResult, XrayAnomaly } from "@ai-in-the-loop/xray-core";
 
 export interface DiagramScanOptions { maxBytes?: number }
@@ -11,11 +11,14 @@ const supported = new Set([".mmd", ".mermaid", ".svg", ".md"]);
 
 function hash(bytes: Buffer): string { return createHash("sha256").update(bytes).digest("hex"); }
 function anomaly(code: string, severity: XrayAnomaly["severity"], unitIndex: number, message: string, evidence: XrayAnomaly["evidence"] = {}): XrayAnomaly {
-  return { id: `${code}-${unitIndex}-${message}`, code, severity, unitIndex, targetIds: [], message, evidence };
+  const review = code === "DIAG-007"
+    ? { disposition: "automatic" as const, reason: "The unclosed Mermaid fence is structurally invalid and can be identified deterministically." }
+    : { disposition: "human_review" as const, reason: "SVG geometry and visual intent require explicit source-level confirmation." };
+  return { id: `${code}-${unitIndex}-${message}`, code, severity, unitIndex, targetIds: [], message, evidence, review };
 }
 function mermaidBlocks(source: string, extension: string): MermaidSourceBlock[] {
   if (extension === ".md") return extractMermaidSourceBlocks(source);
-  return [{ content: source, fenceStartLine: 1, contentStartLine: 1, endLine: source.split(/\r?\n/).length, closed: true }];
+  return [createMermaidSourceBlock(source, 1, 1, source.split(/\r?\n/).length, true, 1)];
 }
 function attrs(tag: string): Record<string, number> {
   const values: Record<string, number> = {};
@@ -57,7 +60,21 @@ function scanSvg(content: string, unitIndex: number): XrayAnomaly[] {
 }
 function unitsFor(filePath: string, source: string, extension: string): ArtifactUnit[] {
   if (extension === ".svg") return [{ index: 0, name: path.basename(filePath), hidden: false, sourcePath: filePath, shapes: [] }];
-  return mermaidBlocks(source, extension).map((block, index) => ({ index, name: extension === ".md" ? `mermaid-block-${index + 1}` : path.basename(filePath), hidden: false, sourcePath: filePath, shapes: [] }));
+  return mermaidBlocks(source, extension).map((block, index) => ({
+    index,
+    name: extension === ".md" ? `mermaid-block-${index + 1}` : path.basename(filePath),
+    hidden: false,
+    sourcePath: filePath,
+    shapes: [],
+    metrics: {
+      diagramTargetId: block.id,
+      contentHash: block.contentHash,
+      fenceStartLine: block.fenceStartLine,
+      contentStartLine: block.contentStartLine,
+      sourceEndLine: block.sourceEndLine,
+      ...(block.contextHeading ? { contextHeadingLine: block.contextHeading.line, contextHeading: block.contextHeading.text } : {})
+    }
+  }));
 }
 export async function scanDiagram(filePath: string, options: DiagramScanOptions = {}): Promise<ScanResult> {
   const absolute = path.resolve(filePath);
@@ -83,15 +100,21 @@ export async function scanDiagram(filePath: string, options: DiagramScanOptions 
         const adjustedLine = isFenceFinding || line === undefined ? block.fenceStartLine : line + lineOffset;
         return {
           ...finding,
+          targetIds: [block.id],
           evidence: {
             ...finding.evidence,
+            diagramTargetId: block.id,
+            contentHash: block.contentHash,
             fenceStartLine: block.fenceStartLine,
+            contentStartLine: block.contentStartLine,
+            sourceEndLine: block.sourceEndLine,
+            ...(block.contextHeading ? { contextHeadingLine: block.contextHeading.line, contextHeading: block.contextHeading.text } : {}),
             ...(typeof finding.evidence.line === "number" && !isFenceFinding ? { line: finding.evidence.line + lineOffset } : {}),
             ...(Array.isArray(finding.evidence.definitionLines) ? {
               definitionLines: finding.evidence.definitionLines.map((value) => typeof value === "number" ? value + lineOffset : value)
             } : {})
           },
-          location: { line: adjustedLine, column: 1 }
+          location: { line: adjustedLine, column: 1, endLine: block.sourceEndLine }
         };
       });
     });

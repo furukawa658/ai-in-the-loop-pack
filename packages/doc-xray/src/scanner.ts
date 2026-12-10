@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { extractMermaidSourceBlocks, scanMermaidSource } from "@ai-in-the-loop/xray-core";
 import type {
@@ -92,7 +92,11 @@ function anomaly(
     unitIndex: 1,
     targetIds,
     message,
-    evidence
+    evidence,
+    review: {
+      disposition: "ai_review",
+      reason: "The agent must compare the document finding with the intended source and surrounding context before editing."
+    }
   };
 }
 
@@ -151,13 +155,48 @@ export async function scanMarkdown(targetPath: string, options: MarkdownScanOpti
     if (fenceMatch?.[1]) {
       if (!fence) {
         fence = { marker: fenceMatch[1][0]!, length: fenceMatch[1].length };
-        blocks.push({ id: `md-l${index + 1}`, name: `Code block ${index + 1}`, kind: "other", unitIndex: 1, box: { x: 0, y: 0, w: 0, h: 0 }, text: line, line: index + 1, endLine: index + 1, metrics: { line: index + 1, type: "fence" } });
+        const blockId = `md-l${index + 1}`;
+        const language = line.slice(fenceMatch[0].length).trim().split(/\s+/, 1)[0] ?? "";
+        blocks.push({ id: blockId, name: `Code block ${index + 1}`, kind: "other", unitIndex: 1, box: { x: 0, y: 0, w: 0, h: 0 }, text: line, line: index + 1, endLine: index + 1, metrics: { line: index + 1, type: "fence", language } });
+        if (!language) {
+          anomalies.push(anomaly(
+            sequence,
+            "CODE_FENCE_LANGUAGE_MISSING",
+            "warning",
+            [blockId],
+            "Code fence does not declare a language or diagram type.",
+            { line: index + 1 }
+          ));
+        }
       } else if (fence.marker === fenceMatch[1][0] && fenceMatch[1].length >= fence.length) {
         fence = undefined;
       }
       continue;
     }
     if (fence) {
+      continue;
+    }
+
+    const emptyHeading = /^(#{1,6})\s*$/.exec(line);
+    if (emptyHeading?.[1]) {
+      const level = emptyHeading[1].length;
+      const blockId = `md-l${index + 1}`;
+      const block: HeadingBlock = {
+        id: blockId,
+        name: `Empty heading ${index + 1}`,
+        kind: "text",
+        unitIndex: 1,
+        box: { x: 0, y: 0, w: 0, h: 0 },
+        text: line,
+        line: index + 1,
+        endLine: index + 1,
+        headingLevel: level,
+        headingId: `empty-${index + 1}`,
+        metrics: { line: index + 1, headingLevel: level, type: "heading" }
+      };
+      blocks.push(block);
+      anomalies.push(anomaly(sequence, "EMPTY_HEADING", "error", [blockId], "Heading does not contain a title.", { line: index + 1, level }));
+      previousHeadingLevel = level;
       continue;
     }
 
@@ -276,9 +315,52 @@ export async function scanMarkdown(targetPath: string, options: MarkdownScanOpti
         ));
       }
     }
+    for (const match of line.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
+      const rawTarget = (match[1] ?? "").trim().replace(/^<|>$/g, "");
+      if (!rawTarget || /^(?:https?:|mailto:|tel:|#)/i.test(rawTarget)) continue;
+      const targetWithoutFragment = rawTarget.split("#", 1)[0]?.split("?", 1)[0] ?? "";
+      if (!targetWithoutFragment) continue;
+      let decodedTarget = targetWithoutFragment;
+      try {
+        decodedTarget = decodeURIComponent(targetWithoutFragment);
+      } catch {
+        // Keep the literal target so malformed escapes are reported as missing.
+      }
+      const absoluteTarget = path.resolve(path.dirname(resolvedPath), decodedTarget);
+      try {
+        await access(absoluteTarget);
+      } catch {
+        const target = blocks.find((block) => block.line === index + 1)?.id ?? `md-l${index + 1}`;
+        anomalies.push(anomaly(
+          sequence,
+          "BROKEN_RELATIVE_LINK",
+          "warning",
+          [target],
+          `Relative link target ${rawTarget} does not exist.`,
+          { line: index + 1, target: rawTarget, resolvedTarget: absoluteTarget }
+        ));
+      }
+    }
   }
 
-  for (const [blockIndex, block] of extractMermaidSourceBlocks(content).entries()) {
+  const mermaidBlocks = extractMermaidSourceBlocks(content);
+  for (const [blockIndex, block] of mermaidBlocks.entries()) {
+    const fenceShape = blocks.find((shape) => shape.line === block.fenceStartLine);
+    if (fenceShape) {
+      fenceShape.id = block.id;
+      fenceShape.name = `Mermaid block ${blockIndex + 1}`;
+      fenceShape.endLine = block.sourceEndLine;
+      fenceShape.text = block.content;
+      fenceShape.metrics = {
+        ...fenceShape.metrics,
+        diagramTargetId: block.id,
+        contentHash: block.contentHash,
+        fenceStartLine: block.fenceStartLine,
+        contentStartLine: block.contentStartLine,
+        sourceEndLine: block.sourceEndLine,
+        ...(block.contextHeading ? { contextHeadingLine: block.contextHeading.line, contextHeading: block.contextHeading.text } : {})
+      };
+    }
     const findings = scanMermaidSource(block.content, blockIndex);
     if (!block.closed) {
       sequence.value += 1;
@@ -287,10 +369,11 @@ export async function scanMarkdown(targetPath: string, options: MarkdownScanOpti
         code: "DIAG-007",
         severity: "error",
         unitIndex: 1,
-        targetIds: [`md-l${block.fenceStartLine}`],
+        targetIds: [block.id],
         message: "Mermaid code fence is not closed.",
-        evidence: { line: block.fenceStartLine, fenceStartLine: block.fenceStartLine, mermaidBlock: blockIndex + 1 },
-        location: { line: block.fenceStartLine, column: 1 }
+        evidence: { line: block.fenceStartLine, diagramTargetId: block.id, contentHash: block.contentHash, fenceStartLine: block.fenceStartLine, contentStartLine: block.contentStartLine, sourceEndLine: block.sourceEndLine, mermaidBlock: blockIndex + 1 },
+        location: { line: block.fenceStartLine, column: 1, endLine: block.sourceEndLine },
+        review: { disposition: "automatic", reason: "The source fence boundary is structurally invalid and can be identified deterministically." }
       });
     }
     for (const finding of findings) {
@@ -301,9 +384,14 @@ export async function scanMarkdown(targetPath: string, options: MarkdownScanOpti
         ...finding,
         id: `md-anomaly-${sequence.value}`,
         unitIndex: 1,
-        targetIds: [`md-l${block.fenceStartLine}`],
+        targetIds: [block.id],
         evidence: {
           ...finding.evidence,
+          diagramTargetId: block.id,
+          contentHash: block.contentHash,
+          contentStartLine: block.contentStartLine,
+          sourceEndLine: block.sourceEndLine,
+          ...(block.contextHeading ? { contextHeadingLine: block.contextHeading.line, contextHeading: block.contextHeading.text } : {}),
           ...(typeof finding.evidence.line === "number" ? { line: block.contentStartLine + finding.evidence.line - 1 } : {}),
           ...(Array.isArray(finding.evidence.definitionLines) ? {
             definitionLines: finding.evidence.definitionLines.map((value) => typeof value === "number" ? block.contentStartLine + value - 1 : value)
@@ -311,7 +399,7 @@ export async function scanMarkdown(targetPath: string, options: MarkdownScanOpti
           fenceStartLine: block.fenceStartLine,
           mermaidBlock: blockIndex + 1
         },
-        location: { line: sourceLine, column: 1 }
+        location: { line: sourceLine, column: 1, endLine: block.sourceEndLine }
       });
     }
   }
@@ -334,7 +422,7 @@ export async function scanMarkdown(targetPath: string, options: MarkdownScanOpti
     targetPath: resolvedPath,
     targetHash: createHash("sha256").update(bytes).digest("hex"),
     scannedAt: new Date().toISOString(),
-    summary: { targetCount: 1, errorCount, warningCount, infoCount: 0 },
+    summary: { targetCount: 1, errorCount, warningCount, infoCount: anomalies.filter((item) => item.severity === "info").length },
     units: [unit],
     anomalies
   };

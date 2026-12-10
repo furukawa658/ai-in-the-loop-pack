@@ -4,7 +4,7 @@
 
 ![DIAGRAM-X-RAY feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/diagram-xray/media/readme/diagram-xray-demo.gif)
 
-DIAGRAM-X-RAY exposes silent Mermaid and SVG defects that can break or distort a diagram.
+DIAGRAM-X-RAY exposes silent Mermaid and SVG defects and links every Mermaid finding to the document block found by DOC-X-RAY.
 
 # DIAGRAM-X-RAY
 
@@ -35,8 +35,10 @@ The agent may apply only deterministic Mermaid label quoting and supported arrow
 
 ## Agent Capabilities
 
-- Detect Mermaid labels requiring quotes, repeated node IDs, dense LR flows, fabricated arrows, and legacy graph declarations.
+- Detect Mermaid labels requiring quotes, repeated node IDs, dense LR flows, fabricated arrows, legacy graph declarations, missing or empty declarations, duplicate edges, self-loops, empty decisions, and oversized labels.
 - Detect SVG text outside the viewBox and overlapping estimated label bounds.
+- Return a shared diagram target ID, content hash, source span, and surrounding heading for direct correlation with DOC-X-RAY findings.
+- Classify findings as automatic, AI-review, or human-review decisions so the agent knows when to stop and ask.
 - Repair only affected Mermaid labels and supported arrow or declaration normalization.
 - Require source-side correction for ID references and SVG coordinates instead of inventing relationships or geometry.
 
