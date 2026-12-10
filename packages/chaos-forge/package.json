@@ -2,7 +2,7 @@
   "name": "chaos-forge",
   "displayName": "ChaosForge",
   "description": "Zero-LLM deterministic chaos proxy and mock server for AI agents, with reproducible HTTP, TCP, timing, state, and resource faults.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

@@ -12,7 +12,7 @@ interface JsonRpcRequest {
   params?: Record<string, unknown>;
 }
 
-const TOOL_VERSION = "0.1.0";
+const TOOL_VERSION = "0.1.1";
 
 export function startMcpStdioServer(): void {
   let activeServer: ChaosForgeServer | undefined;
@@ -119,7 +119,7 @@ function tools(): unknown[] {
     {
       name: "start_chaos_proxy",
       description: "Start a loopback-only deterministic ChaosForge reverse proxy or standalone mock server with CHAOS-001 through CHAOS-024.",
-      inputSchema: { type: "object", properties: { port: { type: "number" }, targetUrl: { type: "string" }, profile: { type: "string" }, configPath: { type: "string" }, traceFile: { type: "string" }, mockRoutes: { type: "array" }, rules: { type: "array" } } }
+      inputSchema: { type: "object", properties: { port: { type: "number" }, targetUrl: { type: "string" }, profile: { type: "string" }, configPath: { type: "string" }, traceFile: { type: "string" }, mockRoutes: { type: "array", items: { type: "object" } }, rules: { type: "array", items: { type: "object" } } } }
     },
     {
       name: "set_chaos_rule",
