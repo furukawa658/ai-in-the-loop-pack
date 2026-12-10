@@ -57,6 +57,7 @@ describe("ChaosForge MCP stdio server", () => {
     const listedText = JSON.stringify(listed.result);
     expect(listedText).toContain("start_chaos_proxy");
     expect(listedText).toContain("get_chaos_events");
+    expect(findArraySchemasWithoutItems(listed.result)).toEqual([]);
 
     const started = await client.request("tools/call", { name: "start_chaos_proxy", arguments: { port: 0, profile: "passthrough" } });
     const startPayload = parseContent(started) as { status: string; url: string };
@@ -82,4 +83,12 @@ describe("ChaosForge MCP stdio server", () => {
 function parseContent(response: RpcResponse): unknown {
   const result = response.result as { content: Array<{ text: string }> };
   return JSON.parse(result.content[0]!.text);
+}
+
+function findArraySchemasWithoutItems(value: unknown, path = "root"): string[] {
+  if (Array.isArray(value)) return value.flatMap((item, index) => findArraySchemasWithoutItems(item, `${path}[${index}]`));
+  if (!value || typeof value !== "object") return [];
+  const record = value as Record<string, unknown>;
+  const failures = record.type === "array" && !("items" in record) ? [path] : [];
+  return failures.concat(Object.entries(record).flatMap(([key, item]) => findArraySchemasWithoutItems(item, `${path}.${key}`)));
 }
