@@ -36,6 +36,7 @@ MOCK-X-RAY はスキーマを静的に解析し、Git の差分で追跡でき�
    - `X-Mock-Latency: 1500`（遅延注入）
    - `X-Mock-Flaky: 0.25`（決定論的な `503` / `429 Retry-After` 障害注入）
    - `?__mode=single`、`?__case=<id>`、`?__validate=strict`（制約違反を `422` で拒否）
+6. **本文を保存しない契約トレースと再生**: メソッド・パス・状態・MOCK-X-RAYの選択情報・本文ハッシュ・OpenAPI応答違反を保持し、GETトレースの状態と本文ハッシュを再比較します。リクエスト本文と応答本文は保存せず、POST本文の再生は提供しません。
 
 ## VS Code 拡張機能
 
@@ -82,7 +83,13 @@ mock-xray diff --schema ./src/Dtos --snapshot ./.mock-xray-snapshot.json --fail-
 
 # Playwright やフロントエンドE2E用のカオスモックサーバーを起動
 mock-xray serve --schema ./src/Dtos --port 4010 --profile boundary --flaky 0.2
+
+# 本文を保存しないトレースの取得と再生
+curl http://127.0.0.1:4010/__mock__/trace
+curl -X POST http://127.0.0.1:4010/__mock__/trace/replay -H "Content-Type: application/json" -d '{}'
 ```
+
+`--schema` にOpenAPI JSONを含めると、応答の型・必須項目・enum・最小値・最大値の違反をトレースへ記録します。
 
 ### MCP ツール（`mock-xray --mcp`）
 
@@ -90,6 +97,9 @@ mock-xray serve --schema ./src/Dtos --port 4010 --profile boundary --flaky 0.2
 - `audit_test_data`: 既存フィクスチャのスコア（0〜100）算出と不足観点の指摘
 - `heal_test_fixtures`: 既存レコードを上書きせず不足エッジケースを追記
 - `start_edge_mock_server` / `stop_edge_mock_server`: プロセス内カオスモックサーバーの起動・停止
+- `get_edge_mock_trace` / `clear_edge_mock_trace`: 本文を保存しない契約証跡の取得・削除
+- `export_edge_mock_trace`: 指定したファイルへ契約証跡を1行1件のJSONLで出力
+- `replay_edge_mock_trace`: GETトレースを再生し、状態・MOCK-X-RAYヘッダー・本文ハッシュの不一致を報告
 
 ## ライセンス
 

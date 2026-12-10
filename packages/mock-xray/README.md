@@ -35,6 +35,7 @@ MOCK-X-RAY parses your schemas statically and expands a deterministic, diff-frie
    - `X-Mock-Latency: 1500`
    - `X-Mock-Flaky: 0.25` (deterministic `503` / `429 Retry-After` injection)
    - `?__mode=single`, `?__case=<id>`, and `?__validate=strict` (returns `422` on constraint violations)
+6. **Metadata-only contract traces and replay.** Retains request method, path, status, MOCK-X-RAY selectors, body hashes, and OpenAPI response violations, then replays GET traces to compare status and body hash. Request and response bodies are not retained; POST payload replay is intentionally unavailable.
 
 ## VS Code extension
 
@@ -81,7 +82,13 @@ mock-xray diff --schema ./src/Dtos --snapshot ./.mock-xray-snapshot.json --fail-
 
 # Start the chaos mock server for Playwright or frontend E2E
 mock-xray serve --schema ./src/Dtos --port 4010 --profile boundary --flaky 0.2
+
+# Export and replay metadata-only traces
+curl http://127.0.0.1:4010/__mock__/trace
+curl -X POST http://127.0.0.1:4010/__mock__/trace/replay -H "Content-Type: application/json" -d '{}'
 ```
+
+OpenAPI JSON included in `--schema` is also used to report response type, required-field, enum, minimum, and maximum violations in the retained trace.
 
 ### MCP tools (`mock-xray --mcp`)
 
@@ -89,6 +96,9 @@ mock-xray serve --schema ./src/Dtos --port 4010 --profile boundary --flaky 0.2
 - `audit_test_data`: score existing fixtures (0 to 100) and flag missing edge dimensions.
 - `heal_test_fixtures`: append missing deterministic edge cases without overwriting records.
 - `start_edge_mock_server` / `stop_edge_mock_server`: control an in-process chaos HTTP mock endpoint.
+- `get_edge_mock_trace` / `clear_edge_mock_trace`: read or clear metadata-only request evidence.
+- `export_edge_mock_trace`: write one metadata-only trace entry per JSONL line to an explicit path.
+- `replay_edge_mock_trace`: replay retained GET traces and report status, MOCK-X-RAY header, and body-hash mismatches.
 
 ## License
 

@@ -11,7 +11,11 @@ import { generateFixtureMatrix } from '../src/generator/matrix.js';
 import { exportFixturesToSqlite } from '../src/generator/sqliteOut.js';
 import { scanFixtureContent, scanFixtureFile } from '../src/scanner.js';
 import { MockXrayAdapter } from '../src/adapter.js';
-import { startEdgeMockServer, type RunningMockServer } from '../src/server/mockServer.js';
+import {
+  serializeTraceJsonl,
+  startEdgeMockServer,
+  type RunningMockServer,
+} from '../src/server/mockServer.js';
 
 describe('Mock-X-RAY Core Suite', () => {
   let tmpDir: string;
@@ -508,6 +512,143 @@ describe('Mock-X-RAY Core Suite', () => {
         }),
       });
       expect(validRes.status).toBe(201);
+    });
+
+    it('応答本文を保存せず、ケース情報・本文ハッシュ・OpenAPI契約違反をトレースできる', async () => {
+      const ir = parseCSharpToIR(sampleDto);
+      const openApiSpec = {
+        openapi: '3.1.0',
+        paths: {
+          '/api/orders': {
+            get: {
+              responses: {
+                '200': {
+                  description: 'Orders',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          required: ['CustomerName'],
+                          properties: {
+                            CustomerName: { type: 'integer' },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+      server = await startEdgeMockServer(ir, {
+        port: 0,
+        defaultProfile: 'happy',
+        openApiSpec,
+      });
+
+      const response = await fetch(`${server.url}/api/orders`);
+      expect(response.status).toBe(200);
+
+      const trace = server.getTrace();
+      expect(trace).toHaveLength(1);
+      expect(trace[0]).toMatchObject({
+        method: 'GET',
+        path: '/api/orders',
+        status: 200,
+        profile: 'happy',
+      });
+      expect(trace[0]!.responseBodyHash).toMatch(/^[a-f0-9]{64}$/);
+      expect(trace[0]).not.toHaveProperty('requestBody');
+      expect(trace[0]).not.toHaveProperty('responseBody');
+      expect(trace[0]!.contractViolations).toContainEqual(
+        expect.objectContaining({ path: '[0].CustomerName', rule: 'type' })
+      );
+    });
+
+    it('GETトレースを同じケースで再生し、状態と本文ハッシュの一致を報告できる', async () => {
+      const ir = parseCSharpToIR(sampleDto);
+      server = await startEdgeMockServer(ir, { port: 0, defaultProfile: 'all' });
+
+      const response = await fetch(
+        `${server.url}/api/orders?__mode=single&__case=surrogate_pair_kanji`
+      );
+      expect(response.status).toBe(200);
+      await response.arrayBuffer();
+
+      const trace = server.getTrace();
+      const report = await server.replayTrace(trace);
+
+      expect(report).toHaveLength(1);
+      expect(report[0]).toMatchObject({
+        matched: true,
+        expectedStatus: trace[0]!.status,
+        actualStatus: trace[0]!.status,
+        expectedProfile: trace[0]!.profile,
+        actualProfile: trace[0]!.profile,
+        expectedCaseId: trace[0]!.caseId,
+        actualCaseId: trace[0]!.caseId,
+        expectedRuleId: trace[0]!.ruleId,
+        actualRuleId: trace[0]!.ruleId,
+        expectedResponseBodyHash: trace[0]!.responseBodyHash,
+        actualResponseBodyHash: trace[0]!.responseBodyHash,
+      });
+      expect(server.getTrace()).toHaveLength(1);
+      expect(JSON.parse(serializeTraceJsonl(trace).trim())).toEqual(trace[0]);
+
+      const exported = await fetch(`${server.url}/__mock__/trace`);
+      const exportedBody = (await exported.json()) as { entries: unknown[] };
+      expect(exportedBody.entries).toHaveLength(1);
+
+      const replayed = await fetch(`${server.url}/__mock__/trace/replay`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entries: exportedBody.entries }),
+      });
+      expect(replayed.status).toBe(200);
+      const replayBody = (await replayed.json()) as { results: { matched: boolean }[] };
+      expect(replayBody.results).toEqual([expect.objectContaining({ matched: true })]);
+      expect(server.getTrace()).toHaveLength(1);
+    });
+
+    it('再生中の並行GETをトレースから除外せず、POSTは本文なしで再生しない', async () => {
+      const ir = parseCSharpToIR(sampleDto);
+      server = await startEdgeMockServer(ir, {
+        port: 0,
+        defaultProfile: 'happy',
+        defaultLatencyMs: 80,
+      });
+
+      const seed = await fetch(`${server.url}/api/orders?__mode=single`, {
+        headers: { 'X-Mock-Latency': '0' },
+      });
+      await seed.arrayBuffer();
+      const trace = server.getTrace();
+
+      const replayPromise = server.replayTrace(trace);
+      const concurrent = await fetch(`${server.url}/api/orders?__mode=single`, {
+        headers: { 'X-Mock-Latency': '0', 'X-Mock-Case': 'OrderDto__CustomerName__surrogate_pair_kanji' },
+      });
+      await concurrent.arrayBuffer();
+      await replayPromise;
+
+      expect(server.getTrace()).toHaveLength(2);
+
+      await fetch(`${server.url}/api/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Mock-Latency': '0' },
+        body: JSON.stringify({ CustomerName: '再生対象外', Amount: 10 }),
+      });
+      const unsupported = await server.replayTrace(server.getTrace().slice(-1));
+      expect(unsupported).toEqual([
+        expect.objectContaining({
+          matched: false,
+          reason: 'request body is not retained; only GET traces can be replayed',
+        }),
+      ]);
     });
   });
 });
