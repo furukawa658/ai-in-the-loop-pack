@@ -174,6 +174,7 @@ async function runCli(argv: string[]): Promise<void> {
         defaultProfile: profile,
         defaultLatencyMs: latency,
         defaultFlakyRate: flaky,
+        openApiSpec: loadFirstOpenApiSpec(schemaPaths),
       });
 
       console.log(`Mock-X-RAY server listening on ${running.url}`);
@@ -268,6 +269,26 @@ async function runMcpStdioServer(): Promise<void> {
         },
         required: ['schemaPaths'],
       },
+    },
+    {
+      name: 'get_edge_mock_trace',
+      description: 'Export metadata-only HTTP traces from the active mock server, including body hashes and OpenAPI contract violations.',
+      inputSchema: { type: 'object', properties: {} },
+    },
+    {
+      name: 'replay_edge_mock_trace',
+      description: 'Replay GET requests from retained trace metadata and compare HTTP status and response body hashes. Request bodies are never retained.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          entries: { type: 'array', items: { type: 'object' }, description: 'Optional trace entries; the active server trace is used when omitted.' },
+        },
+      },
+    },
+    {
+      name: 'clear_edge_mock_trace',
+      description: 'Clear retained metadata-only traces from the active mock server.',
+      inputSchema: { type: 'object', properties: {} },
     },
     {
       name: 'stop_edge_mock_server',
@@ -412,6 +433,7 @@ async function runMcpStdioServer(): Promise<void> {
             defaultProfile: (toolArgs.defaultProfile as MockProfile) ?? 'all',
             defaultLatencyMs: typeof toolArgs.defaultLatencyMs === 'number' ? toolArgs.defaultLatencyMs : 0,
             defaultFlakyRate: typeof toolArgs.defaultFlakyRate === 'number' ? toolArgs.defaultFlakyRate : 0,
+            openApiSpec: loadFirstOpenApiSpec(schemaPaths),
           });
 
           sendRpc(msg.id, {
@@ -429,6 +451,47 @@ async function runMcpStdioServer(): Promise<void> {
                 ),
               },
             ],
+          });
+          continue;
+        }
+
+        if (toolName === 'get_edge_mock_trace') {
+          sendRpc(msg.id, {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(
+                  { status: activeMockServer ? 'running' : 'not_running', entries: activeMockServer?.getTrace() ?? [] },
+                  null,
+                  2
+                ),
+              },
+            ],
+          });
+          continue;
+        }
+
+        if (toolName === 'replay_edge_mock_trace') {
+          if (!activeMockServer) {
+            sendRpc(msg.id, {
+              content: [{ type: 'text', text: JSON.stringify({ status: 'not_running', results: [] }) }],
+            });
+          } else {
+            const entries = Array.isArray(toolArgs.entries)
+              ? (toolArgs.entries as Parameters<RunningMockServer['replayTrace']>[0])
+              : undefined;
+            const results = await activeMockServer.replayTrace(entries);
+            sendRpc(msg.id, {
+              content: [{ type: 'text', text: JSON.stringify({ status: 'replayed', results }, null, 2) }],
+            });
+          }
+          continue;
+        }
+
+        if (toolName === 'clear_edge_mock_trace') {
+          activeMockServer?.clearTrace();
+          sendRpc(msg.id, {
+            content: [{ type: 'text', text: JSON.stringify({ status: activeMockServer ? 'cleared' : 'not_running' }) }],
           });
           continue;
         }
@@ -458,6 +521,34 @@ async function runMcpStdioServer(): Promise<void> {
 
     sendRpcError(msg.id, -32601, `Method not found: ${msg.method}`);
   }
+}
+
+function loadFirstOpenApiSpec(schemaPaths: string[]): Record<string, unknown> | undefined {
+  const files = schemaPaths.flatMap(collectJsonFiles);
+  for (const filePath of files) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Record<string, unknown>;
+      if (parsed.openapi || parsed.swagger || parsed.paths) return parsed;
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
+}
+
+function collectJsonFiles(targetPath: string): string[] {
+  if (!fs.existsSync(targetPath)) return [];
+  const stat = fs.statSync(targetPath);
+  if (stat.isFile()) return targetPath.toLowerCase().endsWith('.json') ? [targetPath] : [];
+  if (!stat.isDirectory()) return [];
+
+  const files: string[] = [];
+  for (const entry of fs.readdirSync(targetPath, { withFileTypes: true })) {
+    if (entry.isDirectory() && (entry.name === 'node_modules' || entry.name.startsWith('.'))) continue;
+    const childPath = path.join(targetPath, entry.name);
+    files.push(...(entry.isDirectory() ? collectJsonFiles(childPath) : entry.name.toLowerCase().endsWith('.json') ? [childPath] : []));
+  }
+  return files;
 }
 
 runCli(process.argv.slice(2)).catch((err) => {
