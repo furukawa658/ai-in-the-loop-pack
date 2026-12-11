@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 - 2026-12-11
+
+- Add `diagramx_compose` for deterministic Mermaid and draw.io generation from logical graph JSON.
+- Add `.drawio`, `.dio`, compressed diagram, and `.drawio.svg` scanning with `DIAG-DRAWIO-001` through `009`.
+- Add bounded draw.io geometry repair with serialized re-scan and idempotence verification.
+- Expose composition and draw.io handling through VS Code, CLI, MCP, workspace scans, and save-time diagnostics.
+
 ## 0.1.6 - 2026-12-10
 
 - Correlate Mermaid findings with DOC-X-RAY through a shared target ID, content hash, source range, and heading context.

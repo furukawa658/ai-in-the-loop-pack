@@ -1,8 +1,8 @@
 {
   "name": "diagram-xray",
   "displayName": "DIAGRAM-X-RAY",
-  "description": "AI-agent MCP scanner and bounded repair engine for Mermaid and SVG structure and layout evidence.",
-  "version": "0.1.6",
+  "description": "AI-agent MCP diagram compiler, scanner, and bounded repair engine for Mermaid, draw.io, and SVG.",
+  "version": "0.2.0",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -23,15 +23,18 @@
     "Testing"
   ],
   "keywords": [
-    "mermaid",
-    "svg",
-    "diagram",
-    "linter",
-    "validator",
-    "mcp",
-    "copilot",
     "ai-agent",
+    "architecture",
+    "copilot",
+    "diagram",
+    "diagram-compiler",
+    "drawio",
+    "linter",
+    "mcp",
+    "mermaid",
     "self-healing",
+    "svg",
+    "validator",
     "xray"
   ],
   "icon": "media/diagram-xray.jpg",
@@ -71,10 +74,15 @@
         "title": "DIAGRAM-X-RAY: Save AI Report"
       }
     ],
+    "chatSkills": [
+      {
+        "path": "./skills/diagram-compose-loop/SKILL.md"
+      }
+    ],
     "mcpServerDefinitionProviders": [
       {
         "id": "diagram-xray.local",
-        "label": "DIAGRAM-X-RAY local Mermaid and SVG scanner"
+        "label": "DIAGRAM-X-RAY local diagram compiler and scanner"
       }
     ],
     "configuration": {
