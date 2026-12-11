@@ -69,6 +69,41 @@ test("applies quality profiles while preserving the default scan contract", asyn
   }
 });
 
+test("detects font inheritance, serif typefaces, and profile minimum sizes", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-fonts-"));
+  try {
+    const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
+    const presentation = await scanPptx(targetPath, { profile: "presentation" });
+    const plan = await scanPptx(targetPath, { profile: "plan" });
+
+    assert.ok(presentation.anomalies.some((anomaly) => anomaly.code === "FONT_INHERITED"));
+    assert.ok(presentation.anomalies.some((anomaly) => anomaly.code === "FONT_SIZE_BELOW_MINIMUM"));
+    assert.ok(presentation.anomalies.some((anomaly) =>
+      anomaly.code === "SERIF_FONT_DETECTED" && anomaly.targetIds.some((id) =>
+        presentation.units.flatMap((unit) => unit.shapes).find((shape) => shape.id === id)?.name === "SerifTitle")));
+    const planShapes = plan.units.flatMap((unit) => unit.shapes);
+    assert.equal(plan.anomalies.some((anomaly) =>
+      anomaly.code === "FONT_SIZE_BELOW_MINIMUM" && anomaly.targetIds.some((id) =>
+        planShapes.find((shape) => shape.id === id)?.metrics?.isTable !== true)), false);
+    assert.equal(presentation.anomalies.some((anomaly) =>
+      anomaly.code === "FONT_SIZE_BELOW_MINIMUM" && anomaly.targetIds.some((id) =>
+        presentation.units.flatMap((unit) => unit.shapes).find((shape) => shape.id === id)?.name === "InheritedSize")), false);
+    assert.equal(planShapes.find((shape) => shape.name === "EightPointTable")?.metrics?.isTable, true);
+    assert.equal(plan.anomalies.some((anomaly) =>
+      anomaly.code === "FONT_SIZE_BELOW_MINIMUM" && anomaly.targetIds.some((id) =>
+        planShapes.find((shape) => shape.id === id)?.name === "EightPointTable")), false);
+    assert.equal(plan.anomalies.some((anomaly) =>
+      anomaly.code === "FONT_SIZE_BELOW_MINIMUM" && anomaly.targetIds.some((id) =>
+        planShapes.find((shape) => shape.id === id)?.name === "SevenPointTable")), true);
+    assert.ok(plan.anomalies.some((anomaly) => anomaly.code === "FONT_INHERITED"));
+    assert.ok(presentation.anomalies
+      .filter((anomaly) => anomaly.code.startsWith("FONT_") || anomaly.code === "SERIF_FONT_DETECTED")
+      .every((anomaly) => anomaly.evidence?.profile === "presentation"));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
 test("suppresses known false positives for template and connector elements", async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-precision-"));
   try {

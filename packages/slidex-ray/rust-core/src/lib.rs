@@ -539,25 +539,73 @@ fn group_transform(parent: &Transform, group: &XmlNode, raw_id: &str) -> Option<
     })
 }
 
-fn text_metrics(shape: &XmlNode) -> (String, usize, f64) {
+fn font_run_metrics(properties: Option<&XmlNode>) -> (f64, Vec<String>, bool) {
+    let size = number(properties, "sz", 0.0) / 100.0;
+    let mut names = Vec::new();
+    if let Some(properties) = properties {
+        for tag in ["latin", "ea", "cs"] {
+            if let Some(font) = properties.child(tag) {
+                let name = font.attr("typeface");
+                if !name.is_empty() && !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+        }
+    }
+    let inherited = names.is_empty() || names.iter().all(|name| name.starts_with('+'));
+    (size, names, inherited)
+}
+
+fn text_metrics(shape: &XmlNode) -> (String, usize, f64, f64, Vec<String>, usize, usize) {
     let Some(body) = shape.child("txBody") else {
-        return (String::new(), 1, 14.0);
+        return (String::new(), 1, 14.0, 0.0, Vec::new(), 0, 0);
     };
     let paragraphs = body.children("p");
     let mut lines = Vec::new();
     let mut max_font = 0.0_f64;
+    let mut min_font = f64::INFINITY;
+    let mut font_names = Vec::new();
+    let mut inherited_runs = 0;
+    let mut font_runs = 0;
     for paragraph in &paragraphs {
         let mut line = String::new();
         if let Some(end) = paragraph.child("endParaRPr") {
             max_font = max_font.max(number(Some(end), "sz", 0.0) / 100.0);
         }
         for run in paragraph.children("r") {
-            max_font = max_font.max(number(run.child("rPr"), "sz", 0.0) / 100.0);
+            let (size, names, inherited) = font_run_metrics(run.child("rPr"));
+            if size > 0.0 {
+                min_font = min_font.min(size);
+                max_font = max_font.max(size);
+            }
+            font_runs += 1;
+            if inherited {
+                inherited_runs += 1;
+            }
+            for name in names {
+                if !font_names.contains(&name) {
+                    font_names.push(name);
+                }
+            }
             if let Some(text) = run.child("t") {
                 line.push_str(&text.text);
             }
         }
         for field in paragraph.children("fld") {
+            let (size, names, inherited) = font_run_metrics(field.child("rPr"));
+            if size > 0.0 {
+                min_font = min_font.min(size);
+                max_font = max_font.max(size);
+            }
+            font_runs += 1;
+            if inherited {
+                inherited_runs += 1;
+            }
+            for name in names {
+                if !font_names.contains(&name) {
+                    font_names.push(name);
+                }
+            }
             if let Some(text) = field.child("t") {
                 line.push_str(&text.text);
             }
@@ -571,6 +619,10 @@ fn text_metrics(shape: &XmlNode) -> (String, usize, f64) {
         lines.join("\n").trim().to_string(),
         paragraphs.len().max(1),
         if max_font > 0.0 { max_font } else { 14.0 },
+        if min_font.is_finite() { min_font } else { 0.0 },
+        font_names,
+        inherited_runs,
+        font_runs,
     )
 }
 
@@ -611,6 +663,20 @@ fn collect_shapes(
             parent,
             *sequence,
             true,
+        ) {
+            shapes.push(item);
+        }
+    }
+    for frame in container.children("graphicFrame") {
+        *sequence += 1;
+        if let Some(item) = create_table_shape(
+            frame,
+            slide_index,
+            canvas_width,
+            canvas_height,
+            context,
+            parent,
+            *sequence,
         ) {
             shapes.push(item);
         }
@@ -656,6 +722,162 @@ fn collect_shapes(
             sequence,
         );
     }
+}
+
+fn table_metrics(node: &XmlNode) -> (String, f64, f64, Vec<String>, usize, usize) {
+    fn visit(
+        node: &XmlNode,
+        text: &mut Vec<String>,
+        max_font: &mut f64,
+        min_font: &mut f64,
+        names: &mut Vec<String>,
+        inherited_runs: &mut usize,
+        font_runs: &mut usize,
+    ) {
+        if matches!(local_name(&node.name), "r" | "fld") {
+            let (size, run_names, inherited) = font_run_metrics(node.child("rPr"));
+            if size > 0.0 {
+                *min_font = min_font.min(size);
+                *max_font = max_font.max(size);
+            }
+            *font_runs += 1;
+            if inherited {
+                *inherited_runs += 1;
+            }
+            for name in run_names {
+                if !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+            if let Some(value) = node.child("t") {
+                if !value.text.is_empty() {
+                    text.push(value.text.clone());
+                }
+            }
+            return;
+        }
+        for child in &node.children {
+            visit(
+                child,
+                text,
+                max_font,
+                min_font,
+                names,
+                inherited_runs,
+                font_runs,
+            );
+        }
+    }
+
+    let mut text = Vec::new();
+    let mut max_font = 0.0_f64;
+    let mut min_font = f64::INFINITY;
+    let mut names = Vec::new();
+    let mut inherited_runs = 0;
+    let mut font_runs = 0;
+    visit(
+        node,
+        &mut text,
+        &mut max_font,
+        &mut min_font,
+        &mut names,
+        &mut inherited_runs,
+        &mut font_runs,
+    );
+    (
+        text.join(" "),
+        if max_font > 0.0 { max_font } else { 14.0 },
+        if min_font.is_finite() { min_font } else { 0.0 },
+        names,
+        inherited_runs,
+        font_runs,
+    )
+}
+
+fn create_table_shape(
+    frame: &XmlNode,
+    slide_index: usize,
+    canvas_width: f64,
+    canvas_height: f64,
+    context: &Transform,
+    parent: Option<&ParentGroup>,
+    sequence: usize,
+) -> Option<Shape> {
+    let c_nv_pr = frame
+        .child("nvGraphicFramePr")
+        .and_then(|node| node.child("cNvPr"));
+    let raw_id = c_nv_pr
+        .map(|node| node.attr("id"))
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| sequence.to_string());
+    let name = c_nv_pr
+        .map(|node| node.attr("name"))
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| format!("Table_{raw_id}"));
+    let xfrm = frame.child("xfrm")?;
+    let local_x = number(xfrm.child("off"), "x", 0.0);
+    let local_y = number(xfrm.child("off"), "y", 0.0);
+    let local_w = number(xfrm.child("ext"), "cx", 0.0);
+    let local_h = number(xfrm.child("ext"), "cy", 0.0);
+    if local_w <= 0.0 || local_h <= 0.0 {
+        return None;
+    }
+    let (global_x, global_y, global_w, global_h) =
+        child_to_slide(context, local_x, local_y, local_w, local_h);
+    let table = frame
+        .child("graphic")
+        .and_then(|node| node.child("graphicData"))
+        .and_then(|node| node.child("tbl"))?;
+    let (text, font_size, min_font_size, font_names, inherited_runs, font_runs) =
+        table_metrics(table);
+    let bounds = box_at(
+        global_x / canvas_width,
+        global_y / canvas_height,
+        global_w / canvas_width,
+        global_h / canvas_height,
+    );
+    let id = if context.group_path.is_empty() {
+        format!("s{slide_index}-sh{raw_id}")
+    } else {
+        format!(
+            "s{slide_index}-g{}-sh{raw_id}",
+            context.group_path.join(".")
+        )
+    };
+    let mut metrics = HashMap::new();
+    metrics.insert("charCount".into(), serde_json::json!(text.len()));
+    metrics.insert("paragraphCount".into(), serde_json::json!(font_runs.max(1)));
+    metrics.insert("fontSizePt".into(), serde_json::json!(round4(font_size)));
+    metrics.insert(
+        "minFontSizePt".into(),
+        serde_json::json!(round4(min_font_size)),
+    );
+    metrics.insert("fontNames".into(), serde_json::json!(font_names));
+    metrics.insert("fontRunCount".into(), serde_json::json!(font_runs));
+    metrics.insert(
+        "inheritedFontRunCount".into(),
+        serde_json::json!(inherited_runs),
+    );
+    metrics.insert("isPlaceholder".into(), serde_json::json!(false));
+    metrics.insert("isTable".into(), serde_json::json!(true));
+    metrics.insert("estimatedLinesNeeded".into(), serde_json::json!(0));
+    metrics.insert("capacityLines".into(), serde_json::json!(0));
+    Some(Shape {
+        id,
+        name,
+        kind: "other".into(),
+        unit_index: slide_index,
+        group_path: context.group_path.clone(),
+        bounds,
+        text,
+        metrics,
+        estimated_lines: 0.0,
+        capacity_lines: 0.0,
+        font_size,
+        parent: parent.cloned(),
+        placeholder_type: None,
+        connector: false,
+    })
 }
 
 fn create_shape(
@@ -708,7 +930,8 @@ fn create_shape(
     let right_inset = number(body, "rIns", local_w * 0.02);
     let top_inset = number(body, "tIns", local_h * 0.02);
     let bottom_inset = number(body, "bIns", local_h * 0.02);
-    let (text, paragraphs, font_size) = text_metrics(shape);
+    let (text, paragraphs, font_size, min_font_size, font_names, inherited_runs, font_runs) =
+        text_metrics(shape);
     let inner_width = (global_w - left_inset - right_inset).max(1.0);
     let inner_height = (global_h - top_inset - bottom_inset).max(1.0);
     let capacity_lines = (inner_height / (font_size * EMU_PER_POINT * 1.25))
@@ -744,6 +967,20 @@ fn create_shape(
     metrics.insert("charCount".into(), serde_json::json!(text.len()));
     metrics.insert("paragraphCount".into(), serde_json::json!(paragraphs));
     metrics.insert("fontSizePt".into(), serde_json::json!(round4(font_size)));
+    metrics.insert(
+        "minFontSizePt".into(),
+        serde_json::json!(round4(min_font_size)),
+    );
+    metrics.insert("fontNames".into(), serde_json::json!(font_names));
+    metrics.insert("fontRunCount".into(), serde_json::json!(font_runs));
+    metrics.insert(
+        "inheritedFontRunCount".into(),
+        serde_json::json!(inherited_runs),
+    );
+    metrics.insert(
+        "isPlaceholder".into(),
+        serde_json::json!(placeholder_type.is_some()),
+    );
     metrics.insert(
         "estimatedLinesNeeded".into(),
         serde_json::json!(estimated_lines),
@@ -899,7 +1136,8 @@ fn detect_anomalies(slide: usize, shapes: &[Shape], safe: [f64; 4]) -> Vec<Anoma
     let mut output = Vec::new();
     let mut sequence = 0;
     for shape in shapes {
-        let has_text = !shape.text.trim().is_empty() && !is_offslide_title(shape);
+        let has_text =
+            !shape.text.trim().is_empty() && shape.kind != "table" && !is_offslide_title(shape);
         if has_text && shape.estimated_lines > shape.capacity_lines {
             add_anomaly(
                 &mut output,

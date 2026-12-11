@@ -82,6 +82,85 @@ export function applyQualityProfile(
     }));
 }
 
+const SERIF_FONT_PATTERN = /serif|mincho|mingcho|明朝|songti|simsun|times new roman|georgia|cambria/i;
+
+function profileFontMinimum(profile: QualityProfile): number {
+  return profile === "presentation" ? 28 : 10;
+}
+
+function typographyAnomalies(units: ScanResult["units"], profile: QualityProfile): XrayAnomaly[] {
+  const minimum = profileFontMinimum(profile);
+  const output: XrayAnomaly[] = [];
+  for (const unit of units) {
+    for (const shape of unit.shapes) {
+      if (!shape.text?.trim() || shape.metrics?.isPlaceholder === true) {
+        continue;
+      }
+      const inherited = Number(shape.metrics?.inheritedFontRunCount ?? 0);
+      const runCount = Number(shape.metrics?.fontRunCount ?? 0);
+      const minimumSize = Number(shape.metrics?.minFontSizePt ?? 0);
+      const names = Array.isArray(shape.metrics?.fontNames)
+        ? shape.metrics.fontNames.filter((name): name is string => typeof name === "string")
+        : [];
+      const baseEvidence = {
+        profile,
+        shapeName: shape.name,
+        fontNames: names,
+        fontRunCount: runCount
+      };
+      const region = {
+        x: shape.box.x,
+        y: shape.box.y,
+        w: shape.box.w,
+        h: shape.box.h,
+        right: shape.box.right,
+        bottom: shape.box.bottom
+      };
+      if (inherited > 0) {
+        output.push({
+          id: `${shape.id}-font-inherited`,
+          code: "FONT_INHERITED",
+          severity: "warning",
+          unitIndex: unit.index,
+          targetIds: [shape.id],
+          message: `${shape.name} inherits its font for ${inherited} text run(s).`,
+          evidence: { ...baseEvidence, inheritedFontRunCount: inherited },
+          region
+        });
+      }
+      const serifNames = names.filter((name) => SERIF_FONT_PATTERN.test(name));
+      if (serifNames.length > 0) {
+        output.push({
+          id: `${shape.id}-font-serif`,
+          code: "SERIF_FONT_DETECTED",
+          severity: "warning",
+          unitIndex: unit.index,
+          targetIds: [shape.id],
+          message: `${shape.name} uses a serif typeface: ${serifNames.join(", ")}.`,
+          evidence: { ...baseEvidence, serifFontNames: serifNames },
+          region
+        });
+      }
+      const effectiveMinimum = shape.metrics?.isTable === true && profile === "plan"
+        ? 8
+        : minimum;
+      if (minimumSize > 0 && minimumSize < effectiveMinimum) {
+        output.push({
+          id: `${shape.id}-font-size`,
+          code: "FONT_SIZE_BELOW_MINIMUM",
+          severity: "warning",
+          unitIndex: unit.index,
+          targetIds: [shape.id],
+          message: `${shape.name} uses ${minimumSize}pt text below the ${effectiveMinimum}pt ${profile} minimum.`,
+          evidence: { ...baseEvidence, minimumFontSizePt: minimumSize, requiredMinimumPt: effectiveMinimum },
+          region
+        });
+      }
+    }
+  }
+  return output;
+}
+
 export async function scanPptx(targetPath: string, options: ScanOptions = {}): Promise<SlidexScanResult> {
   const resolvedPath = path.resolve(targetPath);
   const profile = parseQualityProfile(options.profile);
@@ -92,10 +171,13 @@ export async function scanPptx(targetPath: string, options: ScanOptions = {}): P
     ? native.units.filter((unit) => !unit.hidden)
     : native.units;
   const includedUnitIndexes = new Set(units.map((unit) => unit.index));
-  const anomalies = applyQualityProfile(
-    native.anomalies.filter((anomaly) => includedUnitIndexes.has(anomaly.unitIndex)),
-    profile
-  );
+  const anomalies = [
+    ...applyQualityProfile(
+      native.anomalies.filter((anomaly) => includedUnitIndexes.has(anomaly.unitIndex)),
+      profile
+    ),
+    ...typographyAnomalies(units, profile)
+  ];
 
   return {
     schemaVersion: "1.0.0",
