@@ -60,11 +60,13 @@ export function compactScan(
   const sorted = sortAnomalies(result.anomalies);
   const shown = sorted.slice(0, options.maxAnomalies);
   const map = options.detail === "anomalies" ? detailedAnomaly : briefAnomaly;
+  const profile = (result as ScanResult & { profile?: string }).profile;
   const slideCount = result.units.length;
   return {
     scanId: result.scanId,
     targetPath: result.targetPath,
     targetHash: result.targetHash,
+    ...(profile ? { profile } : {}),
     summary: result.summary,
     slides: slideCount,
     ...(result.canvas ? { canvas: result.canvas } : {}),

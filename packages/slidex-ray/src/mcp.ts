@@ -20,7 +20,7 @@ import {
   type SafeMargin,
   type SlidePatchApplyResult
 } from "./patch.js";
-import { scanPptx } from "./scanner.js";
+import { parseQualityProfile, scanPptx, scanQualityProfile } from "./scanner.js";
 
 
 const DEFAULT_MARGIN: SafeMargin = { left: 0.05, right: 0.05, top: 0.06, bottom: 0.07 };
@@ -71,6 +71,13 @@ const DETAIL_PROPERTY = {
   description: "summary: counts and short findings. anomalies: adds evidence. full: entire shape tree (large)."
 };
 
+const PROFILE_PROPERTY = {
+  type: "string",
+  enum: ["presentation", "plan", "partial"],
+  default: "presentation",
+  description: "presentation: projected slides. plan: dense delivery documents. partial: blocking checks for a focused edit."
+};
+
 const PATCH_PROPERTIES = {
   baseReportPath: { type: "string", description: "reportPath returned by slidex_scan." },
   patchSetPath: { type: "string", description: "Patch set file, e.g. from slidex_plan_patch. Omit when passing patches." },
@@ -103,6 +110,7 @@ function toolDefinitions(): unknown[] {
         properties: {
           filePath: { type: "string" },
           includeHidden: { type: "boolean", default: true },
+          profile: PROFILE_PROPERTY,
           detail: DETAIL_PROPERTY,
           maxAnomalies: { type: "number", default: DEFAULT_MAX_ANOMALIES, minimum: 1, maximum: 500 },
           reportPath: { type: "string", description: "Where to save the full report. Default: .slidex/ next to the deck." }
@@ -116,6 +124,7 @@ function toolDefinitions(): unknown[] {
         type: "object",
         properties: {
           workspaceRoot: { type: "string" },
+          profile: PROFILE_PROPERTY,
           maxFiles: { type: "number", default: 20, minimum: 1, maximum: 100 }
         }
       }
@@ -204,11 +213,22 @@ async function writeJson(filePath: string, value: unknown): Promise<string> {
 
 function defaultReportPath(scan: ScanResult): string {
   const target = path.resolve(scan.targetPath);
-  return path.join(path.dirname(target), ".slidex", `${path.basename(target)}.${scan.targetHash.slice(0, 12)}.scan.json`);
+  const profile = (scan as ScanResult & { profile?: string }).profile ?? "presentation";
+  const profileSuffix = profile === "presentation" ? "" : `.${profile}`;
+  return path.join(
+    path.dirname(target),
+    ".slidex",
+    `${path.basename(target)}.${scan.targetHash.slice(0, 12)}${profileSuffix}.scan.json`
+  );
 }
 
-async function scanAndSave(filePath: string, includeHidden: boolean, reportPath?: string): Promise<{ scan: ScanResult; reportPath: string }> {
-  const scan = await scanPptx(filePath, { includeHidden });
+async function scanAndSave(
+  filePath: string,
+  includeHidden: boolean,
+  profile: string | undefined,
+  reportPath?: string
+): Promise<{ scan: ScanResult; reportPath: string }> {
+  const scan = await scanPptx(filePath, { includeHidden, profile: parseQualityProfile(profile) });
   return { scan, reportPath: await writeJson(reportPath ?? defaultReportPath(scan), scan) };
 }
 
@@ -293,6 +313,7 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
     const { scan, reportPath } = await scanAndSave(
       filePath,
       argumentsValue.includeHidden !== false,
+      argumentsValue.profile === undefined ? undefined : String(argumentsValue.profile),
       argumentsValue.reportPath ? String(argumentsValue.reportPath) : undefined
     );
     return compactScan(scan, {
@@ -319,12 +340,18 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
 
   if (name === "slidex_scan_workspace") {
     const workspaceRoot = path.resolve(String(argumentsValue.workspaceRoot ?? process.env.SLIDEX_WORKSPACE_ROOT ?? process.cwd()));
+    const profile = parseQualityProfile(argumentsValue.profile);
     const maxFiles = typeof argumentsValue.maxFiles === "number" ? Math.max(1, Math.min(100, argumentsValue.maxFiles)) : 20;
     const files = await listPptxFiles(workspaceRoot);
     const results: unknown[] = [];
     for (const file of files.slice(0, maxFiles)) {
-      const { scan, reportPath } = await scanAndSave(file, true);
-      results.push({ file: scan.targetPath, ...scan.summary, reportPath });
+      const { scan, reportPath } = await scanAndSave(file, true, profile);
+      results.push({
+        file: scan.targetPath,
+        profile: scanQualityProfile(scan),
+        ...scan.summary,
+        reportPath
+      });
     }
     return {
       workspaceRoot,
@@ -341,7 +368,14 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
     if (!baseReportPath || !targetReportPath) {
       throw new Error("baseReportPath and targetReportPath are required.");
     }
-    return compactDiff(diffScanResults(await readJson<ScanResult>(baseReportPath), await readJson<ScanResult>(targetReportPath)));
+    const baseScan = await readJson<ScanResult>(baseReportPath);
+    const targetScan = await readJson<ScanResult>(targetReportPath);
+    const baseProfile = scanQualityProfile(baseScan);
+    const targetProfile = scanQualityProfile(targetScan);
+    if (baseProfile !== targetProfile) {
+      throw new Error(`Cannot diff scans with different profiles: ${baseProfile} and ${targetProfile}.`);
+    }
+    return compactDiff(diffScanResults(baseScan, targetScan));
   }
 
   if (name === "slidex_apply_patch") {

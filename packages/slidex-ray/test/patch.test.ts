@@ -349,7 +349,7 @@ test("adds normAutofit before extLst without changing text content", async () =>
   const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-autofit-patch-"));
   try {
     const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
-    const baseScan = await scanPptx(targetPath, { includeHidden: true });
+    const baseScan = await scanPptx(targetPath, { includeHidden: true, profile: "partial" });
     const anomaly = baseScan.anomalies.find((candidate) => candidate.code === "TEXT_BOX_OVERFLOW_ESTIMATED");
     const unit = baseScan.units.find((candidate) => candidate.index === anomaly?.unitIndex);
     const target = unit?.shapes.find((shape) => anomaly?.targetIds.includes(shape.id));
@@ -374,6 +374,7 @@ test("adds normAutofit before extLst without changing text content", async () =>
     assert.equal(result.verificationScan?.units
       .flatMap((candidate) => candidate.shapes)
       .find((shape) => shape.id === target.id)?.text, target.text);
+    assert.equal((result.verificationScan as unknown as { profile?: string })?.profile, "partial");
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }

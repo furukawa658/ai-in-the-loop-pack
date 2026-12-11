@@ -83,6 +83,16 @@ try {
     pptxPath
   ]);
   const cliResult = JSON.parse(stdout);
+  const { stdout: partialCliStdout } = await execFileAsync(process.execPath, [
+    path.join(packageRoot, "dist", "cli.cjs"),
+    "scan",
+    pptxPath,
+    "--profile",
+    "partial"
+  ]);
+  const partialCliResult = JSON.parse(partialCliStdout);
+  assert.equal(partialCliResult.profile, "partial");
+  assert.equal(partialCliResult.anomalies.some((anomaly) => anomaly.code === "TEXT_BOX_TIGHT"), false);
 
   const client = createMcpClient();
   try {
@@ -94,12 +104,15 @@ try {
     for (const name of ["slidex_scan", "slidex_get_shapes", "slidex_plan_patch", "slidex_apply_patch", "slidex_rollback", "slidex_heal"]) {
       assert.ok(tools.result.tools.some((tool) => tool.name === name), `Missing MCP tool ${name}`);
     }
+    const scanTool = tools.result.tools.find((tool) => tool.name === "slidex_scan");
+    assert.deepEqual(scanTool.inputSchema.properties.profile.enum, ["presentation", "plan", "partial"]);
     const scanResponse = await client.request("tools/call", {
       name: "slidex_scan",
       arguments: { filePath: pptxPath }
     });
     const mcpResult = JSON.parse(scanResponse.result.content[0].text);
 
+    assert.equal(mcpResult.profile, "presentation");
     assert.equal(mcpResult.summary.targetCount, cliResult.summary.targetCount);
     assert.deepEqual(
       mcpResult.anomalies.map((anomaly) => anomaly.code).sort(),
@@ -109,12 +122,29 @@ try {
     assert.equal(mcpResult.units, undefined);
     assert.ok(scanResponse.result.content[0].text.length < stdout.length, "summary must be smaller than the full CLI report");
     assert.ok(!scanResponse.result.content[0].text.includes("\n"), "MCP JSON must be compact");
+    const partialResponse = await client.request("tools/call", {
+      name: "slidex_scan",
+      arguments: { filePath: pptxPath, profile: "partial", detail: "anomalies" }
+    });
+    const partialResult = JSON.parse(partialResponse.result.content[0].text);
+    assert.equal(partialResult.profile, "partial");
+    assert.equal(partialResult.anomalies.some((anomaly) => anomaly.code === "TEXT_BOX_TIGHT"), false);
+    assert.ok(partialResult.anomalies.every((anomaly) => anomaly.evidence?.profile === "partial"));
+    assert.notEqual(partialResult.reportPath, mcpResult.reportPath);
 
     const beforePath = path.join(fixtureDir, "before.json");
     const afterPath = mcpResult.reportPath;
     await writeFile(beforePath, JSON.stringify(cliResult), "utf8");
     const savedReport = JSON.parse(await readFile(afterPath, "utf8"));
     assert.equal(savedReport.units.length, cliResult.units.length);
+
+    const profileMismatchResponse = await client.request("tools/call", {
+      name: "slidex_diff_scans",
+      arguments: { baseReportPath: beforePath, targetReportPath: partialResult.reportPath }
+    });
+    assert.equal(profileMismatchResponse.result.isError, true);
+    const profileMismatch = JSON.parse(profileMismatchResponse.result.content[0].text);
+    assert.match(profileMismatch.message, /different profiles/);
 
     const shapesResponse = await client.request("tools/call", {
       name: "slidex_get_shapes",

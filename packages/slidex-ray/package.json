@@ -96,6 +96,13 @@
           "scope": "resource",
           "description": "Scan a changed PPTX file when it is saved."
         },
+        "slidexRay.profile": {
+          "type": "string",
+          "enum": ["presentation", "plan", "partial"],
+          "default": "presentation",
+          "scope": "resource",
+          "description": "Quality profile used for SLIDEX-RAY scans."
+        },
         "slidexRay.safeMargin": {
           "type": "object",
           "default": {
