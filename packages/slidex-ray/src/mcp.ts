@@ -14,8 +14,10 @@ import {
 } from "./agent-output.js";
 import {
   applySlidePatchSet,
+  createRepairPatchSet,
   createSafeMarginPatchSet,
   defaultSlideSnapshotPath,
+  isRepairableAnomaly,
   rollbackSlidePatch,
   type SafeMargin,
   type SlidePatchApplyResult
@@ -157,13 +159,13 @@ function toolDefinitions(): unknown[] {
     },
     {
       name: "slidex_plan_patch",
-      description: "Draft a patch set that moves SAFE_MARGIN_VIOLATION shapes inside the safe margin. Returns patchSetPath for slidex_apply_patch; other findings are listed as skipped.",
+      description: "Draft bounded repair patches for safe-margin, font, style, chart, and table findings. Semantic or unsupported findings are listed as skipped.",
       inputSchema: {
         type: "object",
         required: ["reportPath"],
         properties: {
           reportPath: { type: "string" },
-          anomalyIds: { type: "array", items: { type: "string" }, description: "Default: every safe-margin finding." },
+          anomalyIds: { type: "array", items: { type: "string" }, description: "Default: every finding with a deterministic repair policy." },
           safeMargin: { type: "object", description: "Normalized left/right/top/bottom margins." }
         }
       }
@@ -244,12 +246,23 @@ async function planPatchTool(argumentsValue: Record<string, unknown>): Promise<u
   const scan = await readJson<ScanResult>(reportPath);
   const requested = Array.isArray(argumentsValue.anomalyIds) ? argumentsValue.anomalyIds.map(String) : undefined;
   const margin = { ...DEFAULT_MARGIN, ...((argumentsValue.safeMargin ?? {}) as Partial<SafeMargin>) };
-  const candidates = scan.anomalies.filter((anomaly) => requested ? requested.includes(anomaly.id) : anomaly.code === "SAFE_MARGIN_VIOLATION");
+  const candidates = scan.anomalies.filter((anomaly) => requested ? requested.includes(anomaly.id) : isRepairableAnomaly(anomaly.code));
   const patches: XrayPatchSet["patches"] = [];
   const skipped: { id: string; reason: string }[] = [];
+  const signatures = new Set<string>();
   for (const anomaly of candidates) {
     try {
-      patches.push(...createSafeMarginPatchSet(scan, anomaly.id, margin).patches);
+      const planned = anomaly.code === "SAFE_MARGIN_VIOLATION"
+        ? createSafeMarginPatchSet(scan, anomaly.id, margin).patches
+        : createRepairPatchSet(scan, anomaly.id).patches;
+      if (planned.some((patch) => signatures.has(patch.signature))) {
+        skipped.push({ id: anomaly.id, reason: "The target and operation are already covered by another patch." });
+        continue;
+      }
+      for (const patch of planned) {
+        signatures.add(patch.signature);
+      }
+      patches.push(...planned);
     } catch (error: unknown) {
       skipped.push({ id: anomaly.id, reason: error instanceof Error ? error.message : String(error) });
     }

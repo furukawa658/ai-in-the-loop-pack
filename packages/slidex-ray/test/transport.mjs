@@ -160,7 +160,13 @@ try {
     });
     const plan = JSON.parse(planResponse.result.content[0].text);
     assert.ok(plan.plannedCount >= 1);
-    assert.ok((await readFile(plan.patchSetPath, "utf8")).includes("move_shape"));
+    const plannedPatchSet = JSON.parse(await readFile(plan.patchSetPath, "utf8"));
+    const plannedOperations = new Set(plannedPatchSet.patches.map((patch) => patch.op));
+    assert.ok(plannedOperations.has("move_shape"));
+    assert.ok(plannedOperations.has("set_font_family"));
+    assert.ok(plannedOperations.has("normalize_table_borders"));
+    assert.ok(plannedOperations.has("set_chart_zero_baseline"));
+    assert.equal(new Set(plannedPatchSet.patches.map((patch) => patch.signature)).size, plannedPatchSet.patches.length);
     const diffProcess = await execFileAsync(process.execPath, [
       path.join(packageRoot, "dist", "cli.cjs"),
       "diff",

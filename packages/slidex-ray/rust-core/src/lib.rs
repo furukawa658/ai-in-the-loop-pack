@@ -418,6 +418,7 @@ struct Shape {
 
 #[derive(Clone, Debug)]
 struct ChartMetadata {
+    part_path: String,
     chart_type: String,
     is_3d: bool,
     is_doughnut: bool,
@@ -1071,7 +1072,7 @@ fn first_descendant<'a>(node: &'a XmlNode, names: &[&str]) -> Option<&'a XmlNode
     None
 }
 
-fn chart_metadata(chart: &XmlNode) -> ChartMetadata {
+fn chart_metadata(chart: &XmlNode, part_path: String) -> ChartMetadata {
     let chart_types = [
         "bar3DChart",
         "pie3DChart",
@@ -1128,6 +1129,7 @@ fn chart_metadata(chart: &XmlNode) -> ChartMetadata {
         .and_then(|properties| properties.child("ln"))
         .is_some_and(|line| line.child("noFill").is_none());
     ChartMetadata {
+        part_path,
         is_3d: chart_type.contains("3D"),
         is_doughnut: chart_type == "doughnutChart",
         chart_type,
@@ -1168,7 +1170,7 @@ fn chart_parts_for_slide(
         let Ok(chart) = parse_xml(&source) else {
             continue;
         };
-        output.insert(relationship.attr("Id"), chart_metadata(&chart));
+        output.insert(relationship.attr("Id"), chart_metadata(&chart, chart_path));
     }
     output
 }
@@ -1226,6 +1228,10 @@ fn create_chart_shape(
     };
     let mut metrics = HashMap::new();
     metrics.insert("isChart".into(), serde_json::json!(true));
+    metrics.insert(
+        "chartPartPath".into(),
+        serde_json::json!(metadata.part_path),
+    );
     metrics.insert("chartType".into(), serde_json::json!(metadata.chart_type));
     metrics.insert("chartIs3d".into(), serde_json::json!(metadata.is_3d));
     metrics.insert(
