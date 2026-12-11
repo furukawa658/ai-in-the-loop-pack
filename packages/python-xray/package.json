@@ -1,0 +1,183 @@
+{
+  "name": "python-xray",
+  "displayName": "PYTHON-X-RAY",
+  "description": "Deterministic Python coding context, impact analysis, and self-healing verification gate for AI agents.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack/tree/main/packages/python-xray#readme",
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": [
+    "AI",
+    "Linters",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "python",
+    "ai-agent",
+    "mcp",
+    "copilot",
+    "static-analysis",
+    "ast",
+    "pydantic",
+    "fastapi",
+    "pytest",
+    "ai-in-the-loop"
+  ],
+  "icon": "media/python-xray.jpg",
+  "main": "./dist/extension.cjs",
+  "bin": {
+    "python-xray": "./dist/cli.cjs"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onLanguage:python",
+    "onMcpServerDefinitionProvider:python-xray.local"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "pythonXray.scanActive",
+        "title": "PYTHON-X-RAY: Scan Active File"
+      },
+      {
+        "command": "pythonXray.scanWorkspace",
+        "title": "PYTHON-X-RAY: Scan Workspace"
+      },
+      {
+        "command": "pythonXray.healActive",
+        "title": "PYTHON-X-RAY: Apply Safe Repairs to Active File"
+      },
+      {
+        "command": "pythonXray.healWorkspace",
+        "title": "PYTHON-X-RAY: Apply Safe Repairs to Workspace"
+      },
+      {        "command": "pythonXray.healWorkspace",
+        "title": "PYTHON-X-RAY: Apply Safe Repairs to Workspace"
+      },
+      {        "command": "pythonXray.copyAiReport",
+        "title": "PYTHON-X-RAY: Copy AI Report"
+      },
+      {
+        "command": "pythonXray.copyMcpConfig",
+        "title": "PYTHON-X-RAY: Copy MCP Configuration"
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "python-xray.local",
+        "label": "PYTHON-X-RAY local Python analyzer"
+      }
+    ],
+    "languageModelTools": [
+      {
+        "name": "pythonx_map",
+        "tags": ["python", "code-map", "mcp", "ai-agent"],
+        "toolReferenceName": "pythonx_map",
+        "displayName": "PYTHON-X-RAY: Map Python Project",
+        "modelDescription": "Return compact Python module signatures, frameworks, circular imports, and God files before reading source.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "properties": { "path": { "type": "string", "default": "." }, "includePrivate": { "type": "boolean", "default": false } } }
+      },
+      {
+        "name": "pythonx_impact",
+        "tags": ["python", "impact-analysis", "mcp", "ai-agent"],
+        "toolReferenceName": "pythonx_impact",
+        "displayName": "PYTHON-X-RAY: Trace Symbol Impact",
+        "modelDescription": "Find qualified callers and matching pytest files before modifying a Python symbol.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "required": ["symbol"], "properties": { "symbol": { "type": "string" }, "path": { "type": "string", "default": "." }, "filePath": { "type": "string" }, "maxDepth": { "type": "number", "default": 2, "minimum": 1, "maximum": 5 } } }
+      },
+      {
+        "name": "pythonx_scaffold",
+        "tags": ["python", "scaffold", "mcp", "ai-agent"],
+        "toolReferenceName": "pythonx_scaffold",
+        "displayName": "PYTHON-X-RAY: Preview Python Scaffold",
+        "modelDescription": "Preview convention-aligned Python service, router, model, repository, CLI, or test code without writing files.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "required": ["kind", "name"], "properties": { "kind": { "type": "string", "enum": ["service", "router", "model", "repository", "cli", "test"] }, "name": { "type": "string" }, "targetPath": { "type": "string" } } }
+      },
+      {
+        "name": "pythonx_scan",
+        "tags": ["python", "static-analysis", "mcp", "ai-agent"],
+        "toolReferenceName": "pythonx_scan",
+        "displayName": "PYTHON-X-RAY: Scan Python Source",
+        "modelDescription": "Scan Python for PY-001 through PY-008 and return a deterministic machine-readable X-RAY report.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "required": ["path"], "properties": { "path": { "type": "string" } } }
+      },
+      {
+        "name": "pythonx_heal",
+        "tags": ["python", "self-healing", "mcp", "ai-agent"],
+        "toolReferenceName": "pythonx_heal",
+        "displayName": "PYTHON-X-RAY: Apply Safe Python Repairs",
+        "modelDescription": "Apply bounded safe repairs across guarded rounds, roll back regression, and return unresolved AI blockers.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "required": ["path"], "properties": { "path": { "type": "string" }, "maxRounds": { "type": "number", "default": 3, "minimum": 1, "maximum": 5 }, "dryRun": { "type": "boolean", "default": false } } }
+      }
+    ],
+    "configuration": {
+      "title": "PYTHON-X-RAY",
+      "properties": {
+        "pythonXray.autoScanOnSave": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Scan a changed Python file when it is saved."
+        },
+        "pythonXray.maxFiles": {
+          "type": "number",
+          "default": 500,
+          "minimum": 1,
+          "maximum": 5000,
+          "scope": "resource",
+          "description": "Maximum Python files scanned in one operation."
+        },
+        "pythonXray.maxRounds": {
+          "type": "number",
+          "default": 3,
+          "minimum": 1,
+          "maximum": 5,
+          "scope": "resource",
+          "description": "Maximum guarded repair rounds."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && node --test dist-ts/test/*.test.js && npm run build && node test/transport.mjs",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@ai-in-the-loop/xray-core": "0.1.0",
+    "@lezer/common": "^1.5.0",
+    "@lezer/python": "^1.1.18"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
+}

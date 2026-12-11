@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0 - 2026-12-11
+
+- Added PYTHON-X-RAY 0.1.0 to the Marketplace Extension Pack install graph.
+- Updated the bundled agent tool count, keywords, README coverage, CI packaging, and VSIX verification to seventeen extensions.
+
 ## 0.13.0 - 2026-12-10
 
 - Bundled the correlated DOC-X-RAY 0.2.4 and DIAGRAM-X-RAY 0.1.6 releases for shared Mermaid evidence and review dispositions.

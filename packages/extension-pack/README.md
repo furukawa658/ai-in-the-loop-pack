@@ -10,7 +10,7 @@ One install gives AI agents format-specific scanners for generated artifacts and
 
 **For AI agents.**
 
-An AI-agent MCP extension pack that installs deterministic X-ray tools for generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, OpenAPI contracts, TypeScript Zod schemas, Java, C#, Rust, Windows/browser UI workflows, and GitHub Actions workflows.
+An AI-agent MCP extension pack that installs deterministic X-ray tools for generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, OpenAPI contracts, TypeScript Zod schemas, Java, C#, Rust, Python, Windows/browser UI workflows, and GitHub Actions workflows.
 
 A human installs and approves the extension in VS Code. VS Code only hosts the local MCP server; the AI agent is the primary operator and consumes the machine-readable report.
 
@@ -31,13 +31,13 @@ Example:
 
 ## Why This Exists
 
-The pack installs sixteen specialist extensions so the active AI agent can select the right scanner, generator, verifier, or deterministic fault injector for the current task.
+The pack installs seventeen specialist extensions so the active AI agent can select the right scanner, generator, verifier, or deterministic fault injector for the current task.
 
 DOC-X-RAY and DIAGRAM-X-RAY now share stable Mermaid target IDs, content hashes, source spans, and heading context. The agent can correlate document-level and diagram-level findings for the exact same block, then distinguish automatic fixes from AI or human review.
 
 ## Agent Capabilities
 
-- Bundles sixteen specialist local MCP servers into one Marketplace install.
+- Bundles seventeen specialist local MCP servers into one Marketplace install.
 - Correlates DOC-X-RAY document evidence with DIAGRAM-X-RAY Mermaid evidence through shared block identity.
 - Lets the agent choose the server by artifact type without a separate manual configuration step.
 - Keeps report contracts, review disposition, diff classification, and bounded-repair policy product-specific.
@@ -57,6 +57,7 @@ DOC-X-RAY and DIAGRAM-X-RAY now share stable Mermaid target IDs, content hashes,
 | [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | [![JAVA-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.java-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | [![JAVA-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.java-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | Java 17/21 and Spring Boot/JPA diagnostics with bounded source repair |
 | [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer) | [![CSHARP-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.csharp-xray-analyzer.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer) | [![CSHARP-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.csharp-xray-analyzer.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer) | C#, ASP.NET Core, EF Core, IIS, and cross-file DI diagnostics with bounded source repair |
 | [RUST-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | [![RUST-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.rust-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | [![RUST-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.rust-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | Rust AST diagnostics and guarded source or Cargo.toml repair |
+| [PYTHON-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | [![PYTHON-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.python-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | [![PYTHON-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.python-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | Python project maps, symbol impact, AI-focused scans, and guarded self-healing for coding agents |
 | [OPENAPI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | [![OPENAPI-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.openapi-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | [![OPENAPI-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.openapi-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | OpenAPI 3.1 scan, bounded repair, split reference, contract drift, runtime probe, and context slicing |
 | [UI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | [![UI-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.ui-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | [![UI-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ui-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | Windows UI Automation and CDP browser scan, action, and diff |
 | [ZOD-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | [![ZOD-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.zod-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | [![ZOD-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.zod-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | TypeScript Zod schema scan, safe repair previews, strict LLM JSON Schema, deterministic fuzz inputs, and dependency slices |

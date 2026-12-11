@@ -35,6 +35,10 @@
 
 ## Gate 5: Marketplace
 
+- PYTHON-X-RAYは`python-v<version>`で単体releaseとMarketplace publishを先に行う。
+- `ShunsukeF.python-xray`のMarketplace listingでversion、README、icon、5 MCP toolを確認する。
+- 単体listingが取得可能になってから、Pack `0.14.0`以上のreleaseを行う。
+- Packの`extensionPack`に`ShunsukeF.python-xray`が含まれ、READMEがPython-X-RAYを説明していることを確認する。
 - `VSCE_PAT`はGitHub Actions Secretだけから供給する。
 - 公開はtagまたは承認済みworkflow_dispatchから実行する。
 - 失敗時は既存versionを上書きせず、原因を修正してversionを上げる。
