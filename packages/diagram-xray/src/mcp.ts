@@ -2,6 +2,7 @@ import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
 import { diffScanResults, type ScanResult } from "@ai-in-the-loop/xray-core";
+import { diagramxCompose, type DiagramComposeInput } from "./composer.js";
 import { repairDiagram, scanDiagram } from "./scanner.js";
 
 interface Request { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Record<string, unknown> }
@@ -19,6 +20,7 @@ async function discover(root: string, directory = root, found: string[] = [], de
   return found;
 }
 function definitions(): unknown[] { return [
+  { name: "diagramx_compose", description: "Compile logical diagram nodes, edges, and groups into deterministic human-readable Mermaid with a bounded self-scan.", inputSchema: { type: "object", required: ["nodes"], properties: { format: { type: "string", enum: ["mermaid"], default: "mermaid" }, intent: { type: "string", enum: ["auto", "architecture", "workflow", "state"], default: "auto" }, maxNodesPerDiagram: { type: "number", default: 18, minimum: 4, maximum: 40 }, groups: { type: "array", items: { type: "object", required: ["id", "label"], properties: { id: { type: "string" }, label: { type: "string" }, tier: { type: "number", minimum: 0, maximum: 10 } } } }, nodes: { type: "array", minItems: 1, items: { type: "object", required: ["id", "label"], properties: { id: { type: "string" }, label: { type: "string" }, role: { type: "string", enum: ["actor", "process", "decision", "datastore", "external", "note"] }, groupId: { type: "string" }, emphasis: { type: "string", enum: ["normal", "primary", "warning"] } } } }, edges: { type: "array", items: { type: "object", required: ["from", "to"], properties: { from: { type: "string" }, to: { type: "string" }, label: { type: "string" }, kind: { type: "string", enum: ["sync", "async", "data", "fallback"] } } } } } } },
   { name: "diagramx_scan", description: "Scan Mermaid or SVG diagrams for silent AI-generated syntax and layout defects.", inputSchema: { type: "object", required: ["filePath"], properties: { filePath: { type: "string" } } } },
   { name: "diagramx_repair", description: "Apply bounded deterministic repairs to Mermaid source.", inputSchema: { type: "object", required: ["filePath"], properties: { filePath: { type: "string" } } } },
   { name: "diagramx_scan_workspace", description: "Scan Mermaid, SVG, and Markdown diagram sources in a workspace.", inputSchema: { type: "object", properties: { workspaceRoot: { type: "string" }, maxFiles: { type: "number", default: 30, minimum: 1, maximum: 100 } } } },
@@ -26,6 +28,7 @@ function definitions(): unknown[] { return [
 ]; }
 async function readReport(file: string): Promise<ScanResult> { return JSON.parse(await readFile(path.resolve(file), "utf8")) as ScanResult; }
 async function call(name: string, args: Record<string, unknown>): Promise<unknown> {
+  if (name === "diagramx_compose") return diagramxCompose(args as unknown as DiagramComposeInput);
   if (name === "diagramx_scan") return scanDiagram(String(args.filePath ?? ""));
   if (name === "diagramx_repair") return repairDiagram(String(args.filePath ?? ""));
   if (name === "diagramx_scan_workspace") {
