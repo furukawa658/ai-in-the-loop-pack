@@ -23,6 +23,7 @@ import {
   type SlidePatchApplyResult
 } from "./patch.js";
 import { parseQualityProfile, scanPptx, scanQualityProfile } from "./scanner.js";
+import { analyzeRenderedSlides } from "./visual.js";
 
 
 const DEFAULT_MARGIN: SafeMargin = { left: 0.05, right: 0.05, top: 0.06, bottom: 0.07 };
@@ -128,6 +129,18 @@ function toolDefinitions(): unknown[] {
           workspaceRoot: { type: "string" },
           profile: PROFILE_PROPERTY,
           maxFiles: { type: "number", default: 20, minimum: 1, maximum: 100 }
+        }
+      }
+    },
+    {
+      name: "slidex_scan_visual",
+      description: "Analyze local rendered PNG slides for color distribution, palette contrast, and color-vision distinction risks. No image is uploaded or modified.",
+      inputSchema: {
+        type: "object",
+        required: ["imagePaths"],
+        properties: {
+          imagePaths: { type: "array", minItems: 1, maxItems: 500, items: { type: "string" } },
+          reportPath: { type: "string", description: "Optional path for the full visual report." }
         }
       }
     },
@@ -334,6 +347,16 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
       maxAnomalies: clampNumber(argumentsValue.maxAnomalies, DEFAULT_MAX_ANOMALIES, 1, 500),
       reportPath
     });
+  }
+
+  if (name === "slidex_scan_visual") {
+    const imagePaths = Array.isArray(argumentsValue.imagePaths) ? argumentsValue.imagePaths.map(String) : [];
+    const result = await analyzeRenderedSlides(imagePaths);
+    const requestedReportPath = argumentsValue.reportPath ? path.resolve(String(argumentsValue.reportPath)) : undefined;
+    if (requestedReportPath) {
+      await writeJson(requestedReportPath, result);
+    }
+    return requestedReportPath ? { ...result, reportPath: requestedReportPath } : result;
   }
 
   if (name === "slidex_get_shapes") {
