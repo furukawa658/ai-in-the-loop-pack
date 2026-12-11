@@ -69,6 +69,28 @@ test("applies quality profiles while preserving the default scan contract", asyn
   }
 });
 
+test("detects delivery-readiness defects in plan profile", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-delivery-"));
+  try {
+    const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"), { delivery: true });
+    const result = await scanPptx(targetPath, { profile: "plan", includeHidden: true });
+    const codes = new Set(result.anomalies.map((anomaly) => anomaly.code));
+
+    assert.ok(codes.has("COVER_MISSING"));
+    assert.ok(codes.has("TABLE_OF_CONTENTS_MISSING"));
+    assert.ok(codes.has("INTERNAL_COMMENT_LEFT"));
+    assert.equal(result.anomalies.some((anomaly) =>
+      anomaly.code === "INTERNAL_COMMENT_LEFT" && anomaly.targetIds.some((id) =>
+        result.units.flatMap((unit) => unit.shapes).find((shape) => shape.id === id)?.name === "Audience question")), false);
+    assert.ok(codes.has("GENERIC_SHAPE_NAME"));
+    assert.ok(codes.has("SPEAKER_NOTES_HISTORY"));
+    assert.ok(codes.has("SPEAKER_NOTES_DUPLICATE_BODY"));
+    assert.ok(codes.has("THANK_YOU_ONLY_FINAL_SLIDE"));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
 test("detects misleading chart types and chart styling", async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-charts-"));
   try {
