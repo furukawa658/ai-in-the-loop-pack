@@ -50,6 +50,26 @@ function slide(content: string, hidden = false): string {
 </p:sld>`;
 }
 
+function decoratedShape(
+  id: number,
+  name: string,
+  left: number,
+  top: number,
+  shapeStyle: string,
+  textStyle = ""
+): string {
+  return `
+<p:sp>
+  <p:nvSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+  <p:spPr>
+    <a:xfrm><a:off x="${x(left)}" y="${y(top)}"/><a:ext cx="${x(0.22)}" cy="${y(0.06)}"/></a:xfrm>
+    <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+    ${shapeStyle}
+  </p:spPr>
+  <p:txBody><a:bodyPr wrap="square"/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1800">${textStyle}</a:rPr><a:t>Styled text</a:t></a:r></a:p></p:txBody>
+</p:sp>`;
+}
+
 function connector(id: number, name: string, left: number, top: number, width: number, height: number): string {
   return `
 <p:cxnSp>
@@ -152,6 +172,14 @@ export async function createFixturePptx(outputPath: string): Promise<string> {
     + shape(18, "Stack C", 0.79, 0.22, 0.12, 0.04, "C")
     + titlePlaceholder(19, "Crowded title", 0.48)
     + shape(20, "Near title content", 0.20, 0.545, 0.35, 0.08, "Content")
+    + decoratedShape(21, "Noisy card", 0.05, 0.88,
+      `<a:solidFill><a:srgbClr val="DDEBF7"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val="1F4E79"/></a:solidFill></a:ln><a:effectLst><a:outerShdw blurRad="40000" dist="20000" dir="5400000"><a:srgbClr val="000000"/></a:outerShdw><a:glow rad="20000"><a:srgbClr val="70AD47"/></a:glow></a:effectLst>`)
+    + decoratedShape(22, "Gradient text card", 0.34, 0.88,
+      `<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="FFFFFF"/></a:gs><a:gs pos="100000"><a:srgbClr val="DDEBF7"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/></a:gradFill>`,
+      `<a:effectLst><a:glow rad="12000"><a:srgbClr val="0070C0"/></a:glow></a:effectLst>`)
+    + decoratedShape(23, "Beveled card", 0.63, 0.88,
+      `<a:sp3d><a:bevelT w="20000" h="20000"/><a:bevelB w="10000" h="10000"/></a:sp3d>`)
+    + decoratedShape(24, "Empty effect card", 0.05, 0.80, "", `<a:effectLst/>`)
   ));
   files["ppt/slides/slide2.xml"] = strToU8(slide(
     shape(2, "OverflowBox", 0.15, 0.15, 0.50, 0.075, "This deliberately long sentence has too many characters for the small text box and should require several lines beyond the available height.", 18)
