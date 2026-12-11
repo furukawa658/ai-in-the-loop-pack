@@ -6,14 +6,14 @@
 
 **For AI agents that generate, edit, and verify code and non-code artifacts in VS Code.**
 
-AI-IN-THE-LOOP PACK is an MCP tool suite for AI agents. It converts generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, OpenAPI contracts, TypeScript Zod schemas, Java, C#, Rust, Python source, Windows/browser UI state, and GitHub Actions workflows into deterministic, machine-readable evidence. ChaosForge then generates reproducible local HTTP, stream, state, protocol, and resource failures so the agent can expose missing resilience and verify a repair under the same request sequence.
+AI-IN-THE-LOOP PACK is an MCP tool suite for AI agents. It converts generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, OpenAPI contracts, TypeScript Zod schemas, Java, C#, Blazor, Rust, Python source, Windows/browser UI state, and GitHub Actions workflows into deterministic, machine-readable evidence. ChaosForge then generates reproducible local HTTP, stream, state, protocol, and resource failures so the agent can expose missing resilience and verify a repair under the same request sequence.
 
 A human installs the extension pack and approves its use. After that, the AI agent is the primary operator.
 
 ## Agent Quick Start
 
 1. Install and approve `ShunsukeF.ai-in-the-loop-pack` in VS Code.
-2. Let the agent discover the local stdio MCP servers contributed by the seventeen bundled extensions.
+2. Let the agent discover the local stdio MCP servers contributed by the eighteen bundled extensions.
 3. Ask the agent to scan the target, consume the structured report, apply only an allowed correction, and rescan until the stop condition is met.
 
 Example:
@@ -52,6 +52,7 @@ Each report exposes stable IDs, locations, severity, rule-specific evidence, and
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | Playwright `*.spec.*`, `*.test.*` | `pwx_scan`, `pwx_repair`, `pwx_scan_workspace`, `pwx_diff_scans` |
 | [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | `.java` | `javax_scan`, `javax_repair`, `javax_scan_workspace`, `javax_diff_scans`, `javax_explain_rule` |
 | [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer) | `.cs`, `.csproj`, `web.config` | `csx_scan`, `csx_repair`, `csx_scan_project`, `csx_inspect_structure`, `csx_diff_scans` |
+| [BLAZOR-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.blazor-xray) | `.razor`, `.razor.cs`, `.razor.css`, `Program.cs` | `blazorx_scan`, `blazorx_heal`, `blazorx_map`, `blazorx_impact`, `blazorx_scaffold` |
 | [RUST-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | `.rs`, `Cargo.toml` | `rust_scan`, `rust_heal` |
 | [PYTHON-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | `.py` | `pythonx_map`, `pythonx_impact`, `pythonx_scaffold`, `pythonx_scan`, `pythonx_heal` |
 | [OPENAPI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | OpenAPI 3.1 YAML / JSON | `openapi_scan`, `openapi_heal`, `openapi_scan_project`, `openapi_check_drift`, `openapi_probe`, `openapi_slice` |
@@ -88,13 +89,14 @@ packages/
   playwright-xray/ # Playwright test diagnostics and bounded repair
   java-xray/       # Java 17/21 and Spring Boot/JPA diagnostics
   csharp-xray/     # C#, ASP.NET Core, EF Core, and IIS diagnostics
+  blazor-xray/     # Blazor scan, topology, impact, repair, and scaffold
   rust-xray/       # Rust AST diagnostics and guarded repairs
   python-xray/     # Python project context, impact, scan, and guarded repair
   openapi-xray/    # OpenAPI 3.1, contract drift, and bounded repair
   ui-xray/         # Windows UIA and browser CDP scan/action/diff
   mock-xray/       # deterministic fixtures and test-data chaos
   chaos-forge/     # deterministic HTTP/TCP/state fault injection
-  extension-pack/  # Marketplace bundle for all seventeen extensions
+  extension-pack/  # Marketplace bundle for all eighteen extensions
 ```
 
 ## Development
