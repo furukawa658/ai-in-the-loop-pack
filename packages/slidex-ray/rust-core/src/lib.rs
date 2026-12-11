@@ -329,6 +329,26 @@ fn resolve_target(target: &str) -> String {
     }
 }
 
+fn relationships_path(part_path: &str) -> String {
+    let (directory, name) = part_path.rsplit_once('/').unwrap_or(("", part_path));
+    if directory.is_empty() {
+        format!("_rels/{name}.rels")
+    } else {
+        format!("{directory}/_rels/{name}.rels")
+    }
+}
+
+fn resolve_relative_target(part_path: &str, target: &str) -> String {
+    if target.starts_with('/') {
+        return normalize_path(target.trim_start_matches('/'));
+    }
+    let directory = part_path
+        .rsplit_once('/')
+        .map(|value| value.0)
+        .unwrap_or("");
+    normalize_path(&format!("{directory}/{target}"))
+}
+
 fn number(node: Option<&XmlNode>, attribute: &str, fallback: f64) -> f64 {
     node.and_then(|value| value.attr(attribute).parse::<f64>().ok())
         .unwrap_or(fallback)
@@ -394,6 +414,20 @@ struct Shape {
     placeholder_type: Option<String>,
     #[serde(skip)]
     connector: bool,
+}
+
+#[derive(Clone, Debug)]
+struct ChartMetadata {
+    chart_type: String,
+    is_3d: bool,
+    is_doughnut: bool,
+    minimum_scale: Option<f64>,
+    gridline_count: usize,
+    has_border: bool,
+    has_data_labels: bool,
+    bar_direction: String,
+    series_count: usize,
+    values: Vec<f64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -657,6 +691,7 @@ fn collect_shapes(
     canvas_height: f64,
     context: &Transform,
     parent: Option<&ParentGroup>,
+    chart_parts: &HashMap<String, ChartMetadata>,
     shapes: &mut Vec<Shape>,
     sequence: &mut usize,
 ) {
@@ -702,6 +737,17 @@ fn collect_shapes(
             *sequence,
         ) {
             shapes.push(item);
+        } else if let Some(item) = create_chart_shape(
+            frame,
+            slide_index,
+            canvas_width,
+            canvas_height,
+            context,
+            parent,
+            chart_parts,
+            *sequence,
+        ) {
+            shapes.push(item);
         }
     }
     for group in container.children("grpSp") {
@@ -741,6 +787,7 @@ fn collect_shapes(
             canvas_height,
             &next,
             Some(&next_parent),
+            chart_parts,
             shapes,
             sequence,
         );
@@ -997,6 +1044,230 @@ fn create_table_shape(
         estimated_lines: 0.0,
         capacity_lines: 0.0,
         font_size,
+        parent: parent.cloned(),
+        placeholder_type: None,
+        connector: false,
+    })
+}
+
+fn collect_descendants<'a>(node: &'a XmlNode, name: &str, output: &mut Vec<&'a XmlNode>) {
+    if local_name(&node.name) == name {
+        output.push(node);
+    }
+    for child in &node.children {
+        collect_descendants(child, name, output);
+    }
+}
+
+fn first_descendant<'a>(node: &'a XmlNode, names: &[&str]) -> Option<&'a XmlNode> {
+    for child in &node.children {
+        if names.contains(&local_name(&child.name)) {
+            return Some(child);
+        }
+        if let Some(found) = first_descendant(child, names) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn chart_metadata(chart: &XmlNode) -> ChartMetadata {
+    let chart_types = [
+        "bar3DChart",
+        "pie3DChart",
+        "line3DChart",
+        "area3DChart",
+        "barChart",
+        "lineChart",
+        "pieChart",
+        "doughnutChart",
+        "areaChart",
+        "scatterChart",
+        "radarChart",
+        "bubbleChart",
+        "ofPieChart",
+    ];
+    let chart_type = first_descendant(chart, &chart_types)
+        .map(|node| local_name(&node.name).to_string())
+        .unwrap_or_else(|| "unknown".into());
+    let mut series = Vec::new();
+    collect_descendants(chart, "ser", &mut series);
+    let mut value_containers = Vec::new();
+    collect_descendants(chart, "val", &mut value_containers);
+    let mut values = Vec::new();
+    for container in value_containers {
+        let mut value_nodes = Vec::new();
+        collect_descendants(container, "v", &mut value_nodes);
+        for value in value_nodes {
+            if let Ok(parsed) = value.text.trim().parse::<f64>() {
+                values.push(parsed);
+            }
+        }
+    }
+    let mut value_axes = Vec::new();
+    collect_descendants(chart, "valAx", &mut value_axes);
+    let minimum_scale = value_axes.iter().find_map(|axis| {
+        axis.child("scaling")
+            .and_then(|scaling| scaling.child("min"))
+            .and_then(|minimum| minimum.attr("val").parse::<f64>().ok())
+    });
+    let bar_direction = first_descendant(chart, &["barDir"])
+        .map(|node| node.attr("val"))
+        .unwrap_or_else(|| "column".into());
+    let has_data_labels = {
+        let mut labels = Vec::new();
+        collect_descendants(chart, "showVal", &mut labels);
+        labels
+            .iter()
+            .any(|node| matches!(node.attr("val").to_ascii_lowercase().as_str(), "1" | "true"))
+    };
+    let mut gridlines = Vec::new();
+    collect_descendants(chart, "majorGridlines", &mut gridlines);
+    let has_border = chart
+        .child("spPr")
+        .and_then(|properties| properties.child("ln"))
+        .is_some_and(|line| line.child("noFill").is_none());
+    ChartMetadata {
+        is_3d: chart_type.contains("3D"),
+        is_doughnut: chart_type == "doughnutChart",
+        chart_type,
+        minimum_scale,
+        gridline_count: gridlines.len(),
+        has_border,
+        has_data_labels,
+        bar_direction,
+        series_count: series.len(),
+        values,
+    }
+}
+
+fn chart_parts_for_slide(
+    entries: &HashMap<String, Vec<u8>>,
+    slide_path: &str,
+) -> HashMap<String, ChartMetadata> {
+    let mut output = HashMap::new();
+    let relationship_path = relationships_path(slide_path);
+    let Some(relationships) = entries
+        .get(&relationship_path)
+        .and_then(|bytes| String::from_utf8(bytes.clone()).ok())
+        .and_then(|source| parse_xml(&source).ok())
+    else {
+        return output;
+    };
+    for relationship in relationships.children("Relationship") {
+        if !relationship.attr("Type").ends_with("/chart") {
+            continue;
+        }
+        let chart_path = resolve_relative_target(slide_path, &relationship.attr("Target"));
+        let Some(source) = entries
+            .get(&chart_path)
+            .and_then(|bytes| String::from_utf8(bytes.clone()).ok())
+        else {
+            continue;
+        };
+        let Ok(chart) = parse_xml(&source) else {
+            continue;
+        };
+        output.insert(relationship.attr("Id"), chart_metadata(&chart));
+    }
+    output
+}
+
+fn create_chart_shape(
+    frame: &XmlNode,
+    slide_index: usize,
+    canvas_width: f64,
+    canvas_height: f64,
+    context: &Transform,
+    parent: Option<&ParentGroup>,
+    chart_parts: &HashMap<String, ChartMetadata>,
+    sequence: usize,
+) -> Option<Shape> {
+    let graphic_data = frame
+        .child("graphic")
+        .and_then(|graphic| graphic.child("graphicData"))?;
+    let chart_reference = graphic_data.child("chart")?;
+    let relationship_id = chart_reference.attr("r:id");
+    let metadata = chart_parts.get(&relationship_id)?;
+    let c_nv_pr = frame
+        .child("nvGraphicFramePr")
+        .and_then(|node| node.child("cNvPr"));
+    let raw_id = c_nv_pr
+        .map(|node| node.attr("id"))
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| sequence.to_string());
+    let name = c_nv_pr
+        .map(|node| node.attr("name"))
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| format!("Chart_{raw_id}"));
+    let xfrm = frame.child("xfrm")?;
+    let local_x = number(xfrm.child("off"), "x", 0.0);
+    let local_y = number(xfrm.child("off"), "y", 0.0);
+    let local_w = number(xfrm.child("ext"), "cx", 0.0);
+    let local_h = number(xfrm.child("ext"), "cy", 0.0);
+    if local_w <= 0.0 || local_h <= 0.0 {
+        return None;
+    }
+    let (global_x, global_y, global_w, global_h) =
+        child_to_slide(context, local_x, local_y, local_w, local_h);
+    let bounds = box_at(
+        global_x / canvas_width,
+        global_y / canvas_height,
+        global_w / canvas_width,
+        global_h / canvas_height,
+    );
+    let id = if context.group_path.is_empty() {
+        format!("s{slide_index}-sh{raw_id}")
+    } else {
+        format!(
+            "s{slide_index}-g{}-sh{raw_id}",
+            context.group_path.join(".")
+        )
+    };
+    let mut metrics = HashMap::new();
+    metrics.insert("isChart".into(), serde_json::json!(true));
+    metrics.insert("chartType".into(), serde_json::json!(metadata.chart_type));
+    metrics.insert("chartIs3d".into(), serde_json::json!(metadata.is_3d));
+    metrics.insert(
+        "chartIsDoughnut".into(),
+        serde_json::json!(metadata.is_doughnut),
+    );
+    if let Some(minimum) = metadata.minimum_scale {
+        metrics.insert("chartMinimumScale".into(), serde_json::json!(minimum));
+    }
+    metrics.insert(
+        "chartGridlineCount".into(),
+        serde_json::json!(metadata.gridline_count),
+    );
+    metrics.insert(
+        "chartHasBorder".into(),
+        serde_json::json!(metadata.has_border),
+    );
+    metrics.insert(
+        "chartHasDataLabels".into(),
+        serde_json::json!(metadata.has_data_labels),
+    );
+    metrics.insert(
+        "chartBarDirection".into(),
+        serde_json::json!(metadata.bar_direction),
+    );
+    metrics.insert(
+        "chartSeriesCount".into(),
+        serde_json::json!(metadata.series_count),
+    );
+    metrics.insert("chartValues".into(), serde_json::json!(metadata.values));
+    Some(Shape {
+        id,
+        name,
+        kind: "other".into(),
+        unit_index: slide_index,
+        group_path: context.group_path.clone(),
+        bounds,
+        text: String::new(),
+        metrics,
+        estimated_lines: 0.0,
+        capacity_lines: 0.0,
+        font_size: 14.0,
         parent: parent.cloned(),
         placeholder_type: None,
         connector: false,
@@ -1486,6 +1757,7 @@ fn scan_pptx(bytes: &[u8], safe: [f64; 4]) -> Result<ScanOutput, String> {
             slide.attr("show").to_ascii_lowercase().as_str(),
             "0" | "false"
         );
+        let chart_parts = chart_parts_for_slide(&entries, &source_path);
         let mut shapes = Vec::new();
         if let Some(tree) = slide.child("cSld").and_then(|node| node.child("spTree")) {
             collect_shapes(
@@ -1495,6 +1767,7 @@ fn scan_pptx(bytes: &[u8], safe: [f64; 4]) -> Result<ScanOutput, String> {
                 canvas_height,
                 &root_transform(),
                 None,
+                &chart_parts,
                 &mut shapes,
                 &mut 0,
             );

@@ -69,6 +69,26 @@ test("applies quality profiles while preserving the default scan contract", asyn
   }
 });
 
+test("detects misleading chart types and chart styling", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-charts-"));
+  try {
+    const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
+    const result = await scanPptx(targetPath, { profile: "presentation" });
+    const codes = new Set(result.anomalies.map((anomaly) => anomaly.code));
+
+    assert.ok(codes.has("CHART_3D_FORBIDDEN"));
+    assert.ok(codes.has("CHART_DOUGHNUT_DISCOURAGED"));
+    assert.ok(codes.has("CHART_AXIS_NOT_ZERO"));
+    assert.ok(codes.has("CHART_DATA_LABELS_MISSING"));
+    assert.ok(codes.has("CHART_VALUES_NOT_SORTED"));
+    assert.ok(codes.has("CHART_GRIDLINES_EXCESSIVE"));
+    assert.ok(codes.has("CHART_BORDER_NOISE"));
+    assert.ok(codes.has("PIE_TOO_MANY_CATEGORIES"));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
 test("detects real-table and pseudo-table defects", async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-tables-"));
   try {
