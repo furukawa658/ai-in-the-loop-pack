@@ -147,6 +147,11 @@ export async function createFixturePptx(outputPath: string): Promise<string> {
     + shape(13, "InheritedSize", 0.55, 0.70, 0.25, 0.10, "Inherited size", null, "Aptos")
     + table(14, "EightPointTable", 0.45, 0.65, 0.40, 0.15, [8, 9])
     + table(15, "SevenPointTable", 0.10, 0.75, 0.30, 0.15, [7.5, 8])
+    + shape(16, "Stack A", 0.78, 0.10, 0.12, 0.04, "A")
+    + shape(17, "Stack B", 0.78, 0.16, 0.12, 0.04, "B")
+    + shape(18, "Stack C", 0.79, 0.22, 0.12, 0.04, "C")
+    + titlePlaceholder(19, "Crowded title", 0.48)
+    + shape(20, "Near title content", 0.20, 0.545, 0.35, 0.08, "Content")
   ));
   files["ppt/slides/slide2.xml"] = strToU8(slide(
     shape(2, "OverflowBox", 0.15, 0.15, 0.50, 0.075, "This deliberately long sentence has too many characters for the small text box and should require several lines beyond the available height.", 18)

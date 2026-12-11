@@ -65,6 +65,10 @@ export function applyQualityProfile(
         if (anomaly.code === "SAFE_MARGIN_VIOLATION" && anomaly.severity === "warning") {
           return false;
         }
+        if (["ELEMENT_MISALIGNED", "ADJACENT_GAP_TOO_SMALL", "TITLE_CLEARANCE_TOO_SMALL"]
+          .includes(anomaly.code)) {
+          return false;
+        }
         return true;
       }
       if (anomaly.code !== "TEXT_BOX_TIGHT") {
@@ -86,6 +90,106 @@ const SERIF_FONT_PATTERN = /serif|mincho|mingcho|明朝|songti|simsun|times new 
 
 function profileFontMinimum(profile: QualityProfile): number {
   return profile === "presentation" ? 28 : 10;
+}
+
+function horizontalOverlap(left: { x: number; w: number }, right: { x: number; w: number }): number {
+  return Math.max(0, Math.min(left.x + left.w, right.x + right.w) - Math.max(left.x, right.x));
+}
+
+function layoutAnomalies(units: ScanResult["units"], profile: QualityProfile): XrayAnomaly[] {
+  const output: XrayAnomaly[] = [];
+  const geometryProfileEvidence = (profileValue: QualityProfile) => ({ profile: profileValue });
+  for (const unit of units) {
+    const editable = unit.shapes.filter((shape) =>
+      shape.metrics?.isPlaceholder !== true
+      && shape.metrics?.isTable !== true
+      && Boolean(shape.text?.trim()));
+    const byTop = [...editable].sort((left, right) => left.box.y - right.box.y || left.box.x - right.box.x);
+    for (let upperIndex = 0; upperIndex < byTop.length - 1; upperIndex += 1) {
+      const upper = byTop[upperIndex]!;
+      for (let lowerIndex = upperIndex + 1; lowerIndex < byTop.length; lowerIndex += 1) {
+        const lower = byTop[lowerIndex]!;
+        const topDistance = lower.box.y - (upper.box.y + upper.box.h);
+        if (topDistance > 0.08) {
+          break;
+        }
+        const overlap = horizontalOverlap(upper.box, lower.box);
+        if (overlap <= 0.25 * Math.min(upper.box.w, lower.box.w) || topDistance < 0) {
+          continue;
+        }
+        const gap = topDistance;
+        const edgeOffset = Math.abs(lower.box.x - upper.box.x);
+      if (gap >= 0 && gap < 0.03) {
+        output.push({
+          id: `${unit.index}-${upper.id}-${lower.id}-gap`,
+          code: "ADJACENT_GAP_TOO_SMALL",
+          severity: "warning",
+          unitIndex: unit.index,
+          targetIds: [upper.id, lower.id],
+          message: `${upper.name} and ${lower.name} have ${(gap * 100).toFixed(1)}% of slide height between them.`,
+          evidence: { ...geometryProfileEvidence(profile), gap, recommendedMinimum: 0.03 },
+          region: {
+            x: Math.min(upper.box.x, lower.box.x),
+            y: upper.box.y,
+            w: Math.max(upper.box.x + upper.box.w, lower.box.x + lower.box.w) - Math.min(upper.box.x, lower.box.x),
+            h: lower.box.y + lower.box.h - upper.box.y
+          }
+        });
+      }
+      if (gap >= 0 && edgeOffset > 0.003 && edgeOffset < 0.03) {
+        output.push({
+          id: `${unit.index}-${upper.id}-${lower.id}-alignment`,
+          code: "ELEMENT_MISALIGNED",
+          severity: "warning",
+          unitIndex: unit.index,
+          targetIds: [upper.id, lower.id],
+          message: `${upper.name} and ${lower.name} differ by ${(edgeOffset * 100).toFixed(1)}% of slide width on their left edge.`,
+          evidence: { ...geometryProfileEvidence(profile), edgeOffset, tolerance: 0.003 },
+          region: {
+            x: Math.min(upper.box.x, lower.box.x),
+            y: upper.box.y,
+            w: Math.max(upper.box.x + upper.box.w, lower.box.x + lower.box.w) - Math.min(upper.box.x, lower.box.x),
+            h: lower.box.y + lower.box.h - upper.box.y
+          }
+        });
+        }
+      }
+    }
+
+    const titles = unit.shapes.filter((shape) =>
+      shape.metrics?.isPlaceholder === true
+      && (shape.metrics.placeholderType === "title" || shape.metrics.placeholderType === "ctrTitle")
+    );
+    for (const title of titles) {
+      const content = unit.shapes
+        .filter((shape) => shape.id !== title.id && shape.metrics?.isPlaceholder !== true)
+        .filter((shape) => horizontalOverlap(title.box, shape.box) > 0.2 * Math.min(title.box.w, shape.box.w))
+        .filter((shape) => shape.box.y >= title.box.y + title.box.h)
+        .sort((left, right) => left.box.y - right.box.y)[0];
+      if (!content) {
+        continue;
+      }
+      const clearance = content.box.y - (title.box.y + title.box.h);
+      if (clearance >= 0 && clearance < 0.03) {
+        output.push({
+          id: `${unit.index}-${title.id}-${content.id}-title-clearance`,
+          code: "TITLE_CLEARANCE_TOO_SMALL",
+          severity: "info",
+          unitIndex: unit.index,
+          targetIds: [title.id, content.id],
+          message: `${title.name} has less than the recommended clearance before ${content.name}.`,
+          evidence: { profile, clearance, recommendedMinimum: 0.03 },
+          region: {
+            x: Math.min(title.box.x, content.box.x),
+            y: title.box.y,
+            w: Math.max(title.box.x + title.box.w, content.box.x + content.box.w) - Math.min(title.box.x, content.box.x),
+            h: content.box.y + content.box.h - title.box.y
+          }
+        });
+      }
+    }
+  }
+  return output;
 }
 
 function typographyAnomalies(units: ScanResult["units"], profile: QualityProfile): XrayAnomaly[] {
@@ -176,7 +280,8 @@ export async function scanPptx(targetPath: string, options: ScanOptions = {}): P
       native.anomalies.filter((anomaly) => includedUnitIndexes.has(anomaly.unitIndex)),
       profile
     ),
-    ...typographyAnomalies(units, profile)
+    ...typographyAnomalies(units, profile),
+    ...applyQualityProfile(layoutAnomalies(units, profile), profile)
   ];
 
   return {

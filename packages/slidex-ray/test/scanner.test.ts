@@ -69,6 +69,26 @@ test("applies quality profiles while preserving the default scan contract", asyn
   }
 });
 
+test("detects alignment, spacing, and title clearance violations", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-geometry-"));
+  try {
+    const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
+    const presentation = await scanPptx(targetPath, { profile: "presentation" });
+    const partial = await scanPptx(targetPath, { profile: "partial" });
+
+    assert.ok(presentation.anomalies.some((anomaly) => anomaly.code === "ELEMENT_MISALIGNED"));
+    assert.ok(presentation.anomalies.some((anomaly) => anomaly.code === "ADJACENT_GAP_TOO_SMALL"));
+    assert.ok(presentation.anomalies.some((anomaly) => anomaly.code === "TITLE_CLEARANCE_TOO_SMALL"));
+    assert.equal(partial.anomalies.some((anomaly) =>
+      ["ELEMENT_MISALIGNED", "ADJACENT_GAP_TOO_SMALL", "TITLE_CLEARANCE_TOO_SMALL"].includes(anomaly.code)), false);
+    assert.ok(presentation.anomalies
+      .filter((anomaly) => ["ELEMENT_MISALIGNED", "ADJACENT_GAP_TOO_SMALL", "TITLE_CLEARANCE_TOO_SMALL"].includes(anomaly.code))
+      .every((anomaly) => anomaly.evidence?.profile === "presentation"));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
 test("detects font inheritance, serif typefaces, and profile minimum sizes", async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-fonts-"));
   try {
@@ -116,7 +136,8 @@ test("suppresses known false positives for template and connector elements", asy
 
     assert.equal(anomaliesFor("AccentBar").length, 0);
     assert.equal(anomaliesFor("Accessibility title").length, 0);
-    assert.equal(anomaliesFor("Connector 6").some((anomaly) => anomaly.code === "SHAPE_OVERLAP"), false);
+    assert.equal(anomaliesFor("Connector 6").some((anomaly) =>
+      ["SHAPE_OVERLAP", "ELEMENT_MISALIGNED", "ADJACENT_GAP_TOO_SMALL"].includes(anomaly.code)), false);
     assert.equal(anomaliesFor("ContainedLabel").some((anomaly) => anomaly.code === "SHAPE_OVERLAP"), false);
     assert.equal(anomaliesFor("On-slide title").some((anomaly) => anomaly.code === "TEXT_BOX_OVERFLOW_ESTIMATED"), true);
     assert.equal(anomaliesFor("TopTextBand").some((anomaly) => anomaly.code === "SAFE_MARGIN_VIOLATION"), true);
