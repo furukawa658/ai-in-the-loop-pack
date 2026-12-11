@@ -105,6 +105,13 @@ jobs:
         run: |
           VSIX_FILE=$(find packages/csharp-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/csharp-xray/test/package-content.mjs "$VSIX_FILE"
+      - name: Package BLAZOR-X-RAY
+        run: npm run package --workspace blazor-xray
+      - name: Verify BLAZOR-X-RAY VSIX contents
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/blazor-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/blazor-xray/test/package-content.mjs "$VSIX_FILE"
       - name: Package RUST-X-RAY
         run: npm run package --workspace rust-xray
       - name: Verify RUST-X-RAY VSIX contents
@@ -171,6 +178,7 @@ jobs:
             packages/playwright-xray/*.vsix
             packages/java-xray/*.vsix
             packages/csharp-xray/*.vsix
+            packages/blazor-xray/*.vsix
             packages/rust-xray/*.vsix
             packages/python-xray/*.vsix
             packages/ui-xray/*.vsix

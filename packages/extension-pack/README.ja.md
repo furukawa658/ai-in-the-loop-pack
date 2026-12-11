@@ -27,13 +27,13 @@ AIエージェントが生成したプレゼンテーション、表計算、文
 
 ## AI向けである理由
 
-Packは、対象作業に合うscanner、generator、verifier、決定論的fault injectorをAIエージェントが選べるよう、17の専門拡張をまとめてインストールする。
+Packは、対象作業に合うscanner、generator、verifier、決定論的fault injectorをAIエージェントが選べるよう、18の専門拡張をまとめてインストールする。
 
 DOC-X-RAYとDIAGRAM-X-RAYは、安定したMermaid target ID、content hash、source範囲、heading contextを共有する。AIエージェントは完全に同じblockへ対応する文書指摘と図指摘を相関し、自動修正とAI・人間のreviewを区別できる。
 
 ## AIエージェント向け機能
 
-- 17の専門local MCP serverを1回のMarketplace installで導入する。
+- 18の専門local MCP serverを1回のMarketplace installで導入する。
 - DOC-X-RAYの文書evidenceとDIAGRAM-X-RAYのMermaid evidenceを共有block identityで相関する。
 - 手動設定なしで対象format別のserverをAIエージェントへ選択させる。
 - report契約、review disposition、diff分類、限定修正方針は各製品の責務へ分離する。
@@ -53,6 +53,7 @@ DOC-X-RAYとDIAGRAM-X-RAYは、安定したMermaid target ID、content hash、so
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | Playwright test診断、限定修正、改悪防止 |
 | [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | [![JAVA-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.java-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | [![JAVA-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.java-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | Java 17/21とSpring Boot/JPAの診断・限定source修正 |
 | [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer) | [![CSHARP-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.csharp-xray-analyzer.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer) | [![CSHARP-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.csharp-xray-analyzer.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer) | C#、ASP.NET Core、EF Core、IIS、クロスファイルDIの診断と限定source修正 |
+| [BLAZOR-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.blazor-xray) | [![BLAZOR-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.blazor-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.blazor-xray) | [![BLAZOR-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.blazor-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.blazor-xray) | .NET 10 Blazor診断、限定修正、構成map、impact analysis、scaffold |
 | [RUST-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | [![RUST-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.rust-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | [![RUST-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.rust-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | Rust AST診断とsource・Cargo.tomlの限定修正 |
 | [PYTHON-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | [![PYTHON-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.python-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | [![PYTHON-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.python-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | Python project map、symbol impact、AI向けscan、coding agent用の限定self-healing |
 | [OPENAPI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | [![OPENAPI-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.openapi-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | [![OPENAPI-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.openapi-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | OpenAPI 3.1 scan、限定修正、分割reference、契約drift、runtime probe、context slicing |

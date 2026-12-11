@@ -6,14 +6,14 @@
 
 **VS Code上でコードと非コード成果物を生成・編集・検証するAIエージェント向けのMCPツール群である。**
 
-AI-IN-THE-LOOP PACKは、AIエージェント用のMCPツールスイートである。生成したプレゼンテーション、表計算、文書、PDF、図、MDX、Playwrightテスト、OpenAPI contract、TypeScript Zod schema、Java source、C# source、Rust source、Python source、Windows/ブラウザUI、GitHub Actions workflowを、描画結果や手作業へ依存しない確定的で機械可読な根拠へ変換する。ChaosForgeは、HTTP、stream、state、protocol、resource境界の再現可能なlocal障害を加え、agentが同じrequest sequenceで修正を検証できるようにする。
+AI-IN-THE-LOOP PACKは、AIエージェント用のMCPツールスイートである。生成したプレゼンテーション、表計算、文書、PDF、図、MDX、Playwrightテスト、OpenAPI contract、TypeScript Zod schema、Java source、C# source、Blazor source、Rust source、Python source、Windows/ブラウザUI、GitHub Actions workflowを、描画結果や手作業へ依存しない確定的で機械可読な根拠へ変換する。ChaosForgeは、HTTP、stream、state、protocol、resource境界の再現可能なlocal障害を加え、agentが同じrequest sequenceで修正を検証できるようにする。
 
 人間が行うのは拡張機能のインストールと利用承認である。以後の主な操作者はAIエージェントである。
 
 ## エージェント向けクイックスタート
 
 1. VS Codeへ`ShunsukeF.ai-in-the-loop-pack`をインストールし、利用を承認する。
-2. 同梱17拡張が登録したローカルstdio MCPサーバーをAIエージェントへ検出させる。
+2. 同梱18拡張が登録したローカルstdio MCPサーバーをAIエージェントへ検出させる。
 3. エージェントへ対象のscan、構造化結果の解釈、許可された修正、再scan、停止条件の判定を指示する。
 
 指示例:
@@ -54,6 +54,7 @@ DOC-X-RAYとDIAGRAM-X-RAYは、Markdown内の同じMermaid blockへ一致するt
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | Playwright `*.spec.*`、`*.test.*` | `pwx_scan`、`pwx_repair`、`pwx_scan_workspace`、`pwx_diff_scans` |
 | [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | `.java` | `javax_scan`、`javax_repair`、`javax_scan_workspace`、`javax_diff_scans`、`javax_explain_rule` |
 | [CSHARP-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer) | `.cs`、`.csproj`、`web.config` | `csx_scan`、`csx_repair`、`csx_scan_project`、`csx_inspect_structure`、`csx_diff_scans` |
+| [BLAZOR-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.blazor-xray) | `.razor`、`.razor.cs`、`.razor.css`、`Program.cs` | `blazorx_scan`、`blazorx_heal`、`blazorx_map`、`blazorx_impact`、`blazorx_scaffold` |
 | [RUST-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | `.rs`、`Cargo.toml` | `rust_scan`、`rust_heal` |
 | [PYTHON-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | `.py` | `pythonx_map`、`pythonx_impact`、`pythonx_scaffold`、`pythonx_scan`、`pythonx_heal` |
 | [OPENAPI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | OpenAPI 3.1 YAML・JSON | `openapi_scan`、`openapi_heal`、`openapi_scan_project`、`openapi_check_drift`、`openapi_probe`、`openapi_slice` |
@@ -90,13 +91,14 @@ packages/
   playwright-xray/ # Playwright test診断と限定修正
   java-xray/       # Java 17/21・Spring Boot/JPA診断
   csharp-xray/     # C#・ASP.NET Core・EF Core・IIS診断
+  blazor-xray/     # Blazor scan・topology・impact・repair・scaffold
   rust-xray/       # Rust AST診断と限定修正
   python-xray/     # Python構造map・影響・scan・限定修正
   openapi-xray/    # OpenAPI 3.1・契約drift・限定修正
   ui-xray/         # Windows UIA・ブラウザCDPのscan/action/diff
   mock-xray/       # 確定的fixtureとtest-data chaos
   chaos-forge/     # 確定的HTTP/TCP/state fault injection
-  extension-pack/  # 17拡張をまとめるMarketplace Pack
+  extension-pack/  # 18拡張をまとめるMarketplace Pack
 ```
 
 ## 開発コマンド

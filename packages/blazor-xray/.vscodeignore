@@ -1,0 +1,8 @@
+**/*
+!package.json
+!README.md
+!README.ja.md
+!CHANGELOG.md
+!LICENSE
+!media/blazor-xray.png
+!dist/*.cjs
