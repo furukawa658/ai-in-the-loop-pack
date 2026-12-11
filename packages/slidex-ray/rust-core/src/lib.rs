@@ -981,6 +981,12 @@ fn create_shape(
         "isPlaceholder".into(),
         serde_json::json!(placeholder_type.is_some()),
     );
+    if let Some(placeholder_type) = placeholder_type.as_ref() {
+        metrics.insert(
+            "placeholderType".into(),
+            serde_json::json!(placeholder_type),
+        );
+    }
     metrics.insert(
         "estimatedLinesNeeded".into(),
         serde_json::json!(estimated_lines),
