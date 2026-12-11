@@ -47,7 +47,7 @@ Each report exposes stable IDs, locations, severity, rule-specific evidence, and
 | [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `.docx`, Markdown | `docx_scan`, `docx_scan_workspace`, `docx_diff_scans` |
 | [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | GitHub Actions YAML | `pipex_scan`, `pipex_scan_workspace`, `pipex_diff_scans`, `pipex_explain_rule`, `pipex_trace_dependency` |
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `.pdf` | `pdfx_scan`, `pdfx_repair`, `pdfx_scan_workspace`, `pdfx_diff_scans` |
-| [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | Mermaid, SVG, Markdown | `diagramx_scan`, `diagramx_repair`, `diagramx_scan_workspace`, `diagramx_diff_scans` |
+| [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | Mermaid, draw.io, SVG, Markdown | `diagramx_compose`, `diagramx_scan`, `diagramx_repair`, `diagramx_scan_workspace`, `diagramx_diff_scans` |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `.mdx` | `mdxx_scan`, `mdxx_repair`, `mdxx_scan_workspace`, `mdxx_diff_scans` |
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | Playwright `*.spec.*`, `*.test.*` | `pwx_scan`, `pwx_repair`, `pwx_scan_workspace`, `pwx_diff_scans` |
 | [JAVA-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray) | `.java` | `javax_scan`, `javax_repair`, `javax_scan_workspace`, `javax_diff_scans`, `javax_explain_rule` |
@@ -83,7 +83,7 @@ packages/
   doc-xray/        # DOCX and Markdown diagnostics
   pipe-xray/       # GitHub Actions analysis
   pdf-xray/        # PDF diagnostics and bounded repair
-  diagram-xray/    # Mermaid and SVG diagnostics
+  diagram-xray/    # deterministic Mermaid/draw.io compose, scan, and bounded repair
   mdx-xray/        # MDX diagnostics and bounded repair
   playwright-xray/ # Playwright test diagnostics and bounded repair
   java-xray/       # Java 17/21 and Spring Boot/JPA diagnostics

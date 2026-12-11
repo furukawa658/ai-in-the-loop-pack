@@ -4,70 +4,113 @@
 
 ![DIAGRAM-X-RAY feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/diagram-xray/media/readme/diagram-xray-demo.gif)
 
-DIAGRAM-X-RAY exposes silent Mermaid and SVG defects and links every Mermaid finding to the document block found by DOC-X-RAY.
+DIAGRAM-X-RAY gives AI agents a deterministic compose-scan-repair loop instead of asking them to guess diagram layout syntax and coordinates.
 
 # DIAGRAM-X-RAY
 
-**For AI agents.**
+**For AI agents that generate and verify diagrams in VS Code.**
 
-An AI-agent MCP scanner and bounded repair engine for Mermaid and SVG syntax, identity, flow, text-boundary, and label-collision evidence.
+An AI-agent MCP compiler, scanner, and bounded repair engine for readable Mermaid, draw.io, and SVG diagrams. The agent provides logical nodes, edges, and groups; DIAGRAM-X-RAY decides safe layout order, emits a diagram, self-scans it, and reports exactly which remaining decision requires AI or human review.
 
-A human installs and approves the extension in VS Code. VS Code only hosts the local MCP server; the AI agent is the primary operator and consumes the machine-readable report.
-
-## Agent Quick Start
-
-1. Install `ShunsukeF.diagram-xray` and approve its MCP server.
-2. Let the active AI agent discover the contributed local stdio server.
-3. Ask the agent to scan the target, follow the report's repair policy, rescan, and stop with evidence when approval or source regeneration is required.
-
-Example:
-
-> Generate or edit the target, run the matching DIAGRAM-X-RAY MCP scan, apply only deterministic allowed changes, rescan, compare the reports, and return unresolved or non-automatable findings as evidence.
+A human installs and approves the extension. VS Code hosts the local stdio MCP server; the active AI agent is the primary operator.
 
 - [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray)
 - [Japanese README](README.ja.md)
 - [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
-- [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
+- [Source and issues](https://github.com/furukawa658/ai-in-the-loop-pack)
 
-## Why This Exists
+## Agent Quick Start
 
-The agent may apply only deterministic Mermaid label quoting and supported arrow or declaration normalization. Repeated IDs, ambiguous relationships, and SVG coordinate issues require human approval or source regeneration. A rescan determines resolved, persisted, or regressed state.
+1. Install `ShunsukeF.diagram-xray` and approve its MCP server.
+2. Let the agent discover `diagram-xray.local` and the contributed `diagram-compose-loop` Agent Skill.
+3. Ask the agent to extract only logical topology and use `diagramx_compose` before scan and repair.
+
+Example:
+
+> Extract this design as nodes, edges, semantic roles, and groups. Call `diagramx_compose` with `format: "drawio"`, write the artifact, then call `diagramx_scan`. Apply only automatic findings, rescan, compare the reports, and stop with evidence for every AI-review or human-review finding.
+
+## Why AI Agents Need It
+
+Before:
+
+- The agent must invent Mermaid declaration order, layout direction, draw.io coordinates, label sizes, and XML shape syntax.
+- A syntactically valid diagram can still have dense flow, crossing arrows, overflowing labels, overlaps, dangling edges, or containers that hide their children.
+
+After:
+
+- The agent sends a logical graph, not raw layout.
+- DIAGRAM-X-RAY deterministically selects `TD` or `LR`, isolates back edges, applies three-pass crossing minimization, and guards cognitive load.
+- Mermaid or uncompressed draw.io output is generated and scanned inside the same tool loop.
+- The result converges through a bounded self-healing loop; only geometry and supported Mermaid normalization can be repaired automatically.
 
 ## Agent Capabilities
 
-- Detect Mermaid labels requiring quotes, repeated node IDs, dense LR flows, fabricated arrows, legacy graph declarations, missing or empty declarations, duplicate edges, self-loops, empty decisions, and oversized labels.
-- Detect SVG text outside the viewBox and overlapping estimated label bounds.
-- Return a shared diagram target ID, content hash, source span, and surrounding heading for direct correlation with DOC-X-RAY findings.
-- Classify findings as automatic, AI-review, or human-review decisions so the agent knows when to stop and ask.
-- Repair only affected Mermaid labels and supported arrow or declaration normalization.
-- Require source-side correction for ID references and SVG coordinates instead of inventing relationships or geometry.
+### Compose Before Generating
+
+`diagramx_compose` accepts semantic `role`, `kind`, `emphasis`, `groupId`, and `tier` values, then returns:
+
+- deterministic Mermaid or draw.io XML;
+- selected direction, depth, estimated crossings, and back-edge count;
+- applied optimization evidence;
+- `split_required` plus suggested groups when the node limit is exceeded;
+- a self-scan result containing any remaining finding.
+
+### Verify Mermaid, SVG, and draw.io
+
+- Mermaid: quoted labels, duplicate IDs, dense LR flow, invalid arrows, legacy declarations, missing declarations, duplicate edges, self-loops, empty decisions, and oversized labels.
+- SVG: text outside the viewBox and overlapping estimated label bounds.
+- draw.io: uncompressed `.drawio`, `.dio`, compressed `<diagram>` bodies, and `.drawio.svg` wrappers.
+- DOC-X-RAY correlation: Mermaid findings retain the shared target ID, content hash, source range, and surrounding heading.
+
+### Bound Repair To Defensible Changes
+
+| Review policy | DIAGRAM-X-RAY behavior |
+| --- | --- |
+| `automatic` | Apply Mermaid normalization or geometric fixes that do not redefine node meaning, identity, or edge intent; then serialize and rescan. |
+| `AI-review` | Return evidence for source regeneration because the agent must compare topology or visual intent. |
+| `human-review` | Stop for explicit approval when identity or structure is ambiguous. |
+
+Draw.io automatic repair covers label-box expansion, minor bounded overlap separation, safe container expansion, and explicit edge-label offsets. Dangling endpoints, duplicate IDs, orphan nodes, and ambiguous crossings are not invented or silently repaired.
 
 ## Agent Inputs and Outputs
 
-- Input: Mermaid, Markdown, `.svg`.
-- Tools: `diagramx_scan`, `diagramx_repair`, `diagramx_scan_workspace`, and `diagramx_diff_scans`.
-- Output: structured findings with IDs, source locations, severity, evidence, repair eligibility, and stop conditions.
-- Verification: save the before report, apply only the allowed action, rescan, and compare the reports.
+- Compose input: logical JSON with `nodes`, `edges`, `groups`, `intent`, `format`, and optional `maxNodesPerDiagram`.
+- File input: Mermaid, Markdown with Mermaid fences, `.svg`, `.drawio`, `.dio`, and `.drawio.svg`.
+- MCP tools: `diagramx_compose`, `diagramx_scan`, `diagramx_repair`, `diagramx_scan_workspace`, and `diagramx_diff_scans`.
+- Output: artifact plus metrics for compose, or stable findings with severity, source evidence, review disposition, and repair eligibility for scan.
+- Verification loop: `compose -> scan -> bounded repair -> rescan -> diff -> stop or converge`.
 
 ## CLI Fallback
 
-AI-operated automation can invoke the packaged CLI from a build or extension directory. Use the machine-readable JSON output as input to the same scan, correction, rescan, and diff loop.
-
 ```powershell
-node dist/cli.cjs scan <target>
-node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
+node dist/cli.cjs compose .\graph.json --format mermaid --out .\architecture.mmd
+node dist/cli.cjs compose .\graph.json --format drawio --out .\architecture.drawio
+node dist/cli.cjs scan .\architecture.drawio --json .\diagram-report.json
+node dist/cli.cjs repair .\architecture.drawio
+node dist/cli.cjs diff .\before.json .\after.json --fail-on-regressed
 ```
 
-CLI subcommands and repair inputs are extension-specific. The MCP tools listed above are the authoritative agent interface.
+The MCP tools are the authoritative agent interface. CLI commands provide the same machine-readable workflow for automation and CI.
+
+## VS Code Commands
+
+- **DIAGRAM-X-RAY: Scan Active Diagram**
+- **DIAGRAM-X-RAY: Scan Workspace**
+- **DIAGRAM-X-RAY: Apply Bounded Repairs**
+- **DIAGRAM-X-RAY: Copy AI Report**
+- **DIAGRAM-X-RAY: Save AI Report**
+
+`diagramXray.autoScanOnSave` scans supported saved files. `diagramXray.maxBytes` defaults to 2 MiB.
 
 ## Safety Boundary
 
-- Scanning and static analysis stay local.
+- Scanning, composition, and static analysis run on local files.
 - Read-only scans do not mutate the source artifact.
-- A repair-capable tool applies only its explicit deterministic policy.
+- draw.io repair is serialized and re-parsed before success is returned; a non-converging automatic repair is not written.
 - Unsupported, ambiguous, stale, out-of-range, or unverified changes stop the loop.
-- Regeneration belongs to the source document or generator when structural intent cannot be inferred.
+- Source regeneration remains necessary when structural intent cannot be inferred.
 
-## License
+## Changelog and License
 
-Apache License 2.0.
+- [Changelog](CHANGELOG.md)
+- Apache License 2.0
