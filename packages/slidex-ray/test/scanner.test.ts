@@ -69,6 +69,26 @@ test("applies quality profiles while preserving the default scan contract", asyn
   }
 });
 
+test("detects cross-slide numbering and terminology drift", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-consistency-"));
+  try {
+    const targetPath = await createFixturePptx(
+      path.join(temporary, "fixture.pptx"),
+      { delivery: true, consistency: true }
+    );
+    const result = await scanPptx(targetPath, { profile: "plan", includeHidden: true });
+    const codes = new Set(result.anomalies.map((anomaly) => anomaly.code));
+
+    assert.ok(codes.has("PAGE_NUMBER_INCONSISTENT"));
+    assert.ok(codes.has("PAGE_REFERENCE_MISSING"));
+    assert.ok(codes.has("CONTINUATION_RANGE_INVALID"));
+    assert.ok(codes.has("LEGEND_NUMBER_REUSED"));
+    assert.ok(codes.has("TERMINOLOGY_DRIFT"));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
 test("detects delivery-readiness defects in plan profile", async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-delivery-"));
   try {

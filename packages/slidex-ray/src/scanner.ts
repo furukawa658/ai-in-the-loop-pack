@@ -295,6 +295,126 @@ function speakerNotesBySlide(
   return output;
 }
 
+function crossSlideAnomalies(units: ScanResult["units"], profile: QualityProfile): XrayAnomaly[] {
+  if (profile !== "plan") {
+    return [];
+  }
+  const output: XrayAnomaly[] = [];
+  const add = (
+    code: string,
+    message: string,
+    unitIndex: number,
+    targetIds: string[],
+    evidence: Record<string, unknown>
+  ) => output.push({
+    id: `${unitIndex}-${code.toLowerCase()}`,
+    code,
+    severity: "warning",
+    unitIndex,
+    targetIds,
+    message,
+    evidence: { profile, ...evidence }
+  });
+
+  const displayed = units.flatMap((unit) => unit.shapes
+    .filter((shape) => /^\d{1,3}$/.test(shape.text?.trim() ?? "")
+      && shape.box.x <= 0.1
+      && shape.box.y <= 0.1)
+    .map((shape) => ({ unit, shape, number: Number(shape.text?.trim()) })));
+  const mismatches = displayed.filter((entry) => entry.number !== entry.unit.index);
+  const duplicateNumbers = [...new Set(displayed.map((entry) => entry.number))]
+    .filter((number) => displayed.filter((entry) => entry.number === number).length > 1);
+  if (mismatches.length > 0 || duplicateNumbers.length > 0) {
+    add(
+      "PAGE_NUMBER_INCONSISTENT",
+      "Displayed page numbers do not match slide positions or are duplicated.",
+      displayed[0]?.unit.index ?? units[0]!.index,
+      displayed.filter((entry) => mismatches.includes(entry) || duplicateNumbers.includes(entry.number)).map((entry) => entry.shape.id),
+      {
+        mismatches: mismatches.map((entry) => ({ slide: entry.unit.index, displayed: entry.number })),
+        duplicateNumbers
+      }
+    );
+  }
+
+  const missingReferences: Array<{ slide: number; page: number; shapeId: string }> = [];
+  for (const unit of units) {
+    for (const shape of unit.shapes) {
+      for (const match of shape.text?.matchAll(/\bpages?\s+(\d+(?:\s*[-,]\s*\d+)*)/gi) ?? []) {
+        for (const page of match[1]!.match(/\d+/g) ?? []) {
+          const value = Number(page);
+          if (value < 1 || value > units.length) {
+            missingReferences.push({ slide: unit.index, page: value, shapeId: shape.id });
+          }
+        }
+      }
+    }
+  }
+  if (missingReferences.length > 0) {
+    add("PAGE_REFERENCE_MISSING", "Page references point outside the current deck.", missingReferences[0]!.slide,
+      [...new Set(missingReferences.map((reference) => reference.shapeId))], { references: missingReferences });
+  }
+
+  const continuations = new Map<string, Array<{ unit: number; start: number; end: number; total: number; shapeId: string }>>();
+  for (const unit of units) {
+    for (const shape of unit.shapes) {
+      const match = shape.text?.trim().match(/^(.*?)\s*\((\d+)-(\d+)\/(\d+)\)$/);
+      if (!match) {
+        continue;
+      }
+      const base = match[1]!.trim();
+      const entries = continuations.get(base) ?? [];
+      entries.push({ unit: unit.index, start: Number(match[2]), end: Number(match[3]), total: Number(match[4]), shapeId: shape.id });
+      continuations.set(base, entries);
+    }
+  }
+  for (const [base, entries] of continuations) {
+    let expected = 1;
+    const total = entries[0]?.total;
+    const invalid = entries.some((entry) => {
+      const result = entry.start !== expected || entry.end < entry.start || entry.total !== total;
+      expected = entry.end + 1;
+      return result;
+    }) || entries.at(-1)?.end !== total;
+    if (invalid) {
+      add("CONTINUATION_RANGE_INVALID", `Continuation range for ${base} is incomplete or out of order.`, entries[0]!.unit,
+        entries.map((entry) => entry.shapeId), { title: base, ranges: entries });
+    }
+  }
+
+  const legendEntries = new Map<string, Array<{ unit: number; meaning: string; shapeId: string }>>();
+  for (const unit of units) {
+    for (const shape of unit.shapes) {
+      if (!/legend|milestone|key/i.test(shape.name)) {
+        continue;
+      }
+      for (const match of shape.text?.matchAll(/^\s*(\d+)\s+(.+)$/gm) ?? []) {
+        const entries = legendEntries.get(match[1]!) ?? [];
+        entries.push({ unit: unit.index, meaning: match[2]!.trim(), shapeId: shape.id });
+        legendEntries.set(match[1]!, entries);
+      }
+    }
+  }
+  for (const [number, entries] of legendEntries) {
+    const meanings = [...new Set(entries.map((entry) => entry.meaning))];
+    if (meanings.length > 1) {
+      add("LEGEND_NUMBER_REUSED", `Legend number ${number} has different meanings across slides.`, entries[0]!.unit,
+        entries.map((entry) => entry.shapeId), { number, entries });
+    }
+  }
+
+  const roleTerms = ["our company", "our organization", "our team"];
+  const foundTerms = roleTerms.filter((term) => units.some((unit) =>
+    unit.shapes.some((shape) => shape.text?.toLowerCase().includes(term))));
+  if (foundTerms.length > 1) {
+    add("TERMINOLOGY_DRIFT", "The deck uses multiple role terms for the delivering organization.", units[0]!.index,
+      units.flatMap((unit) => unit.shapes)
+        .filter((shape) => foundTerms.some((term) => shape.text?.toLowerCase().includes(term)))
+        .map((shape) => shape.id), { terms: foundTerms });
+  }
+  return output;
+}
+
 function deliveryAnomalies(
   units: ScanResult["units"],
   bytes: Uint8Array,
@@ -692,7 +812,8 @@ export async function scanPptx(targetPath: string, options: ScanOptions = {}): P
     ...applyQualityProfile(styleAnomalies(units, profile), profile),
     ...applyQualityProfile(tableAnomalies(units, profile), profile),
     ...applyQualityProfile(chartAnomalies(units, profile), profile),
-    ...deliveryAnomalies(units, bytes, profile)
+    ...deliveryAnomalies(units, bytes, profile),
+    ...crossSlideAnomalies(units, profile)
   ];
 
   return {
