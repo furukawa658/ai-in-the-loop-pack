@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { strFromU8, unzipSync } from "fflate";
 
 const vsixPath = process.argv[2];
@@ -73,10 +74,12 @@ assert.ok(wasm.byteLength <= 500_000, `WASM core exceeds 500KB: ${wasm.byteLengt
 const changelog = strFromU8(files["extension/changelog.md"]);
 const manifestText = strFromU8(files["extension/package.json"]);
 const manifest = JSON.parse(manifestText);
+const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const expectedVersion = JSON.parse(await readFile(path.join(packageRoot, "package.json"), "utf8")).version;
 assert.equal(manifest.name, "slidex-ray");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.5.0");
-assert.ok(changelog.includes("## 0.5.0"));
+assert.equal(manifest.version, expectedVersion);
+assert.ok(changelog.includes(`## ${expectedVersion}`));
 assert.match(changelog, /median scan time/);
 assert.match(changelog, /peak RSS/);
 assert.match(changelog, /benchmark:native/);

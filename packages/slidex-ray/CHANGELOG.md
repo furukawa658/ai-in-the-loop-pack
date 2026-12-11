@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 - 2026-12-11
+
+- Added presentation, plan, and partial quality profiles across CLI, MCP, VS Code settings, scan reports, repair rescans, and diff validation.
+- Reduced false positives for empty shapes, accent bars, placeholders, off-slide titles, connectors, and intentional containment.
+- Added deterministic typography, alignment, spacing, shape-effect, PowerPoint table, chart, delivery-readiness, page-reference, legend, and terminology checks.
+- Added local PNG visual checks for palette distribution, contrast, and color-distinction risk without external upload or new runtime dependencies.
+- Expanded bounded repair planning and application to fonts, shape effects, chart parts, and real PowerPoint tables with operation/anomaly target validation and rollback.
+- Added CLI and MCP visual scan surfaces plus VSIX smoke coverage for the expanded report and repair contracts.
+
 ## 0.5.0 - 2026-12-08
 
 - Made MCP output token-lean: `slidex_scan` returns counts and compact findings by default (76.8% smaller on the 3-slide fixture), with `detail` (summary/anomalies/full) and `maxAnomalies`; MCP JSON is compact.
