@@ -165,10 +165,11 @@ function groupOverflow(): string {
 
 export async function createFixturePptx(
   outputPath: string,
-  options: { delivery?: boolean } = {}
+  options: { delivery?: boolean; consistency?: boolean } = {}
 ): Promise<string> {
   const files: Record<string, Uint8Array> = {};
   const delivery = options.delivery === true;
+  const consistency = options.consistency === true;
   files["[Content_Types].xml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -252,14 +253,26 @@ export async function createFixturePptx(
     + connector(35, "Pseudo column", 0.17, 0.31, 0.001, 0.18)
     + (delivery ? shape(36, "TextBox 1", 0.30, 0.04, 0.25, 0.08, "Confirm the owner? (reviewer)") : "")
     + (delivery ? shape(37, "Audience question", 0.32, 0.13, 0.25, 0.08, "Would this work?") : "")
+    + (consistency ? shape(38, "Displayed page", 0.01, 0.01, 0.05, 0.03, "7") : "")
+    + (consistency ? shape(39, "Page reference", 0.40, 0.12, 0.30, 0.05, "See page 9") : "")
+    + (consistency ? shape(40, "Continuation title", 0.20, 0.06, 0.50, 0.05, "Milestones (4-5/3)") : "")
+    + (consistency ? shape(41, "Legend", 0.10, 0.90, 0.30, 0.05, "1 Plan B") : "")
+    + (consistency ? shape(42, "Role text", 0.55, 0.90, 0.30, 0.05, "Our team delivers the package.") : "")
   ));
   files["ppt/slides/slide2.xml"] = strToU8(slide(
     shape(2, "OverflowBox", 0.15, 0.15, 0.50, 0.075, "This deliberately long sentence has too many characters for the small text box and should require several lines beyond the available height.", 18)
     + chartFrame(3, "Distorted bar chart", "rIdChart1", 0.55, 0.15)
     + chartFrame(4, "Seven-slice doughnut", "rIdChart2", 0.10, 0.60)
+    + (consistency ? shape(5, "Displayed page", 0.01, 0.01, 0.05, 0.03, "2") : "")
+    + (consistency ? shape(6, "Continuation title", 0.20, 0.06, 0.50, 0.05, "Milestones (1-2/3)") : "")
+    + (consistency ? shape(7, "Legend", 0.10, 0.90, 0.30, 0.05, "1 Plan A") : "")
+    + (consistency ? shape(8, "Role text", 0.55, 0.90, 0.30, 0.05, "Our company prepares the package.") : "")
   ));
   files["ppt/slides/slide3.xml"] = strToU8(delivery
-    ? slide(shape(2, "Final message", 0.20, 0.40, 0.60, 0.20, "Thank you for your attention"))
+    ? slide(
+      shape(2, "Final message", 0.20, 0.40, 0.60, 0.20, "Thank you for your attention")
+      + (consistency ? shape(3, "Displayed page", 0.01, 0.01, 0.05, 0.03, "2") : "")
+    )
     : slide(groupOverflow(), true));
 
   const resolved = path.resolve(outputPath);
