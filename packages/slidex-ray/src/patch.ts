@@ -14,7 +14,7 @@ import type {
   XrayPatch,
   XrayPatchSet
 } from "@ai-in-the-loop/xray-core";
-import { scanPptx, type ScanOptions } from "./scanner.js";
+import { scanPptx, scanQualityProfile, type ScanOptions } from "./scanner.js";
 
 const SUPPORTED_OPERATIONS = new Set([
   "move_shape",
@@ -649,6 +649,7 @@ export async function applySlidePatchSet(
   const persistSnapshot = snapshotPath !== targetPath;
   const scanOptions: ScanOptions = {
     includeHidden: options.includeHidden,
+    profile: options.profile ?? scanQualityProfile(baseScan),
     safeMargin: options.safeMargin
   };
   const canvas = baseScan.canvas;
@@ -792,7 +793,10 @@ export async function rollbackSlidePatch(
   }
 
   await atomicReplace(targetPath, snapshotBytes);
-  const verificationScan = await scanPptx(targetPath, options);
+  const verificationScan = await scanPptx(targetPath, {
+    ...options,
+    profile: options.profile ?? scanQualityProfile(applied.verificationScan ?? applied as unknown as ScanResult)
+  });
   if (verificationScan.targetHash !== applied.snapshot.hash) {
     return {
       schemaVersion: "1.0.0",

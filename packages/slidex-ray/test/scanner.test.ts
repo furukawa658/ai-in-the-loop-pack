@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { diffScanResults } from "@ai-in-the-loop/xray-core";
-import { scanPptx } from "../src/scanner.js";
+import { applyQualityProfile, scanPptx } from "../src/scanner.js";
 import { createFixturePptx } from "./fixture.js";
 
 test("applies hidden-slide and safe-margin options through the native scanner", async () => {
@@ -20,6 +20,50 @@ test("applies hidden-slide and safe-margin options through the native scanner", 
     assert.ok(result.units.every((unit) => !unit.hidden));
     assert.ok(result.anomalies.every((anomaly) => anomaly.unitIndex !== 3));
     assert.ok(result.anomalies.some((anomaly) => anomaly.code === "SAFE_MARGIN_VIOLATION" && anomaly.targetIds.includes("s2-sh2")));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("applies quality profiles while preserving the default scan contract", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-profile-"));
+  try {
+    const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
+    const presentation = await scanPptx(targetPath, { includeHidden: true });
+    const partial = await scanPptx(targetPath, {
+      includeHidden: true,
+      profile: "partial"
+    } as Parameters<typeof scanPptx>[1]);
+    const presentationProfile = (presentation as unknown as { profile?: string }).profile;
+    const partialProfile = (partial as unknown as { profile?: string }).profile;
+
+    assert.equal(presentationProfile, "presentation");
+    assert.equal(partialProfile, "partial");
+    assert.ok(presentation.anomalies.some((anomaly) => anomaly.code === "TEXT_BOX_TIGHT"));
+    assert.equal(partial.anomalies.some((anomaly) => anomaly.code === "TEXT_BOX_TIGHT"), false);
+    assert.equal(partial.anomalies.some((anomaly) =>
+      anomaly.code === "SAFE_MARGIN_VIOLATION" && anomaly.severity === "warning"), false);
+    assert.ok(partial.anomalies.some((anomaly) => anomaly.code === "TEXT_BOX_OVERFLOW_ESTIMATED"));
+    assert.ok(partial.anomalies.every((anomaly) => anomaly.evidence?.profile === "partial"));
+
+    const tight = {
+      id: "profile-tight",
+      code: "TEXT_BOX_TIGHT",
+      severity: "warning" as const,
+      unitIndex: 1,
+      targetIds: ["shape-1"],
+      message: "Tight",
+      evidence: { estimatedLinesNeeded: 9, capacityLines: 10 }
+    };
+    assert.equal(applyQualityProfile([tight], "presentation").length, 1);
+    assert.equal(applyQualityProfile([tight], "plan").length, 0);
+    await assert.rejects(
+      scanPptx(
+        targetPath,
+        { profile: "invalid" } as unknown as Parameters<typeof scanPptx>[1]
+      ),
+      /Unsupported SLIDEX-RAY profile/
+    );
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
