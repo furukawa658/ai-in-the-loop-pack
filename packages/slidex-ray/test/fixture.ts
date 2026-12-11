@@ -78,12 +78,27 @@ function connector(id: number, name: string, left: number, top: number, width: n
 </p:cxnSp>`;
 }
 
-function table(id: number, name: string, left: number, top: number, width: number, height: number, fontSizes: number[]): string {
-  const cells = fontSizes.map((size, index) => `
-    <a:tc>
-      <a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="${Math.round(size * 100)}"><a:latin typeface="Aptos"/><a:ea typeface="Aptos"/><a:cs typeface="Aptos"/></a:rPr><a:t>Cell ${index + 1}</a:t></a:r></a:p></a:txBody>
-      <a:tcPr/>
-    </a:tc>`).join("");
+function table(
+  id: number,
+  name: string,
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  fontSizes: number[],
+  noisy = false
+): string {
+  const cells = fontSizes.map((size, index) => {
+    const border = `<a:lnL><a:solidFill><a:srgbClr val="606060"/></a:solidFill></a:lnL><a:lnR><a:solidFill><a:srgbClr val="606060"/></a:solidFill></a:lnR><a:lnT><a:solidFill><a:srgbClr val="606060"/></a:solidFill></a:lnT><a:lnB><a:solidFill><a:srgbClr val="606060"/></a:solidFill></a:lnB>`;
+    const text = noisy ? String((index + 1) * 100) : `Cell ${index + 1}`;
+    const alignment = noisy ? `<a:pPr algn="l"/>` : "";
+    const margins = noisy ? ` marL="0" marR="0" marT="0" marB="0"` : "";
+    return `
+    <a:tc${margins}>
+      <a:txBody><a:bodyPr/><a:lstStyle/><a:p>${alignment}<a:r><a:rPr lang="en-US" sz="${Math.round(size * 100)}"><a:latin typeface="Aptos"/><a:ea typeface="Aptos"/><a:cs typeface="Aptos"/></a:rPr><a:t>${text}</a:t></a:r></a:p></a:txBody>
+      <a:tcPr>${noisy ? border : ""}</a:tcPr>
+    </a:tc>`;
+  }).join("");
   return `
 <p:graphicFrame>
   <p:nvGraphicFramePr><p:cNvPr id="${id}" name="${name}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>
@@ -180,6 +195,17 @@ export async function createFixturePptx(outputPath: string): Promise<string> {
     + decoratedShape(23, "Beveled card", 0.63, 0.88,
       `<a:sp3d><a:bevelT w="20000" h="20000"/><a:bevelB w="10000" h="10000"/></a:sp3d>`)
     + decoratedShape(24, "Empty effect card", 0.05, 0.80, "", `<a:effectLst/>`)
+    + table(25, "Noisy table", 0.45, 0.25, 0.35, 0.16, [10, 10], true)
+    + shape(26, "Pseudo A1", 0.05, 0.32, 0.08, 0.03, "A1")
+    + shape(27, "Pseudo B1", 0.18, 0.32, 0.08, 0.03, "B1")
+    + shape(28, "Pseudo A2", 0.05, 0.38, 0.08, 0.03, "A2")
+    + shape(29, "Pseudo B2", 0.18, 0.38, 0.08, 0.03, "B2")
+    + shape(30, "Pseudo A3", 0.05, 0.44, 0.08, 0.03, "A3")
+    + shape(31, "Pseudo B3", 0.18, 0.44, 0.08, 0.03, "B3")
+    + connector(32, "Pseudo row 1", 0.04, 0.365, 0.23, 0.001)
+    + connector(33, "Pseudo row 2", 0.04, 0.425, 0.23, 0.001)
+    + connector(34, "Pseudo row 3", 0.04, 0.485, 0.23, 0.001)
+    + connector(35, "Pseudo column", 0.17, 0.31, 0.001, 0.18)
   ));
   files["ppt/slides/slide2.xml"] = strToU8(slide(
     shape(2, "OverflowBox", 0.15, 0.15, 0.50, 0.075, "This deliberately long sentence has too many characters for the small text box and should require several lines beyond the available height.", 18)

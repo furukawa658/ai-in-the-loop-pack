@@ -74,7 +74,11 @@ export function applyQualityProfile(
           "SHAPE_SHADOW_DETECTED",
           "SHAPE_GLOW_DETECTED",
           "SHAPE_BEVEL_DETECTED",
-          "TEXT_EFFECT_DETECTED"
+          "TEXT_EFFECT_DETECTED",
+          "PSEUDO_TABLE_DETECTED",
+          "TABLE_GRID_TOO_DENSE",
+          "TABLE_CELL_PADDING_TOO_SMALL",
+          "TABLE_ALIGNMENT_INCONSISTENT"
         ].includes(anomaly.code)) {
           return false;
         }
@@ -196,6 +200,107 @@ function layoutAnomalies(units: ScanResult["units"], profile: QualityProfile): X
           }
         });
       }
+    }
+  }
+  return output;
+}
+
+function tableAnomalies(units: ScanResult["units"], profile: QualityProfile): XrayAnomaly[] {
+  const output: XrayAnomaly[] = [];
+  const addFinding = (
+    unitIndex: number,
+    shapeId: string,
+    shapeName: string,
+    code: string,
+    message: string,
+    box: { x: number; y: number; w: number; h: number; right?: number; bottom?: number },
+    evidence: Record<string, unknown>
+  ) => output.push({
+    id: `${unitIndex}-${shapeId}-${code.toLowerCase()}`,
+    code,
+    severity: "warning",
+    unitIndex,
+    targetIds: [shapeId],
+    message,
+    evidence: { profile, shapeName, ...evidence },
+    region: box
+  });
+  for (const unit of units) {
+    for (const shape of unit.shapes) {
+      if (shape.metrics?.isTable !== true) {
+        continue;
+      }
+      const columns = Number(shape.metrics.tableColumnCount ?? 0);
+      const verticalBorders = Number(shape.metrics.visibleVerticalBorders ?? 0);
+      const horizontalBorders = Number(shape.metrics.visibleHorizontalBorders ?? 0);
+      const padding = Number(shape.metrics.smallCellPaddingCount ?? 0);
+      const alignment = Number(shape.metrics.tableAlignmentMismatchCount ?? 0);
+      if (verticalBorders > 0 || (columns > 0 && horizontalBorders > columns * 2)) {
+        addFinding(
+          unit.index,
+          shape.id,
+          shape.name,
+          "TABLE_GRID_TOO_DENSE",
+          `${shape.name} uses dense table grid lines; prefer a minimal horizontal rule set.`,
+          shape.box,
+          { columns, visibleVerticalBorders: verticalBorders, visibleHorizontalBorders: horizontalBorders }
+        );
+      }
+      if (padding > 0) {
+        addFinding(
+          unit.index,
+          shape.id,
+          shape.name,
+          "TABLE_CELL_PADDING_TOO_SMALL",
+          `${shape.name} contains ${padding} cell(s) with less than 0.06in vertical padding.`,
+          shape.box,
+          { affectedCellCount: padding, minimumInches: 0.06 }
+        );
+      }
+      if (alignment > 0) {
+        addFinding(
+          unit.index,
+          shape.id,
+          shape.name,
+          "TABLE_ALIGNMENT_INCONSISTENT",
+          `${shape.name} contains ${alignment} cell(s) whose text or numeric alignment is inconsistent.`,
+          shape.box,
+          { mismatchCount: alignment }
+        );
+      }
+    }
+
+    const lines = unit.shapes.filter((shape) => shape.metrics?.isConnector === true);
+    const candidates = unit.shapes
+      .filter((shape) => shape.text?.trim() && shape.metrics?.isPlaceholder !== true && shape.metrics?.isTable !== true)
+      .sort((left, right) => left.box.x - right.box.x);
+    const columns: typeof candidates[] = [];
+    for (const candidate of candidates) {
+      const column = columns.find((items) => Math.abs(items[0]!.box.x - candidate.box.x) <= 0.02);
+      if (column) {
+        column.push(candidate);
+      } else {
+        columns.push([candidate]);
+      }
+    }
+    const gridColumns = columns.filter((items) => items.length >= 3);
+    if (gridColumns.length >= 2 && lines.length >= 3) {
+      const gridShapes = gridColumns.flat();
+      const targets = [...gridShapes, ...lines];
+      const left = Math.min(...targets.map((shape) => shape.box.x));
+      const top = Math.min(...targets.map((shape) => shape.box.y));
+      const right = Math.max(...targets.map((shape) => shape.box.x + shape.box.w));
+      const bottom = Math.max(...targets.map((shape) => shape.box.y + shape.box.h));
+      output.push({
+        id: `${unit.index}-pseudo-table`,
+        code: "PSEUDO_TABLE_DETECTED",
+        severity: "warning",
+        unitIndex: unit.index,
+        targetIds: targets.map((shape) => shape.id),
+        message: "Text boxes and connectors form a table-like grid; use a PowerPoint table object.",
+        evidence: { profile, textBoxCount: gridShapes.length, columnCount: gridColumns.length, lineCount: lines.length },
+        region: { x: left, y: top, w: right - left, h: bottom - top, right, bottom }
+      });
     }
   }
   return output;
@@ -333,7 +438,8 @@ export async function scanPptx(targetPath: string, options: ScanOptions = {}): P
     ),
     ...typographyAnomalies(units, profile),
     ...applyQualityProfile(layoutAnomalies(units, profile), profile),
-    ...applyQualityProfile(styleAnomalies(units, profile), profile)
+    ...applyQualityProfile(styleAnomalies(units, profile), profile),
+    ...applyQualityProfile(tableAnomalies(units, profile), profile)
   ];
 
   return {

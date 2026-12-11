@@ -69,6 +69,25 @@ test("applies quality profiles while preserving the default scan contract", asyn
   }
 });
 
+test("detects real-table and pseudo-table defects", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-tables-"));
+  try {
+    const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
+    const presentation = await scanPptx(targetPath, { profile: "presentation" });
+    const partial = await scanPptx(targetPath, { profile: "partial" });
+    const codes = new Set(presentation.anomalies.map((anomaly) => anomaly.code));
+
+    assert.ok(codes.has("PSEUDO_TABLE_DETECTED"));
+    assert.ok(codes.has("TABLE_GRID_TOO_DENSE"));
+    assert.ok(codes.has("TABLE_CELL_PADDING_TOO_SMALL"));
+    assert.ok(codes.has("TABLE_ALIGNMENT_INCONSISTENT"));
+    assert.equal(partial.anomalies.some((anomaly) =>
+      ["PSEUDO_TABLE_DETECTED", "TABLE_GRID_TOO_DENSE", "TABLE_CELL_PADDING_TOO_SMALL", "TABLE_ALIGNMENT_INCONSISTENT"].includes(anomaly.code)), false);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
 test("detects noisy shape and text effects", async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-style-"));
   try {

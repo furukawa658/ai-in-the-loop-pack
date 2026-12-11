@@ -817,6 +817,80 @@ fn table_metrics(node: &XmlNode) -> (String, f64, f64, Vec<String>, usize, usize
     )
 }
 
+fn is_numeric_table_text(value: &str) -> bool {
+    let trimmed = value.trim();
+    !trimmed.is_empty()
+        && trimmed.chars().any(|character| character.is_ascii_digit())
+        && trimmed.chars().all(|character| {
+            character.is_ascii_digit()
+                || matches!(
+                    character,
+                    ',' | '.' | '%' | '+' | '-' | '$' | '¥' | '€' | ' ' | '/'
+                )
+        })
+}
+
+fn table_structure_metrics(table: &XmlNode) -> (usize, usize, usize, usize, usize, usize) {
+    let rows = table.children("tr");
+    let column_count = rows
+        .first()
+        .map(|row| row.children("tc").len())
+        .unwrap_or(0);
+    let mut visible_vertical_borders = 0;
+    let mut visible_horizontal_borders = 0;
+    let mut small_padding_cells = 0;
+    let mut alignment_mismatches = 0;
+    for row in &rows {
+        for cell in row.children("tc") {
+            let top_margin = cell.attr("marT").parse::<i64>().ok();
+            let bottom_margin = cell.attr("marB").parse::<i64>().ok();
+            if top_margin.is_some_and(|value| value < 54_864)
+                || bottom_margin.is_some_and(|value| value < 54_864)
+            {
+                small_padding_cells += 1;
+            }
+            if let Some(properties) = cell.child("tcPr") {
+                for border in ["lnL", "lnR"] {
+                    if properties
+                        .child(border)
+                        .is_some_and(|line| line.child("noFill").is_none())
+                    {
+                        visible_vertical_borders += 1;
+                    }
+                }
+                for border in ["lnT", "lnB"] {
+                    if properties
+                        .child(border)
+                        .is_some_and(|line| line.child("noFill").is_none())
+                    {
+                        visible_horizontal_borders += 1;
+                    }
+                }
+            }
+            let (text, _, _, _, _, _) = table_metrics(cell);
+            let alignment = cell
+                .child("txBody")
+                .and_then(|body| body.child("p"))
+                .and_then(|paragraph| paragraph.child("pPr"))
+                .map(|properties| properties.attr("algn"))
+                .unwrap_or_else(|| "l".into());
+            if (is_numeric_table_text(&text) && alignment != "r")
+                || (!is_numeric_table_text(&text) && alignment == "r")
+            {
+                alignment_mismatches += 1;
+            }
+        }
+    }
+    (
+        rows.len(),
+        column_count,
+        visible_vertical_borders,
+        visible_horizontal_borders,
+        small_padding_cells,
+        alignment_mismatches,
+    )
+}
+
 fn create_table_shape(
     frame: &XmlNode,
     slide_index: usize,
@@ -853,6 +927,14 @@ fn create_table_shape(
         .and_then(|node| node.child("tbl"))?;
     let (text, font_size, min_font_size, font_names, inherited_runs, font_runs) =
         table_metrics(table);
+    let (
+        table_rows,
+        table_columns,
+        visible_vertical_borders,
+        visible_horizontal_borders,
+        small_padding_cells,
+        alignment_mismatches,
+    ) = table_structure_metrics(table);
     let bounds = box_at(
         global_x / canvas_width,
         global_y / canvas_height,
@@ -883,6 +965,24 @@ fn create_table_shape(
     );
     metrics.insert("isPlaceholder".into(), serde_json::json!(false));
     metrics.insert("isTable".into(), serde_json::json!(true));
+    metrics.insert("tableRowCount".into(), serde_json::json!(table_rows));
+    metrics.insert("tableColumnCount".into(), serde_json::json!(table_columns));
+    metrics.insert(
+        "visibleVerticalBorders".into(),
+        serde_json::json!(visible_vertical_borders),
+    );
+    metrics.insert(
+        "visibleHorizontalBorders".into(),
+        serde_json::json!(visible_horizontal_borders),
+    );
+    metrics.insert(
+        "smallCellPaddingCount".into(),
+        serde_json::json!(small_padding_cells),
+    );
+    metrics.insert(
+        "tableAlignmentMismatchCount".into(),
+        serde_json::json!(alignment_mismatches),
+    );
     metrics.insert("estimatedLinesNeeded".into(), serde_json::json!(0));
     metrics.insert("capacityLines".into(), serde_json::json!(0));
     Some(Shape {
@@ -997,6 +1097,7 @@ fn create_shape(
     );
     metrics.insert("fontNames".into(), serde_json::json!(font_names));
     metrics.insert("fontRunCount".into(), serde_json::json!(font_runs));
+    metrics.insert("isConnector".into(), serde_json::json!(connector));
     let visible_fill = shape_properties.is_some_and(|properties| {
         properties.child("solidFill").is_some()
             || properties.child("gradFill").is_some()
