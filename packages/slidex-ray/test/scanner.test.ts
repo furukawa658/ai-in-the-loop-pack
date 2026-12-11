@@ -69,6 +69,30 @@ test("applies quality profiles while preserving the default scan contract", asyn
   }
 });
 
+test("detects noisy shape and text effects", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-style-"));
+  try {
+    const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
+    const presentation = await scanPptx(targetPath, { profile: "presentation" });
+    const partial = await scanPptx(targetPath, { profile: "partial" });
+    const styleCodes = new Set(presentation.anomalies.map((anomaly) => anomaly.code));
+
+    assert.ok(styleCodes.has("SHAPE_FILL_AND_LINE"));
+    assert.ok(styleCodes.has("GRADIENT_FILL_DETECTED"));
+    assert.ok(styleCodes.has("SHAPE_SHADOW_DETECTED"));
+    assert.ok(styleCodes.has("SHAPE_GLOW_DETECTED"));
+    assert.ok(styleCodes.has("SHAPE_BEVEL_DETECTED"));
+    assert.ok(styleCodes.has("TEXT_EFFECT_DETECTED"));
+    assert.equal(presentation.anomalies.some((anomaly) =>
+      anomaly.code === "TEXT_EFFECT_DETECTED" && anomaly.targetIds.some((id) =>
+        presentation.units.flatMap((unit) => unit.shapes).find((shape) => shape.id === id)?.name === "Empty effect card")), false);
+    assert.equal(partial.anomalies.some((anomaly) =>
+      ["SHAPE_FILL_AND_LINE", "GRADIENT_FILL_DETECTED", "SHAPE_SHADOW_DETECTED", "SHAPE_GLOW_DETECTED", "SHAPE_BEVEL_DETECTED", "TEXT_EFFECT_DETECTED"].includes(anomaly.code)), false);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
 test("detects alignment, spacing, and title clearance violations", async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-geometry-"));
   try {

@@ -539,6 +539,29 @@ fn group_transform(parent: &Transform, group: &XmlNode, raw_id: &str) -> Option<
     })
 }
 
+fn contains_descendant(node: &XmlNode, names: &[&str]) -> bool {
+    names.contains(&local_name(&node.name))
+        || node
+            .children
+            .iter()
+            .any(|child| contains_descendant(child, names))
+}
+
+fn contains_nonempty_descendant(node: &XmlNode, names: &[&str]) -> bool {
+    (names.contains(&local_name(&node.name)) && !node.children.is_empty())
+        || node
+            .children
+            .iter()
+            .any(|child| contains_nonempty_descendant(child, names))
+}
+
+fn has_visible_line(shape_properties: Option<&XmlNode>) -> bool {
+    let Some(line) = shape_properties.and_then(|properties| properties.child("ln")) else {
+        return false;
+    };
+    line.child("noFill").is_none()
+}
+
 fn font_run_metrics(properties: Option<&XmlNode>) -> (f64, Vec<String>, bool) {
     let size = number(properties, "sz", 0.0) / 100.0;
     let mut names = Vec::new();
@@ -915,7 +938,8 @@ fn create_shape(
         .map(|node| node.attr("name"))
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| format!("Shape_{raw_id}"));
-    let xfrm = shape.child("spPr").and_then(|node| node.child("xfrm"))?;
+    let shape_properties = shape.child("spPr");
+    let xfrm = shape_properties.and_then(|node| node.child("xfrm"))?;
     let local_x = number(xfrm.child("off"), "x", 0.0);
     let local_y = number(xfrm.child("off"), "y", 0.0);
     let local_w = number(xfrm.child("ext"), "cx", 0.0);
@@ -973,6 +997,53 @@ fn create_shape(
     );
     metrics.insert("fontNames".into(), serde_json::json!(font_names));
     metrics.insert("fontRunCount".into(), serde_json::json!(font_runs));
+    let visible_fill = shape_properties.is_some_and(|properties| {
+        properties.child("solidFill").is_some()
+            || properties.child("gradFill").is_some()
+            || properties.child("pattFill").is_some()
+            || properties.child("blipFill").is_some()
+    });
+    metrics.insert("hasVisibleFill".into(), serde_json::json!(visible_fill));
+    metrics.insert(
+        "hasVisibleLine".into(),
+        serde_json::json!(has_visible_line(shape_properties)),
+    );
+    metrics.insert(
+        "hasGradientFill".into(),
+        serde_json::json!(
+            shape_properties.is_some_and(|properties| properties.child("gradFill").is_some())
+        ),
+    );
+    metrics.insert(
+        "hasShadow".into(),
+        serde_json::json!(
+            shape_properties.is_some_and(|properties| contains_descendant(
+                properties,
+                &["outerShdw", "innerShdw"]
+            ))
+        ),
+    );
+    metrics.insert(
+        "hasGlow".into(),
+        serde_json::json!(
+            shape_properties.is_some_and(|properties| contains_descendant(properties, &["glow"]))
+        ),
+    );
+    metrics.insert(
+        "hasBevel".into(),
+        serde_json::json!(
+            shape_properties
+                .is_some_and(|properties| contains_descendant(properties, &["bevelT", "bevelB"]))
+        ),
+    );
+    metrics.insert(
+        "hasTextEffect".into(),
+        serde_json::json!(
+            shape
+                .child("txBody")
+                .is_some_and(|body| contains_nonempty_descendant(body, &["effectLst"]))
+        ),
+    );
     metrics.insert(
         "inheritedFontRunCount".into(),
         serde_json::json!(inherited_runs),

@@ -65,8 +65,17 @@ export function applyQualityProfile(
         if (anomaly.code === "SAFE_MARGIN_VIOLATION" && anomaly.severity === "warning") {
           return false;
         }
-        if (["ELEMENT_MISALIGNED", "ADJACENT_GAP_TOO_SMALL", "TITLE_CLEARANCE_TOO_SMALL"]
-          .includes(anomaly.code)) {
+        if ([
+          "ELEMENT_MISALIGNED",
+          "ADJACENT_GAP_TOO_SMALL",
+          "TITLE_CLEARANCE_TOO_SMALL",
+          "SHAPE_FILL_AND_LINE",
+          "GRADIENT_FILL_DETECTED",
+          "SHAPE_SHADOW_DETECTED",
+          "SHAPE_GLOW_DETECTED",
+          "SHAPE_BEVEL_DETECTED",
+          "TEXT_EFFECT_DETECTED"
+        ].includes(anomaly.code)) {
           return false;
         }
         return true;
@@ -192,6 +201,48 @@ function layoutAnomalies(units: ScanResult["units"], profile: QualityProfile): X
   return output;
 }
 
+function styleAnomalies(units: ScanResult["units"], profile: QualityProfile): XrayAnomaly[] {
+  const output: XrayAnomaly[] = [];
+  const checks: Array<[string, string, string]> = [
+    ["hasGradientFill", "GRADIENT_FILL_DETECTED", "uses a gradient fill"],
+    ["hasShadow", "SHAPE_SHADOW_DETECTED", "uses a shadow effect"],
+    ["hasGlow", "SHAPE_GLOW_DETECTED", "uses a glow effect"],
+    ["hasBevel", "SHAPE_BEVEL_DETECTED", "uses a bevel effect"],
+    ["hasTextEffect", "TEXT_EFFECT_DETECTED", "uses a text effect"]
+  ];
+  for (const unit of units) {
+    for (const shape of unit.shapes) {
+      if (shape.metrics?.isPlaceholder === true) {
+        continue;
+      }
+      const add = (code: string, message: string, evidence: Record<string, unknown>) => {
+        output.push({
+          id: `${unit.index}-${shape.id}-${code.toLowerCase()}`,
+          code,
+          severity: "warning",
+          unitIndex: unit.index,
+          targetIds: [shape.id],
+          message: `${shape.name} ${message}.`,
+          evidence: { profile, shapeName: shape.name, ...evidence },
+          region: shape.box
+        });
+      };
+      if (shape.metrics?.hasVisibleFill === true && shape.metrics?.hasVisibleLine === true) {
+        add("SHAPE_FILL_AND_LINE", "combines a visible fill and outline", {
+          hasVisibleFill: true,
+          hasVisibleLine: true
+        });
+      }
+      for (const [metric, code, message] of checks) {
+        if (shape.metrics?.[metric] === true) {
+          add(code, message, { metric });
+        }
+      }
+    }
+  }
+  return output;
+}
+
 function typographyAnomalies(units: ScanResult["units"], profile: QualityProfile): XrayAnomaly[] {
   const minimum = profileFontMinimum(profile);
   const output: XrayAnomaly[] = [];
@@ -281,7 +332,8 @@ export async function scanPptx(targetPath: string, options: ScanOptions = {}): P
       profile
     ),
     ...typographyAnomalies(units, profile),
-    ...applyQualityProfile(layoutAnomalies(units, profile), profile)
+    ...applyQualityProfile(layoutAnomalies(units, profile), profile),
+    ...applyQualityProfile(styleAnomalies(units, profile), profile)
   ];
 
   return {
