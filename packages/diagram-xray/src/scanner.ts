@@ -3,12 +3,19 @@ import { stat, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createMermaidSourceBlock, extractMermaidSourceBlocks, repairMermaidSource, scanMermaidSource } from "@ai-in-the-loop/xray-core";
 import type { ArtifactUnit, MermaidSourceBlock, ScanResult, XrayAnomaly } from "@ai-in-the-loop/xray-core";
+import { repairDrawioSource, scanDrawioSource } from "./drawio.js";
 
 export interface DiagramScanOptions { maxBytes?: number }
 export interface DiagramRepairResult { before: ScanResult; after: ScanResult; modified: boolean; actions: string[] }
 
-const supported = new Set([".mmd", ".mermaid", ".svg", ".md"]);
+type DiagramKind = "drawio" | "mermaid" | "svg";
+const supported = new Set([".mmd", ".mermaid", ".svg", ".md", ".drawio", ".dio"]);
 
+function diagramKind(filePath: string): DiagramKind {
+  const lower = filePath.toLowerCase();
+  if (lower.endsWith(".drawio.svg") || lower.endsWith(".drawio") || lower.endsWith(".dio")) return "drawio";
+  return lower.endsWith(".svg") ? "svg" : "mermaid";
+}
 function hash(bytes: Buffer): string { return createHash("sha256").update(bytes).digest("hex"); }
 function anomaly(code: string, severity: XrayAnomaly["severity"], unitIndex: number, message: string, evidence: XrayAnomaly["evidence"] = {}): XrayAnomaly {
   const review = code === "DIAG-007"
@@ -80,15 +87,21 @@ export async function scanDiagram(filePath: string, options: DiagramScanOptions 
   const absolute = path.resolve(filePath);
   const extension = path.extname(absolute).toLowerCase();
   if (!supported.has(extension)) throw new Error(`Unsupported diagram format: ${extension || "(none)"}`);
+  const kind = diagramKind(absolute);
   const info = await stat(absolute);
   const maxBytes = options.maxBytes ?? 2 * 1024 * 1024;
   if (info.size > maxBytes) throw new Error(`Diagram exceeds maxBytes (${info.size} > ${maxBytes}).`);
   const bytes = await readFile(absolute);
   const source = bytes.toString("utf8");
-  const units = unitsFor(absolute, source, extension);
-  const anomalies = extension === ".svg"
-    ? scanSvg(source, 0)
-    : mermaidBlocks(source, extension).flatMap((block, index) => {
+  const drawio = kind === "drawio" ? scanDrawioSource(source) : undefined;
+  const units = drawio
+    ? drawio.pages.map((page) => ({ index: page.index, name: page.name, hidden: false, sourcePath: absolute, shapes: [] }))
+    : unitsFor(absolute, source, extension);
+  const anomalies = drawio
+    ? drawio.findings
+    : kind === "svg"
+      ? scanSvg(source, 0)
+      : mermaidBlocks(source, extension).flatMap((block, index) => {
       const findings = scanMermaidSource(block.content, index);
       if (!block.closed) {
         findings.push(anomaly("DIAG-007", "error", index, "Mermaid code fence is not closed.", { line: block.fenceStartLine }));
@@ -137,10 +150,15 @@ export function repairMermaid(source: string): { source: string; actions: string
 export async function repairDiagram(filePath: string, options: DiagramScanOptions = {}): Promise<DiagramRepairResult> {
   const before = await scanDiagram(filePath, options);
   const extension = path.extname(filePath).toLowerCase();
+  const kind = diagramKind(filePath);
   const original = await readFile(filePath, "utf8");
   let source = original;
   const actions: string[] = [];
-  if (extension === ".md") {
+  if (kind === "drawio") {
+    const repaired = repairDrawioSource(original);
+    source = repaired.source;
+    actions.push(...repaired.actions);
+  } else if (extension === ".md") {
     const newline = original.includes("\r\n") ? "\r\n" : "\n";
     const lines = original.split(/\r?\n/);
     for (const block of [...extractMermaidSourceBlocks(original)].reverse()) {
@@ -153,7 +171,7 @@ export async function repairDiagram(filePath: string, options: DiagramScanOption
       lines.splice(startIndex, deleteCount, ...replacement);
     }
     source = lines.join(newline);
-  } else if (extension !== ".svg") {
+  } else if (kind === "mermaid") {
     const repaired = repairMermaid(original);
     source = repaired.source;
     actions.push(...repaired.actions);

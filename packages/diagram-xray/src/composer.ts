@@ -1,4 +1,5 @@
 import { repairMermaidSource, scanMermaidSource } from "@ai-in-the-loop/xray-core";
+import { emitDrawioXml, repairDrawioSource } from "./drawio.js";
 
 export type NodeRole = "actor" | "process" | "decision" | "datastore" | "external" | "note";
 export type EdgeKind = "sync" | "async" | "data" | "fallback";
@@ -366,7 +367,6 @@ function emitMermaid(
 
 export function diagramxCompose(rawInput: DiagramComposeInput): DiagramComposeOutput {
   const input = normalizeInput(rawInput);
-  if (input.format !== "mermaid") throw new Error("draw.io compose is not implemented in the Mermaid compose slice.");
 
   const advisories: ComposeAdvisory[] = [];
   const appliedOptimizations: string[] = [];
@@ -413,18 +413,32 @@ export function diagramxCompose(rawInput: DiagramComposeInput): DiagramComposeOu
 
   const layoutedNodes = input.nodes.map((node) => ({ ...node, layer: layers.get(node.id) ?? 0, order: order.get(node.id) ?? 0 }));
   const layoutedEdges = input.edges.map((edge, index) => ({ ...edge, isBackEdge: backEdgeIndices.has(index) }));
+  if (input.format === "drawio") {
+    const emitted = emitDrawioXml({ direction, groups: input.groups, nodes: layoutedNodes, edges: layoutedEdges });
+    const repaired = repairDrawioSource(emitted);
+    const findings = repaired.findings.map((item) => ({ ruleId: item.code, severity: item.severity, message: item.message }));
+    return {
+      status: "compiled",
+      format: input.format,
+      artifact: repaired.source,
+      metrics: { direction, nodeCount: input.nodes.length, edgeCount: input.edges.length, maxDepth, estimatedCrossings, backEdgeCount: backEdgeIndices.size },
+      appliedOptimizations: [
+        ...appliedOptimizations,
+        "Compiled deterministic uncompressed draw.io XML.",
+        ...(repaired.autoRepairedCount > 0 ? [`Applied ${repaired.autoRepairedCount} bounded draw.io geometry repair action(s).`] : [])
+      ],
+      advisories,
+      selfScan: { passed: findings.length === 0, autoRepairedCount: repaired.autoRepairedCount, remainingFindings: findings }
+    };
+  }
+
   const emitted = emitMermaid(direction, layoutedNodes, layoutedEdges, input.groups);
   const repaired = repairMermaidSource(emitted);
-  const artifact = repaired.source;
-  const findings = scanMermaidSource(artifact, 0).map((finding) => ({
-    ruleId: finding.code,
-    severity: finding.severity,
-    message: finding.message
-  }));
+  const findings = scanMermaidSource(repaired.source, 0).map((item) => ({ ruleId: item.code, severity: item.severity, message: item.message }));
   return {
     status: "compiled",
     format: input.format,
-    artifact,
+    artifact: repaired.source,
     metrics: { direction, nodeCount: input.nodes.length, edgeCount: input.edges.length, maxDepth, estimatedCrossings, backEdgeCount: backEdgeIndices.size },
     appliedOptimizations: [
       ...appliedOptimizations,
