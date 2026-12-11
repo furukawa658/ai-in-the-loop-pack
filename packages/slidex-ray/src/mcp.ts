@@ -30,7 +30,7 @@ const DEFAULT_MARGIN: SafeMargin = { left: 0.05, right: 0.05, top: 0.06, bottom:
 const DEFAULT_MAX_ANOMALIES = 30;
 
 const INSTRUCTIONS = [
-  "PPTX layout checker. Loop: slidex_scan -> (slidex_get_shapes) -> slidex_plan_patch or slidex_apply_patch -> read verification -> stop.",
+  "PPTX quality checker. Loop: slidex_scan -> (slidex_get_shapes) -> slidex_plan_patch or slidex_apply_patch -> read verification -> stop. Use slidex_scan_visual separately for local rendered PNG analysis.",
   "Responses are compact by default; every scan is saved to reportPath and later tools take that path, so never paste reports back.",
   "Use detail=anomalies for evidence, detail=full only when the whole shape tree is needed.",
   "Stop and report when verification shows regressed findings, a rollback, or an unsupported finding."
@@ -464,7 +464,7 @@ input.on("line", async (line: string) => {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "slidex-ray", version: "0.5.0" },
+          serverInfo: { name: "slidex-ray", version: "0.6.0" },
           instructions: INSTRUCTIONS
         }
       });
