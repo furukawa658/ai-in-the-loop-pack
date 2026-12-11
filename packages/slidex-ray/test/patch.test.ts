@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { strFromU8, unzipSync } from "fflate";
 import type { XrayPatch, XrayPatchSet } from "@ai-in-the-loop/xray-core";
-import { applySlidePatchSet, validateSlidePatchSet } from "../src/patch.js";
+import { applySlidePatchSet, createRepairPatchSet, validateSlidePatchSet } from "../src/patch.js";
 import { scanPptx } from "../src/scanner.js";
 import { createFixturePptx } from "./fixture.js";
 
@@ -38,6 +38,55 @@ function shapeXml(files: Record<string, Uint8Array>, entryPath: string, shapeId:
     .map((match) => match[0])
     .find((candidate) => new RegExp(`<p:cNvPr\\b[^>]*\\bid="${shapeId}"`).test(candidate));
 }
+
+test("plans bounded repairs for new design findings", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-repair-plan-"));
+  try {
+    const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
+    const scan = await scanPptx(targetPath, { includeHidden: true, profile: "presentation" });
+    const expected = new Map([
+      ["FONT_INHERITED", "set_font_family"],
+      ["SHAPE_SHADOW_DETECTED", "remove_shape_effects"],
+      ["CHART_AXIS_NOT_ZERO", "set_chart_zero_baseline"],
+      ["TABLE_GRID_TOO_DENSE", "normalize_table_borders"],
+      ["TABLE_ALIGNMENT_INCONSISTENT", "normalize_table_alignment"]
+    ]);
+
+    for (const [code, op] of expected) {
+      const anomaly = scan.anomalies.find((candidate) => candidate.code === code);
+      assert.ok(anomaly, code);
+      const patchSet = createRepairPatchSet(scan, anomaly.id);
+      assert.equal(patchSet.patches[0]?.op, op, code);
+      assert.equal(validateSlidePatchSet(scan, patchSet).valid, true, code);
+    }
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("applies bounded design repairs and resolves their findings", async () => {
+  const cases = ["FONT_INHERITED", "SHAPE_SHADOW_DETECTED", "CHART_AXIS_NOT_ZERO", "TABLE_GRID_TOO_DENSE", "TABLE_ALIGNMENT_INCONSISTENT"];
+  for (const code of cases) {
+    const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-design-repair-"));
+    try {
+      const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
+      const scan = await scanPptx(targetPath, { includeHidden: true, profile: "presentation" });
+      const anomaly = scan.anomalies.find((candidate) => candidate.code === code);
+      assert.ok(anomaly, code);
+      const patchSet = createRepairPatchSet(scan, anomaly.id);
+      const result = await applySlidePatchSet(scan, patchSet, {
+        includeHidden: true,
+        profile: "presentation",
+        snapshotPath: path.join(temporary, "snapshot.pptx")
+      });
+      assert.equal(result.status, "applied", `${code}: ${result.reason}`);
+      assert.equal(result.verificationScan?.anomalies.some((candidate) =>
+        candidate.code === code && candidate.targetIds.includes(patchSet.patches[0]!.targetId)), false, code);
+    } finally {
+      await rm(temporary, { recursive: true, force: true });
+    }
+  }
+});
 
 test("validates supported slide geometry patch contracts", async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-patch-"));

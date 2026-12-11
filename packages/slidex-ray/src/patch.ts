@@ -22,14 +22,54 @@ const SUPPORTED_OPERATIONS = new Set([
   "move_group_child",
   "resize_group_child",
   "set_text_autofit",
-  "shrink_font_size"
+  "shrink_font_size",
+  "set_font_family",
+  "remove_shape_outline",
+  "remove_shape_effects",
+  "normalize_table_borders",
+  "normalize_table_alignment",
+  "set_chart_zero_baseline",
+  "remove_chart_gridlines",
+  "remove_chart_border"
 ]);
+const OPERATION_ANOMALIES: Record<string, Set<string>> = {
+  move_shape: new Set(["SAFE_MARGIN_VIOLATION", "SHAPE_OVERLAP", "ELEMENT_MISALIGNED", "ADJACENT_GAP_TOO_SMALL", "TITLE_CLEARANCE_TOO_SMALL"]),
+  resize_shape: new Set(["SAFE_MARGIN_VIOLATION", "SHAPE_OVERLAP", "TEXT_BOX_OVERFLOW_ESTIMATED"]),
+  move_group_child: new Set(["GROUP_CHILD_OVERFLOW"]),
+  resize_group_child: new Set(["GROUP_CHILD_OVERFLOW"]),
+  set_text_autofit: new Set(["TEXT_BOX_OVERFLOW_ESTIMATED", "TEXT_BOX_TIGHT"]),
+  shrink_font_size: new Set(["TEXT_BOX_OVERFLOW_ESTIMATED"]),
+  set_font_family: new Set(["FONT_INHERITED", "SERIF_FONT_DETECTED"]),
+  remove_shape_outline: new Set(["SHAPE_FILL_AND_LINE"]),
+  remove_shape_effects: new Set(["SHAPE_SHADOW_DETECTED", "SHAPE_GLOW_DETECTED", "SHAPE_BEVEL_DETECTED", "TEXT_EFFECT_DETECTED"]),
+  normalize_table_borders: new Set(["TABLE_GRID_TOO_DENSE"]),
+  normalize_table_alignment: new Set(["TABLE_ALIGNMENT_INCONSISTENT"]),
+  set_chart_zero_baseline: new Set(["CHART_AXIS_NOT_ZERO"]),
+  remove_chart_gridlines: new Set(["CHART_GRIDLINES_EXCESSIVE"]),
+  remove_chart_border: new Set(["CHART_BORDER_NOISE"])
+};
+
 const SUPPORTED_ANOMALIES = new Set([
   "SAFE_MARGIN_VIOLATION",
   "SHAPE_OVERLAP",
   "GROUP_CHILD_OVERFLOW",
   "TEXT_BOX_OVERFLOW_ESTIMATED",
-  "TEXT_BOX_TIGHT"
+  "TEXT_BOX_TIGHT",
+  "ELEMENT_MISALIGNED",
+  "ADJACENT_GAP_TOO_SMALL",
+  "TITLE_CLEARANCE_TOO_SMALL",
+  "FONT_INHERITED",
+  "SERIF_FONT_DETECTED",
+  "SHAPE_FILL_AND_LINE",
+  "SHAPE_SHADOW_DETECTED",
+  "SHAPE_GLOW_DETECTED",
+  "SHAPE_BEVEL_DETECTED",
+  "TEXT_EFFECT_DETECTED",
+  "TABLE_GRID_TOO_DENSE",
+  "TABLE_ALIGNMENT_INCONSISTENT",
+  "CHART_AXIS_NOT_ZERO",
+  "CHART_GRIDLINES_EXCESSIVE",
+  "CHART_BORDER_NOISE"
 ]);
 
 function issue(code: string, message: string, patchId?: string): PatchValidationIssue {
@@ -199,6 +239,28 @@ function validateGroupResize(
 
 function validateTypography(patch: XrayPatch): PatchValidationIssue[] {
   const argumentsValue = patch.arguments;
+  if (patch.op === "set_font_family") {
+    if (!hasExactArguments(argumentsValue, ["fontFamily"])
+      || typeof argumentsValue.fontFamily !== "string"
+      || !argumentsValue.fontFamily.trim()
+      || /[<>&]/.test(argumentsValue.fontFamily)) {
+      return [issue("INVALID_ARGUMENTS", "set_font_family requires a non-empty fontFamily without XML markup.", patch.id)];
+    }
+    return [];
+  }
+  if ([
+    "remove_shape_outline",
+    "remove_shape_effects",
+    "normalize_table_borders",
+    "normalize_table_alignment",
+    "set_chart_zero_baseline",
+    "remove_chart_gridlines",
+    "remove_chart_border"
+  ].includes(patch.op)) {
+    return hasExactArguments(argumentsValue, [])
+      ? []
+      : [issue("INVALID_ARGUMENTS", `${patch.op} does not accept arguments.`, patch.id)];
+  }
   if (patch.op === "set_text_autofit") {
     if (!hasAllowedArguments(argumentsValue, ["fontScalePercent"], ["lineSpacingReductionPercent"])
       || !finiteNumber(argumentsValue.fontScalePercent)
@@ -287,6 +349,24 @@ export function validateSlidePatchSet(scan: ScanResult, patchSet: XrayPatchSet):
       issues.push(issue("UNSUPPORTED_ANOMALY", `Anomaly ${anomaly.code} is not patchable in this release.`, patch.id));
       continue;
     }
+    if (!OPERATION_ANOMALIES[patch.op]?.has(anomaly.code)) {
+      issues.push(issue("OPERATION_ANOMALY_MISMATCH", `Operation ${patch.op} is not allowed for anomaly ${anomaly.code}.`, patch.id));
+      continue;
+    }
+    if (groupDepth > 0 && !["move_group_child", "resize_group_child"].includes(patch.op)) {
+      issues.push(issue("GROUP_TARGET_UNSUPPORTED", `Operation ${patch.op} does not support group-child targets.`, patch.id));
+      continue;
+    }
+    if (["normalize_table_borders", "normalize_table_alignment"].includes(patch.op)
+      && target.metrics?.isTable !== true) {
+      issues.push(issue("TARGET_KIND_MISMATCH", `Operation ${patch.op} requires a PowerPoint table target.`, patch.id));
+      continue;
+    }
+    if (["set_chart_zero_baseline", "remove_chart_gridlines", "remove_chart_border"].includes(patch.op)
+      && target.metrics?.isChart !== true) {
+      issues.push(issue("TARGET_KIND_MISMATCH", `Operation ${patch.op} requires a chart target.`, patch.id));
+      continue;
+    }
 
     let operationIssues: PatchValidationIssue[];
     if (patch.op === "move_shape") {
@@ -315,6 +395,24 @@ export interface SafeMargin {
   right: number;
   top: number;
   bottom: number;
+}
+
+export function isRepairableAnomaly(code: string): boolean {
+  return code === "SAFE_MARGIN_VIOLATION"
+    || [
+      "FONT_INHERITED",
+      "SERIF_FONT_DETECTED",
+      "SHAPE_FILL_AND_LINE",
+      "SHAPE_SHADOW_DETECTED",
+      "SHAPE_GLOW_DETECTED",
+      "SHAPE_BEVEL_DETECTED",
+      "TEXT_EFFECT_DETECTED",
+      "TABLE_GRID_TOO_DENSE",
+      "TABLE_ALIGNMENT_INCONSISTENT",
+      "CHART_AXIS_NOT_ZERO",
+      "CHART_GRIDLINES_EXCESSIVE",
+      "CHART_BORDER_NOISE"
+    ].includes(code);
 }
 
 export function createSafeMarginPatchSet(
@@ -357,6 +455,75 @@ export function createSafeMarginPatchSet(
       arguments: { x, y },
       rationale: "Move the shape to the nearest position inside the configured safe margin."
     }]
+  };
+}
+
+export function createRepairPatchSet(scan: ScanResult, anomalyId: string): XrayPatchSet {
+  const anomaly = scan.anomalies.find((candidate) => candidate.id === anomalyId);
+  if (!anomaly) {
+    throw new Error("The requested finding does not exist in the scan report.");
+  }
+  if (anomaly.code === "SAFE_MARGIN_VIOLATION") {
+    return createSafeMarginPatchSet(scan, anomalyId, { left: 0.05, right: 0.05, top: 0.06, bottom: 0.07 });
+  }
+  const unit = scan.units.find((candidate) => candidate.index === anomaly.unitIndex);
+  if (!unit) {
+    throw new Error("The repair finding does not belong to a scanned slide.");
+  }
+  const targets = anomaly.targetIds.map((id) => unit.shapes.find((shape) => shape.id === id)).filter(Boolean);
+  let target = targets[0];
+  let op: string;
+  let argumentsValue: Record<string, unknown> = {};
+  let rationale: string;
+  if (anomaly.code === "FONT_INHERITED" || anomaly.code === "SERIF_FONT_DETECTED") {
+    op = "set_font_family";
+    argumentsValue = { fontFamily: "Aptos" };
+    rationale = "Apply an explicit sans-serif font without changing text content.";
+  } else if (anomaly.code === "SHAPE_FILL_AND_LINE") {
+    op = "remove_shape_outline";
+    rationale = "Keep the fill and remove the simultaneous outline.";
+  } else if (["SHAPE_SHADOW_DETECTED", "SHAPE_GLOW_DETECTED", "SHAPE_BEVEL_DETECTED", "TEXT_EFFECT_DETECTED"].includes(anomaly.code)) {
+    op = "remove_shape_effects";
+    rationale = "Remove decorative shape or text effects without changing content.";
+  } else if (anomaly.code === "TABLE_GRID_TOO_DENSE") {
+    op = "normalize_table_borders";
+    rationale = "Replace grid borders with a minimal horizontal rule set.";
+  } else if (anomaly.code === "TABLE_ALIGNMENT_INCONSISTENT") {
+    op = "normalize_table_alignment";
+    rationale = "Align text cells left and numeric cells right.";
+  } else if (anomaly.code === "CHART_AXIS_NOT_ZERO") {
+    op = "set_chart_zero_baseline";
+    rationale = "Restore a zero baseline for bar and column comparisons.";
+  } else if (anomaly.code === "CHART_GRIDLINES_EXCESSIVE") {
+    op = "remove_chart_gridlines";
+    rationale = "Remove chart major gridlines without changing data.";
+  } else if (anomaly.code === "CHART_BORDER_NOISE") {
+    op = "remove_chart_border";
+    rationale = "Remove the chart-area border without changing data.";
+  } else {
+    throw new Error(`Finding ${anomaly.code} has no deterministic repair policy.`);
+  }
+  if (!target) {
+    throw new Error("The repair finding does not identify a target shape.");
+  }
+  if ((target.groupPath?.length ?? 0) > 0) {
+    throw new Error("This deterministic repair does not support group-child targets.");
+  }
+  const patch: XrayPatch = {
+    id: `repair-${anomaly.id}`,
+    signature: `${op}:${scan.targetHash}:${anomaly.unitIndex}:${target.id}`,
+    anomalyId: anomaly.id,
+    op,
+    unitIndex: anomaly.unitIndex,
+    targetId: target.id,
+    arguments: argumentsValue,
+    rationale
+  };
+  return {
+    schemaVersion: "1.0.0",
+    targetPath: scan.targetPath,
+    targetHash: scan.targetHash,
+    patches: [patch]
   };
 }
 
@@ -450,6 +617,129 @@ function replaceShapeById(xml: string, target: ArtifactShape, replacement: (shap
   return xml.replace(match.xml, replaced);
 }
 
+function graphicFrameElementById(xml: string, rawId: string): { xml: string; count: number } {
+  const idPattern = new RegExp(`<p:cNvPr\\b[^>]*\\bid="${escapeRegExp(rawId)}"`);
+  const matches = [...xml.matchAll(/<p:graphicFrame\b[^>]*>[\s\S]*?<\/p:graphicFrame>/g)]
+    .filter((match) => idPattern.test(match[0]));
+  return { xml: matches[0]?.[0] ?? "", count: matches.length };
+}
+
+function replaceGraphicFrameById(
+  xml: string,
+  target: ArtifactShape,
+  replacement: (frameXml: string) => string
+): string {
+  const match = graphicFrameElementById(xml, rawShapeId(target.id));
+  if (match.count !== 1) {
+    throw new Error(`Expected one writable graphic frame for ${target.id}, found ${match.count}.`);
+  }
+  return xml.replace(match.xml, replacement(match.xml));
+}
+
+function replaceShapeProperties(shapeXml: string, replacement: (properties: string) => string): string {
+  const properties = shapeXml.match(/<p:spPr\b[^>]*>[\s\S]*?<\/p:spPr>/)?.[0];
+  if (!properties) {
+    throw new Error("The target shape has no writable p:spPr.");
+  }
+  return shapeXml.replace(properties, replacement(properties));
+}
+
+function setFontFamily(shapeXml: string, fontFamily: string): string {
+  const escaped = fontFamily.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const fontTags = `<a:latin typeface="${escaped}"/><a:ea typeface="${escaped}"/><a:cs typeface="${escaped}"/>`;
+  let replacements = 0;
+  const replaced = shapeXml.replace(
+    /<a:(rPr|endParaRPr|defRPr)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/a:\1>)/g,
+    (_whole, tag: string, attributes: string, body = "") => {
+      replacements += 1;
+      const withoutFonts = body.replace(/<a:(?:latin|ea|cs)\b[^>]*\/>/g, "");
+      return `<a:${tag}${attributes}>${fontTags}${withoutFonts}</a:${tag}>`;
+    }
+  );
+  if (replacements === 0) {
+    throw new Error("The target shape has no explicit text run properties.");
+  }
+  return replaced;
+}
+
+function removeShapeOutline(shapeXml: string): string {
+  return replaceShapeProperties(shapeXml, (properties) => properties.replace(
+    /<a:ln\b[^>]*(?:\/>|>[\s\S]*?<\/a:ln>)/g,
+    ""
+  ));
+}
+
+function removeShapeEffects(shapeXml: string): string {
+  return shapeXml
+    .replace(/<a:effectLst\b[^>]*(?:\/>|>[\s\S]*?<\/a:effectLst>)/g, "")
+    .replace(/<a:sp3d\b[^>]*(?:\/>|>[\s\S]*?<\/a:sp3d>)/g, "");
+}
+
+function normalizeTableBorders(frameXml: string): string {
+  const borders = ["lnL", "lnR", "lnT"];
+  return frameXml.replace(/<a:tcPr\b([^>]*?)(?:\/>|>([\s\S]*?)<\/a:tcPr>)/g, (
+    _whole,
+    attributes: string,
+    body = ""
+  ) => {
+    let next = body.replace(/<a:(?:lnL|lnR|lnT|lnB)\b[^>]*(?:\/>|>[\s\S]*?<\/a:(?:lnL|lnR|lnT|lnB)>)/g, "");
+    for (const border of borders) {
+      next = next.replace(new RegExp(`<a:${border}\\b[\\s\\S]*?<\\/a:${border}>`, "g"), "");
+    }
+    return `<a:tcPr${attributes}>${next}<a:lnB w="19050"><a:solidFill><a:srgbClr val="373737"/></a:solidFill></a:lnB></a:tcPr>`;
+  });
+}
+
+function isNumericTableText(text: string): boolean {
+  const trimmed = text.trim();
+  return trimmed.length > 0
+    && /\d/.test(trimmed)
+    && [...trimmed].every((character) => /[\d,.%+\-$¥€ /]/.test(character));
+}
+
+function normalizeTableAlignment(frameXml: string): string {
+  return frameXml.replace(/<a:tc\b[^>]*>[\s\S]*?<\/a:tc>/g, (cellXml) => {
+    const text = [...cellXml.matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)]
+      .map((match) => match[1])
+      .join(" ");
+    const alignment = isNumericTableText(text) ? "r" : "l";
+    return cellXml.replace(/<a:p\b[^>]*>[\s\S]*?<\/a:p>/g, (paragraphXml) => {
+      const paragraphProperties = paragraphXml.match(/<a:pPr\b[^>]*(?:\/>|>[\s\S]*?<\/a:pPr>)/)?.[0];
+      if (paragraphProperties) {
+        const updated = paragraphProperties.replace(/\balgn="[^"]*"/g, "")
+          .replace(/^<a:pPr\b([^>]*?)(?:\/>|>([\s\S]*?)<\/a:pPr>)$/, (_match, attributes: string, body = "") =>
+            `<a:pPr${attributes} algn="${alignment}">${body}</a:pPr>`);
+        return paragraphXml.replace(paragraphProperties, updated);
+      }
+      return paragraphXml.replace("<a:p>", `<a:p><a:pPr algn="${alignment}"/>`);
+    });
+  });
+}
+
+function normalizeChartMinimum(chartXml: string): string {
+  return chartXml.replace(/<c:valAx\b[^>]*>[\s\S]*?<\/c:valAx>/g, (axisXml) => {
+    if (/<c:min\b/.test(axisXml)) {
+      return axisXml.replace(/<c:min\b[^>]*(?:\/>|>[\s\S]*?<\/c:min>)/, '<c:min val="0"/>');
+    }
+    return axisXml.replace("<c:scaling>", '<c:scaling><c:min val="0"/>');
+  });
+}
+
+function removeChartGridlines(chartXml: string): string {
+  return chartXml.replace(/<c:majorGridlines\b[^>]*(?:\/>|>[\s\S]*?<\/c:majorGridlines>)/g, "");
+}
+
+function removeChartBorder(chartXml: string): string {
+  const chartProperties = chartXml.match(/<c:spPr\b[^>]*>[\s\S]*?<\/c:spPr>/)?.[0];
+  if (!chartProperties) {
+    return chartXml;
+  }
+  return chartXml.replace(chartProperties, chartProperties.replace(
+    /<a:ln\b[^>]*(?:\/>|>[\s\S]*?<\/a:ln>)/g,
+    "<a:ln><a:noFill/></a:ln>"
+  ));
+}
+
 function setShapeOffset(shapeXml: string, x: number, y: number, targetId: string): string {
   const replaced = shapeXml.replace(/<a:off\b[^>]*\/>/, `<a:off x="${Math.round(x)}" y="${Math.round(y)}"/>`);
   if (replaced === shapeXml) {
@@ -502,6 +792,34 @@ function shrinkFontSizes(shapeXml: string, scaleRatio: number, minFontSizePt: nu
   });
 }
 
+function patchGraphicFrameXml(slideXml: string, patch: XrayPatch, target: ArtifactShape): string {
+  return replaceGraphicFrameById(slideXml, target, (frameXml) => {
+    if (patch.op === "set_font_family") {
+      return setFontFamily(frameXml, patch.arguments.fontFamily as string);
+    }
+    if (patch.op === "normalize_table_borders") {
+      return normalizeTableBorders(frameXml);
+    }
+    if (patch.op === "normalize_table_alignment") {
+      return normalizeTableAlignment(frameXml);
+    }
+    throw new Error(`Operation ${patch.op} is not supported for graphic frames.`);
+  });
+}
+
+function patchChartXml(chartXml: string, patch: XrayPatch): string {
+  if (patch.op === "set_chart_zero_baseline") {
+    return normalizeChartMinimum(chartXml);
+  }
+  if (patch.op === "remove_chart_gridlines") {
+    return removeChartGridlines(chartXml);
+  }
+  if (patch.op === "remove_chart_border") {
+    return removeChartBorder(chartXml);
+  }
+  throw new Error(`Operation ${patch.op} is not a chart repair.`);
+}
+
 function patchTopLevelShapeXml(
   slideXml: string,
   patch: XrayPatch,
@@ -510,6 +828,15 @@ function patchTopLevelShapeXml(
   canvasHeight: number
 ): string {
   return replaceShapeById(slideXml, target, (shapeXml) => {
+    if (patch.op === "set_font_family") {
+      return setFontFamily(shapeXml, patch.arguments.fontFamily as string);
+    }
+    if (patch.op === "remove_shape_outline") {
+      return removeShapeOutline(shapeXml);
+    }
+    if (patch.op === "remove_shape_effects") {
+      return removeShapeEffects(shapeXml);
+    }
     if (patch.op === "move_shape") {
       return setShapeOffset(
         shapeXml,
@@ -619,6 +946,11 @@ function patchShapeXml(
   canvasWidth: number,
   canvasHeight: number
 ): string {
+  if (patch.op === "normalize_table_borders"
+    || patch.op === "normalize_table_alignment"
+    || (patch.op === "set_font_family" && target.metrics?.isTable === true)) {
+    return patchGraphicFrameXml(slideXml, patch, target);
+  }
   if (patch.op === "move_group_child" || patch.op === "resize_group_child") {
     return patchGroupChildXml(slideXml, patch, target, canvasWidth, canvasHeight);
   }
@@ -683,24 +1015,33 @@ export async function applySlidePatchSet(
         throw new Error("The scan result does not contain canvas dimensions.");
       }
       const files = unzipSync(sourceBytes) as Record<string, Uint8Array>;
-      const slideXmlByPath = new Map<string, string>();
+      const xmlByPath = new Map<string, string>();
       for (const patch of patchSet.patches) {
         const unit = baseScan.units.find((candidate) => candidate.index === patch.unitIndex);
         const target = unit?.shapes.find((candidate) => candidate.id === patch.targetId);
         if (!unit || !target) {
           throw new Error(`Validated patch target ${patch.targetId} is unavailable.`);
         }
-        const originalXml = slideXmlByPath.get(unit.sourcePath)
-          ?? strFromU8(files[unit.sourcePath] ?? new Uint8Array());
-        if (originalXml.length === 0) {
-          throw new Error(`The PPTX is missing ${unit.sourcePath}.`);
+        const chartOperation = [
+          "set_chart_zero_baseline",
+          "remove_chart_gridlines",
+          "remove_chart_border"
+        ].includes(patch.op);
+        const chartPath = target.metrics?.chartPartPath;
+        if (chartOperation && typeof chartPath !== "string") {
+          throw new Error(`Chart repair target ${patch.targetId} has no chartPartPath.`);
         }
-        slideXmlByPath.set(
-          unit.sourcePath,
-          patchShapeXml(originalXml, patch, target, canvas.width, canvas.height)
-        );
+        const entryPath = chartOperation ? chartPath as string : unit.sourcePath;
+        const originalXml = xmlByPath.get(entryPath)
+          ?? strFromU8(files[entryPath] ?? new Uint8Array());
+        if (originalXml.length === 0) {
+          throw new Error(`The PPTX is missing ${entryPath}.`);
+        }
+        xmlByPath.set(entryPath, chartOperation
+          ? patchChartXml(originalXml, patch)
+          : patchShapeXml(originalXml, patch, target, canvas.width, canvas.height));
       }
-      for (const [entryPath, xml] of slideXmlByPath) {
+      for (const [entryPath, xml] of xmlByPath) {
         files[entryPath] = strToU8(xml);
       }
       const patchedBytes = zipSync(files);
