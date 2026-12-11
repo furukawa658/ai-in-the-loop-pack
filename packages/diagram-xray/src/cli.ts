@@ -5,7 +5,7 @@ import { diagramxCompose, type DiagramComposeInput, type DiagramFormat } from ".
 import { repairDiagram, scanDiagram } from "./scanner.js";
 
 function flag(args: string[], name: string): string | undefined { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : undefined; }
-function usage(): string { return ["Usage:", "  diagram-xray compose <graph.json> [--format mermaid] [--out diagram.mmd]", "  diagram-xray scan <diagram.mmd|diagram.svg|document.md> [--json report.json] [--fail-on-error]", "  diagram-xray repair <diagram.mmd|document.md>", "  diagram-xray diff <before.json> <after.json> [--fail-on-regressed]"].join("\n"); }
+function usage(): string { return ["Usage:", "  diagram-xray compose <graph.json> [--format mermaid|drawio] [--out diagram.mmd|diagram.drawio]", "  diagram-xray scan <diagram.mmd|diagram.svg|diagram.drawio|diagram.dio|document.md> [--json report.json] [--fail-on-error]", "  diagram-xray repair <diagram.mmd|diagram.drawio|diagram.dio|document.md>", "  diagram-xray diff <before.json> <after.json> [--fail-on-regressed]"].join("\n"); }
 async function report(file: string): Promise<ScanResult> { return JSON.parse(await readFile(path.resolve(file), "utf8")) as ScanResult; }
 async function main(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);

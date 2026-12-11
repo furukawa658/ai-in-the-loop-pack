@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { deflateRawSync } from "node:zlib";
 import { mkdtemp, rm } from "node:fs/promises";
 import { diagramxCompose } from "../src/composer.js";
 import { repairDiagram, scanDiagram } from "../src/scanner.js";
@@ -177,4 +178,101 @@ test("DIAGRAM-X-RAY isolates cycles and safely encodes labels", () => {
   assert.match(result.artifact, /&quot;管理者&quot;/);
   assert.match(result.artifact, /認証・認可API/);
   assert.match(result.artifact, /class api primary/);
+});
+
+test("DIAGRAM-X-RAY composes clean deterministic draw.io XML", () => {
+  const input = {
+    format: "drawio" as const,
+    intent: "architecture" as const,
+    groups: [{ id: "backend", label: "Backend", tier: 1 }],
+    nodes: [
+      { id: "client", label: "利用者", role: "actor" as const },
+      { id: "api", label: "認証・認可ゲートウェイ", role: "process" as const, groupId: "backend" },
+      { id: "database", label: "利用者DB", role: "datastore" as const, groupId: "backend" }
+    ],
+    edges: [
+      { from: "client", to: "api", label: "HTTPS", kind: "sync" as const },
+      { from: "api", to: "database", label: "参照", kind: "data" as const },
+      { from: "api", to: "client", label: "再試行", kind: "fallback" as const }
+    ]
+  };
+
+  const first = diagramxCompose(input);
+  const second = diagramxCompose(input);
+  assert.equal(first.status, "compiled");
+  assert.equal(first.artifact, second.artifact);
+  assert.match(first.artifact, /<mxGraphModel/);
+  assert.match(first.artifact, /id="grp_backend"/);
+  assert.equal(first.selfScan.passed, true);
+  assert.equal(first.selfScan.remainingFindings.length, 0);
+});
+
+test("DIAGRAM-X-RAY scans compressed draw.io and draw.io SVG wrappers", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "diagram-xray-drawio-formats-"));
+  try {
+    const model = `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="a" value="A" vertex="1" parent="1"><mxGeometry x="20" y="20" width="10" height="60" as="geometry"/></mxCell><mxCell id="b" value="B" vertex="1" parent="1"><mxGeometry x="220" y="20" width="120" height="60" as="geometry"/></mxCell><mxCell id="edge" edge="1" parent="1" source="a" target="b"><mxGeometry relative="1" as="geometry"/></mxCell></root></mxGraphModel>`;
+    const encoded = Buffer.from(deflateRawSync(Buffer.from(encodeURIComponent(model), "utf8"))).toString("base64");
+    const rawEncoded = Buffer.from(deflateRawSync(Buffer.from(model, "utf8"))).toString("base64");
+    const mxfile = `<?xml version="1.0" encoding="UTF-8"?><mxfile host="test"><diagram id="page-1" name="Page-1">${encoded}</diagram></mxfile>`;
+    const rawMxfile = `<?xml version="1.0" encoding="UTF-8"?><mxfile host="test"><diagram id="page-1" name="Page-1">${rawEncoded}</diagram></mxfile>`;
+    const compressed = path.join(directory, "compressed.drawio");
+    const rawCompressed = path.join(directory, "raw-compressed.drawio");
+    const wrapped = path.join(directory, "wrapped.drawio.svg");
+    const urlWrapped = path.join(directory, "url-wrapped.drawio.svg");
+    await writeFile(compressed, mxfile, "utf8");
+    await writeFile(rawCompressed, rawMxfile, "utf8");
+    const escaped = mxfile.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    await writeFile(wrapped, `<svg viewBox="0 0 400 200" content="${escaped}"></svg>`, "utf8");
+    await writeFile(urlWrapped, `<svg viewBox="0 0 400 200" content="${encodeURIComponent(mxfile)}"></svg>`, "utf8");
+
+    assert.equal((await scanDiagram(compressed)).summary.errorCount, 0);
+    assert.equal((await scanDiagram(rawCompressed)).summary.errorCount, 0);
+    assert.equal((await scanDiagram(wrapped)).summary.errorCount, 0);
+    assert.equal((await scanDiagram(urlWrapped)).summary.errorCount, 0);
+    assert.equal((await repairDiagram(urlWrapped)).modified, true);
+    assert.match(await readFile(urlWrapped, "utf8"), /content="%3C/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("DIAGRAM-X-RAY exposes draw.io integrity and review rules 001 through 009", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "diagram-xray-drawio-rules-"));
+  try {
+    const target = path.join(directory, "all-rules.drawio");
+    await writeFile(target, `<?xml version="1.0"?><mxfile><diagram id="rules" name="Rules"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="a" value="A" style="fontSize=12;" vertex="1" parent="1"><mxGeometry x="10" y="10" width="60" height="40" as="geometry"/></mxCell><mxCell id="a" value="Duplicate A" vertex="1" parent="1"><mxGeometry x="300" y="10" width="60" height="40" as="geometry"/></mxCell><mxCell id="b" value="B" vertex="1" parent="1"><mxGeometry x="260" y="10" width="60" height="40" as="geometry"/></mxCell><mxCell id="c" value="C" vertex="1" parent="1"><mxGeometry x="130" y="10" width="60" height="40" as="geometry"/></mxCell><mxCell id="orphan" value="非常に長い孤立ノードラベル" vertex="1" parent="1"><mxGeometry x="400" y="10" width="40" height="30" as="geometry"/></mxCell><mxCell id="edge1" edge="1" parent="1" source="a" target="b"><mxGeometry relative="1" as="geometry"/></mxCell><mxCell id="edge2" edge="1" parent="1" source="b" target="missing"><mxGeometry relative="1" as="geometry"/></mxCell><mxCell id="edge3" edge="1" parent="1" source="a" target="c"><mxGeometry relative="1" as="geometry"/></mxCell><mxCell id="edge-label" value="条件" edge="1" parent="1" source="a" target="b" style="fontSize=11;"><mxGeometry x="130" y="15" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>`, "utf8");
+
+    const codes = (await scanDiagram(target)).anomalies.map((finding) => finding.code);
+    assert.ok(codes.includes("DIAG-DRAWIO-001"));
+    assert.ok(codes.includes("DIAG-DRAWIO-002"));
+    assert.ok(codes.includes("DIAG-DRAWIO-003"));
+    assert.ok(codes.includes("DIAG-DRAWIO-006"));
+    assert.ok(codes.includes("DIAG-DRAWIO-007"));
+    assert.ok(codes.includes("DIAG-DRAWIO-008"));
+    assert.ok(codes.includes("DIAG-DRAWIO-009"));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("DIAGRAM-X-RAY safely repairs draw.io geometry and leaves structural findings for review", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "diagram-xray-drawio-repair-"));
+  try {
+    const target = path.join(directory, "broken.drawio");
+    await writeFile(target, `<?xml version="1.0" encoding="UTF-8"?><mxfile><diagram id="page-1" name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="group" value="Group" style="swimlane;fontSize=12;" vertex="1" parent="1"><mxGeometry x="20" y="20" width="180" height="120" as="geometry"/></mxCell><mxCell id="first" value="非常に長い日本語のノードラベル" style="rounded=1;fontSize=12;" vertex="1" parent="group"><mxGeometry x="20" y="50" width="60" height="30" as="geometry"/></mxCell><mxCell id="second" value="隣接ノード" style="rounded=1;fontSize=12;" vertex="1" parent="group"><mxGeometry x="75" y="50" width="100" height="40" as="geometry"/></mxCell><mxCell id="dangling" edge="1" parent="1" source="first" target="missing"><mxGeometry relative="1" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>`, "utf8");
+
+    const before = await scanDiagram(target);
+    assert.ok(before.anomalies.some((finding) => finding.code === "DIAG-DRAWIO-003"));
+    assert.ok(before.anomalies.some((finding) => finding.code === "DIAG-DRAWIO-004"));
+    assert.ok(before.anomalies.some((finding) => finding.code === "DIAG-DRAWIO-005"));
+    assert.ok(before.anomalies.some((finding) => finding.code === "DIAG-DRAWIO-001"));
+
+    const repair = await repairDiagram(target);
+    assert.equal(repair.modified, true);
+    assert.equal(repair.after.anomalies.some((finding) => finding.evidence.policy === "automatic"), false);
+    assert.equal(repair.after.anomalies.some((finding) => finding.code === "DIAG-DRAWIO-001"), true);
+    assert.equal((await repairDiagram(target)).modified, false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
