@@ -78,7 +78,13 @@ export function applyQualityProfile(
           "PSEUDO_TABLE_DETECTED",
           "TABLE_GRID_TOO_DENSE",
           "TABLE_CELL_PADDING_TOO_SMALL",
-          "TABLE_ALIGNMENT_INCONSISTENT"
+          "TABLE_ALIGNMENT_INCONSISTENT",
+          "CHART_DOUGHNUT_DISCOURAGED",
+          "CHART_DATA_LABELS_MISSING",
+          "CHART_VALUES_NOT_SORTED",
+          "CHART_GRIDLINES_EXCESSIVE",
+          "CHART_BORDER_NOISE",
+          "PIE_TOO_MANY_CATEGORIES"
         ].includes(anomaly.code)) {
           return false;
         }
@@ -198,6 +204,72 @@ function layoutAnomalies(units: ScanResult["units"], profile: QualityProfile): X
             w: Math.max(title.box.x + title.box.w, content.box.x + content.box.w) - Math.min(title.box.x, content.box.x),
             h: content.box.y + content.box.h - title.box.y
           }
+        });
+      }
+    }
+  }
+  return output;
+}
+
+function chartAnomalies(units: ScanResult["units"], profile: QualityProfile): XrayAnomaly[] {
+  const output: XrayAnomaly[] = [];
+  for (const unit of units) {
+    for (const shape of unit.shapes) {
+      if (shape.metrics?.isChart !== true) {
+        continue;
+      }
+      const chartType = String(shape.metrics.chartType ?? "unknown");
+      const values = Array.isArray(shape.metrics.chartValues)
+        ? shape.metrics.chartValues.filter((value): value is number => typeof value === "number")
+        : [];
+      const barDirection = String(shape.metrics.chartBarDirection ?? "column");
+      const add = (
+        code: string,
+        severity: XrayAnomaly["severity"],
+        message: string,
+        evidence: Record<string, unknown>
+      ) => output.push({
+        id: `${unit.index}-${shape.id}-${code.toLowerCase()}`,
+        code,
+        severity,
+        unitIndex: unit.index,
+        targetIds: [shape.id],
+        message,
+        evidence: { profile, shapeName: shape.name, chartType, ...evidence },
+        region: shape.box
+      });
+      if (shape.metrics.chartIs3d === true) {
+        add("CHART_3D_FORBIDDEN", "error", `${shape.name} uses a 3D chart that distorts visual comparison.`, {});
+      }
+      if (shape.metrics.chartIsDoughnut === true) {
+        add("CHART_DOUGHNUT_DISCOURAGED", "warning", `${shape.name} uses a doughnut chart; use a pie or bar chart.`, {});
+      }
+      const minimum = Number(shape.metrics.chartMinimumScale ?? 0);
+      if ((chartType === "barChart" || chartType === "bar3DChart") && minimum > 0) {
+        add("CHART_AXIS_NOT_ZERO", "error", `${shape.name} starts its bar axis at ${minimum} instead of zero.`, {
+          minimumScale: minimum
+        });
+      }
+      if (barDirection === "bar" && shape.metrics.chartHasDataLabels !== true) {
+        add("CHART_DATA_LABELS_MISSING", "warning", `${shape.name} omits values beside its horizontal bars.`, {});
+      }
+      const isDescending = values.every((value, index) => index === 0 || values[index - 1]! >= value);
+      const seriesCount = Number(shape.metrics.chartSeriesCount ?? 0);
+      if (barDirection === "bar" && seriesCount === 1 && values.length > 1 && !isDescending) {
+        add("CHART_VALUES_NOT_SORTED", "warning", `${shape.name} is a horizontal bar chart whose values are not descending.`, { values });
+      }
+      const gridlineCount = Number(shape.metrics.chartGridlineCount ?? 0);
+      if (gridlineCount > 0) {
+        add("CHART_GRIDLINES_EXCESSIVE", "warning", `${shape.name} includes ${gridlineCount} major gridline set(s).`, {
+          gridlineCount
+        });
+      }
+      if (shape.metrics.chartHasBorder === true) {
+        add("CHART_BORDER_NOISE", "warning", `${shape.name} uses a chart-area border.`, {});
+      }
+      if ((chartType === "pieChart" || chartType === "doughnutChart") && values.length > 6) {
+        add("PIE_TOO_MANY_CATEGORIES", "warning", `${shape.name} contains ${values.length} pie categories; prefer at most 6.`, {
+          categoryCount: values.length
         });
       }
     }
@@ -439,7 +511,8 @@ export async function scanPptx(targetPath: string, options: ScanOptions = {}): P
     ...typographyAnomalies(units, profile),
     ...applyQualityProfile(layoutAnomalies(units, profile), profile),
     ...applyQualityProfile(styleAnomalies(units, profile), profile),
-    ...applyQualityProfile(tableAnomalies(units, profile), profile)
+    ...applyQualityProfile(tableAnomalies(units, profile), profile),
+    ...applyQualityProfile(chartAnomalies(units, profile), profile)
   ];
 
   return {

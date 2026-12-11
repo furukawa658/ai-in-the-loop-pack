@@ -41,7 +41,8 @@ function slide(content: string, hidden = false): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
  xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
- xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"${hidden ? ' show="0"' : ""}>
+ xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+ xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"${hidden ? ' show="0"' : ""}>
  <p:cSld><p:spTree>
   <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
   <p:grpSpPr/>
@@ -76,6 +77,32 @@ function connector(id: number, name: string, left: number, top: number, width: n
   <p:nvCxnSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>
   <p:spPr><a:xfrm><a:off x="${x(left)}" y="${y(top)}"/><a:ext cx="${x(width)}" cy="${y(height)}"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln/></p:spPr>
 </p:cxnSp>`;
+}
+
+function chartFrame(id: number, name: string, relationshipId: string, left: number, top: number): string {
+  return `
+<p:graphicFrame>
+  <p:nvGraphicFramePr><p:cNvPr id="${id}" name="${name}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>
+  <p:xfrm><a:off x="${x(left)}" y="${y(top)}"/><a:ext cx="${x(0.35)}" cy="${y(0.25)}"/></p:xfrm>
+  <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart r:id="${relationshipId}"/></a:graphicData></a:graphic>
+</p:graphicFrame>`;
+}
+
+function bar3dChartXml(): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+ <c:chart><c:plotArea><c:bar3DChart>
+  <c:barDir val="bar"/><c:grouping val="clustered"/>
+  <c:ser><c:val><c:numRef><c:numCache><c:pt idx="0"><c:v>5</c:v></c:pt><c:pt idx="1"><c:v>20</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser>
+ </c:bar3DChart><c:valAx><c:axId val="123"/><c:scaling><c:orientation val="minMax"/><c:min val="10"/></c:scaling><c:majorGridlines/><c:axPos val="l"/></c:valAx></c:plotArea></c:chart>
+ <c:spPr><a:ln><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln></c:spPr>
+</c:chartSpace>`;
+}
+
+function doughnutChartXml(): string {
+  const points = Array.from({ length: 7 }, (_, index) => `<c:pt idx="${index}"><c:v>${7 - index}</c:v></c:pt>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:plotArea><c:doughnutChart><c:ser><c:val><c:numRef><c:numCache>${points}</c:numCache></c:numRef></c:val></c:ser></c:doughnutChart></c:plotArea></c:chart></c:chartSpace>`;
 }
 
 function table(
@@ -146,6 +173,8 @@ export async function createFixturePptx(outputPath: string): Promise<string> {
  <Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-presentationml.slide+xml"/>
  <Override PartName="/ppt/slides/slide2.xml" ContentType="application/vnd.openxmlformats-presentationml.slide+xml"/>
  <Override PartName="/ppt/slides/slide3.xml" ContentType="application/vnd.openxmlformats-presentationml.slide+xml"/>
+ <Override PartName="/ppt/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>
+ <Override PartName="/ppt/charts/chart2.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>
 </Types>`);
   files["_rels/.rels"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -166,6 +195,13 @@ export async function createFixturePptx(outputPath: string): Promise<string> {
  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/>
  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide3.xml"/>
 </Relationships>`);
+  files["ppt/slides/_rels/slide2.xml.rels"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+ <Relationship Id="rIdChart1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/>
+ <Relationship Id="rIdChart2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart2.xml"/>
+</Relationships>`);
+  files["ppt/charts/chart1.xml"] = strToU8(bar3dChartXml());
+  files["ppt/charts/chart2.xml"] = strToU8(doughnutChartXml());
 
   files["ppt/slides/slide1.xml"] = strToU8(slide(
     shape(2, "CardA", 0.18, 0.20, 0.34, 0.24, "Card A")
@@ -209,6 +245,8 @@ export async function createFixturePptx(outputPath: string): Promise<string> {
   ));
   files["ppt/slides/slide2.xml"] = strToU8(slide(
     shape(2, "OverflowBox", 0.15, 0.15, 0.50, 0.075, "This deliberately long sentence has too many characters for the small text box and should require several lines beyond the available height.", 18)
+    + chartFrame(3, "Distorted bar chart", "rIdChart1", 0.55, 0.15)
+    + chartFrame(4, "Seven-slice doughnut", "rIdChart2", 0.10, 0.60)
   ));
   files["ppt/slides/slide3.xml"] = strToU8(slide(groupOverflow(), true));
 
