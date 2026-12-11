@@ -121,7 +121,7 @@
     "build:native": "cargo build --locked --release --target wasm32-unknown-unknown --manifest-path rust-core/Cargo.toml",
     "build": "npm run build:native && tsc -p tsconfig.json && node build.mjs",
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "cargo test --locked --manifest-path rust-core/Cargo.toml && npm run build:native && tsc -p tsconfig.json && node --test dist-ts/test/agent-output.test.js dist-ts/test/scanner.test.js dist-ts/test/patch.test.js dist-ts/test/extension-repair.test.js && npm run build && node test/transport.mjs",
+    "test": "cargo test --locked --manifest-path rust-core/Cargo.toml && npm run build:native && tsc -p tsconfig.json && node --test dist-ts/test/agent-output.test.js dist-ts/test/scanner.test.js dist-ts/test/patch.test.js dist-ts/test/extension-repair.test.js dist-ts/test/visual.test.js && npm run build && node test/transport.mjs",
     "benchmark:native": "cargo test --locked --manifest-path rust-core/Cargo.toml && npm run build:native && tsc -p tsconfig.json && node test/benchmark-native.mjs",
     "test:vsix": "node test/vsix-smoke.mjs",
     "package": "npm run build && vsce package --no-dependencies"

@@ -8,6 +8,7 @@ import {
   type SlidePatchApplyResult
 } from "./patch.js";
 import { parseQualityProfile, scanPptx, scanQualityProfile } from "./scanner.js";
+import { analyzeRenderedSlides } from "./visual.js";
 
 function flagValue(argumentsList: string[], flag: string): string | undefined {
   const index = argumentsList.indexOf(flag);
@@ -18,6 +19,7 @@ function usage(): string {
   return [
     "Usage:",
     "  slidex-ray scan <deck.pptx> [--profile presentation|plan|partial] [--json <report.json>] [--fail-on-error]",
+    "  slidex-ray visual <slide.png...> [--json <report.json>]",
     "  slidex-ray diff <before.json> <after.json> [--fail-on-regressed]",
     "  slidex-ray apply-patch <scan.json> <patch-set.json> [--snapshot <snapshot.pptx>]",
     "  slidex-ray rollback <apply-result.json>",
@@ -68,6 +70,23 @@ async function main(): Promise<void> {
     }
     if (argumentsList.includes("--fail-on-error") && result.summary.errorCount > 0) {
       process.exitCode = 1;
+    }
+    return;
+  }
+
+  if (command === "visual") {
+    const outputIndex = argumentsList.indexOf("--json");
+    const imagePaths = outputIndex >= 0
+      ? argumentsList.filter((_value, index) => index !== outputIndex && index !== outputIndex + 1)
+      : argumentsList;
+    const result = await analyzeRenderedSlides(imagePaths);
+    const payload = `${JSON.stringify(result, null, 2)}\n`;
+    const outputPath = outputIndex >= 0 ? argumentsList[outputIndex + 1] : undefined;
+    if (outputPath) {
+      await mkdir(path.dirname(path.resolve(outputPath)), { recursive: true });
+      await writeFile(path.resolve(outputPath), payload, "utf8");
+    } else {
+      process.stdout.write(payload);
     }
     return;
   }
