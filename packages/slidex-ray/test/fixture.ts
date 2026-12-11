@@ -163,8 +163,12 @@ function groupOverflow(): string {
 </p:grpSp>`;
 }
 
-export async function createFixturePptx(outputPath: string): Promise<string> {
+export async function createFixturePptx(
+  outputPath: string,
+  options: { delivery?: boolean } = {}
+): Promise<string> {
   const files: Record<string, Uint8Array> = {};
+  const delivery = options.delivery === true;
   files["[Content_Types].xml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -175,6 +179,7 @@ export async function createFixturePptx(outputPath: string): Promise<string> {
  <Override PartName="/ppt/slides/slide3.xml" ContentType="application/vnd.openxmlformats-presentationml.slide+xml"/>
  <Override PartName="/ppt/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>
  <Override PartName="/ppt/charts/chart2.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>
+ <Override PartName="/ppt/notesSlides/notesSlide1.xml" ContentType="application/vnd.openxmlformats-presentationml.notesSlide+xml"/>
 </Types>`);
   files["_rels/.rels"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -199,9 +204,12 @@ export async function createFixturePptx(outputPath: string): Promise<string> {
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
  <Relationship Id="rIdChart1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/>
  <Relationship Id="rIdChart2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart2.xml"/>
+ <Relationship Id="rIdNotes1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide1.xml"/>
 </Relationships>`);
   files["ppt/charts/chart1.xml"] = strToU8(bar3dChartXml());
   files["ppt/charts/chart2.xml"] = strToU8(doughnutChartXml());
+  files["ppt/notesSlides/notesSlide1.xml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
+<p:notes xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Previous version 2026/12/10 10:00. This deliberately long sentence has too many characters for the small text box and should require several lines beyond the available height.</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>`);
 
   files["ppt/slides/slide1.xml"] = strToU8(slide(
     shape(2, "CardA", 0.18, 0.20, 0.34, 0.24, "Card A")
@@ -242,13 +250,17 @@ export async function createFixturePptx(outputPath: string): Promise<string> {
     + connector(33, "Pseudo row 2", 0.04, 0.425, 0.23, 0.001)
     + connector(34, "Pseudo row 3", 0.04, 0.485, 0.23, 0.001)
     + connector(35, "Pseudo column", 0.17, 0.31, 0.001, 0.18)
+    + (delivery ? shape(36, "TextBox 1", 0.30, 0.04, 0.25, 0.08, "Confirm the owner? (reviewer)") : "")
+    + (delivery ? shape(37, "Audience question", 0.32, 0.13, 0.25, 0.08, "Would this work?") : "")
   ));
   files["ppt/slides/slide2.xml"] = strToU8(slide(
     shape(2, "OverflowBox", 0.15, 0.15, 0.50, 0.075, "This deliberately long sentence has too many characters for the small text box and should require several lines beyond the available height.", 18)
     + chartFrame(3, "Distorted bar chart", "rIdChart1", 0.55, 0.15)
     + chartFrame(4, "Seven-slice doughnut", "rIdChart2", 0.10, 0.60)
   ));
-  files["ppt/slides/slide3.xml"] = strToU8(slide(groupOverflow(), true));
+  files["ppt/slides/slide3.xml"] = strToU8(delivery
+    ? slide(shape(2, "Final message", 0.20, 0.40, 0.60, 0.20, "Thank you for your attention"))
+    : slide(groupOverflow(), true));
 
   const resolved = path.resolve(outputPath);
   await mkdir(path.dirname(resolved), { recursive: true });

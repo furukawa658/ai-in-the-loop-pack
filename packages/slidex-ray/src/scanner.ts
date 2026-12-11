@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { ScanResult, XrayAnomaly } from "@ai-in-the-loop/xray-core";
+import { strFromU8, unzipSync } from "fflate";
 import { scanPptxNative } from "./native.js";
 
 export const QUALITY_PROFILES = ["presentation", "plan", "partial"] as const;
@@ -206,6 +207,184 @@ function layoutAnomalies(units: ScanResult["units"], profile: QualityProfile): X
           }
         });
       }
+    }
+  }
+  return output;
+}
+
+function decodeXml(value: string): string {
+  return value
+    .replace(/&#(x[0-9a-f]+|\d+);/gi, (_match, encoded: string) => {
+      const number = encoded.toLowerCase().startsWith("x")
+        ? Number.parseInt(encoded.slice(1), 16)
+        : Number.parseInt(encoded, 10);
+      return Number.isFinite(number) ? String.fromCodePoint(number) : _match;
+    })
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}
+
+function normalizeText(value: string): string {
+  return value.replace(/\s+/g, "").toLowerCase();
+}
+
+function relationshipPath(partPath: string): string {
+  const slash = partPath.lastIndexOf("/");
+  return slash < 0
+    ? `_rels/${partPath}.rels`
+    : `${partPath.slice(0, slash)}/_rels/${partPath.slice(slash + 1)}.rels`;
+}
+
+function resolvePackagePath(partPath: string, target: string): string {
+  const combined = target.startsWith("/")
+    ? target.slice(1)
+    : `${partPath.slice(0, partPath.lastIndexOf("/") + 1)}${target}`;
+  const parts: string[] = [];
+  for (const segment of combined.split("/")) {
+    if (!segment || segment === ".") {
+      continue;
+    }
+    if (segment === "..") {
+      parts.pop();
+    } else {
+      parts.push(segment);
+    }
+  }
+  return parts.join("/");
+}
+
+function xmlAttribute(element: string, name: string): string | undefined {
+  return element.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
+}
+
+function speakerNotesBySlide(
+  bytes: Uint8Array,
+  units: ScanResult["units"]
+): Map<number, string> {
+  const files = unzipSync(bytes) as Record<string, Uint8Array>;
+  const output = new Map<number, string>();
+  for (const unit of units) {
+    const relationships = files[relationshipPath(unit.sourcePath)];
+    if (!relationships) {
+      continue;
+    }
+    const xml = strFromU8(relationships);
+    for (const match of xml.matchAll(/<Relationship\b[^>]*\/?\s*>/g)) {
+      const relationship = match[0];
+      if (!xmlAttribute(relationship, "Type")?.endsWith("/notesSlide")) {
+        continue;
+      }
+      const target = xmlAttribute(relationship, "Target");
+      if (!target) {
+        continue;
+      }
+      const notes = files[resolvePackagePath(unit.sourcePath, target)];
+      if (!notes) {
+        continue;
+      }
+      const text = [...strFromU8(notes).matchAll(/<(?:a:)?t>([\s\S]*?)<\/(?:a:)?t>/g)]
+        .map((entry) => decodeXml(entry[1] ?? ""))
+        .join(" ");
+      output.set(unit.index, text.trim());
+      break;
+    }
+  }
+  return output;
+}
+
+function deliveryAnomalies(
+  units: ScanResult["units"],
+  bytes: Uint8Array,
+  profile: QualityProfile
+): XrayAnomaly[] {
+  if (profile !== "plan" || units.length === 0) {
+    return [];
+  }
+  const output: XrayAnomaly[] = [];
+  const first = units[0]!;
+  const allText = (unit: ScanResult["units"][number]) => unit.shapes
+    .map((shape) => shape.text ?? "")
+    .filter(Boolean)
+    .join(" ");
+  const add = (
+    code: string,
+    message: string,
+    unitIndex: number,
+    targetIds: string[] = [],
+    evidence: Record<string, unknown> = {},
+    region?: XrayAnomaly["region"]
+  ) => output.push({
+    id: `${unitIndex}-${code.toLowerCase()}`,
+    code,
+    severity: "warning",
+    unitIndex,
+    targetIds,
+    message,
+    evidence: { profile, ...evidence },
+    ...(region ? { region } : {})
+  });
+
+  const hasCoverTitle = first.shapes.some((shape) =>
+    shape.metrics?.placeholderType === "title"
+      || shape.metrics?.placeholderType === "ctrTitle"
+      || /cover|title/i.test(shape.name)
+  );
+  if (!hasCoverTitle) {
+    add("COVER_MISSING", "The first slide has no identifiable cover title.", first.index);
+  }
+  if (!units.some((unit) => /table of contents|contents|agenda/i.test(`${unit.name} ${allText(unit)}`))) {
+    add("TABLE_OF_CONTENTS_MISSING", "The deck has no identifiable table of contents or agenda.", first.index);
+  }
+
+  const genericName = /^(?:TextBox|Text Box|Rectangle|Shape|Group)\s+\d+$/i;
+  for (const unit of units) {
+    for (const shape of unit.shapes) {
+      const text = shape.text?.trim() ?? "";
+      if (/callout|comment|note|sticky/i.test(shape.name)
+        || /\?\s*\([^)]{1,40}\)\s*$/.test(text)) {
+        add(
+          "INTERNAL_COMMENT_LEFT",
+          `${shape.name} appears to contain an internal review comment.`,
+          unit.index,
+          [shape.id],
+          { textPreview: text.slice(0, 80) },
+          shape.box
+        );
+      }
+      if (genericName.test(shape.name)) {
+        add("GENERIC_SHAPE_NAME", `${shape.name} uses a generated generic shape name.`, unit.index, [shape.id], {}, shape.box);
+      }
+    }
+  }
+
+  const last = units[units.length - 1]!;
+  const lastTexts = last.shapes.map((shape) => shape.text?.trim() ?? "").filter(Boolean);
+  const thankYou = /^(?:thank you(?: for your attention)?|thanks for listening)[.!\s]*$/i;
+  if (lastTexts.length > 0 && lastTexts.every((text) => thankYou.test(text))) {
+    add("THANK_YOU_ONLY_FINAL_SLIDE", "The final slide contains only a thank-you message; use a summary slide.", last.index,
+      last.shapes.map((shape) => shape.id), {}, last.shapes[0]?.box);
+  }
+
+  const notes = speakerNotesBySlide(bytes, units);
+  for (const unit of units) {
+    const noteText = notes.get(unit.index);
+    if (!noteText) {
+      continue;
+    }
+    if (/previous version|revision history|\d{4}[/. -]\d{1,2}[/. -]\d{1,2}\s+\d{1,2}:\d{2}/i.test(noteText)) {
+      add("SPEAKER_NOTES_HISTORY", `Slide ${unit.index} speaker notes contain revision history.`, unit.index, [], {
+        notePreview: noteText.slice(0, 80)
+      });
+    }
+    const normalizedNotes = normalizeText(noteText);
+    const bodyLines = unit.shapes
+      .map((shape) => shape.text?.trim() ?? "")
+      .filter((text) => text.length >= 20);
+    if (bodyLines.some((text) => normalizedNotes.includes(normalizeText(text)))) {
+      add("SPEAKER_NOTES_DUPLICATE_BODY", `Slide ${unit.index} speaker notes duplicate on-slide body text.`, unit.index);
     }
   }
   return output;
@@ -512,7 +691,8 @@ export async function scanPptx(targetPath: string, options: ScanOptions = {}): P
     ...applyQualityProfile(layoutAnomalies(units, profile), profile),
     ...applyQualityProfile(styleAnomalies(units, profile), profile),
     ...applyQualityProfile(tableAnomalies(units, profile), profile),
-    ...applyQualityProfile(chartAnomalies(units, profile), profile)
+    ...applyQualityProfile(chartAnomalies(units, profile), profile),
+    ...deliveryAnomalies(units, bytes, profile)
   ];
 
   return {
