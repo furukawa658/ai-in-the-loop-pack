@@ -108,7 +108,7 @@ try {
     assert.deepEqual(scanTool.inputSchema.properties.profile.enum, ["presentation", "plan", "partial"]);
     const scanResponse = await client.request("tools/call", {
       name: "slidex_scan",
-      arguments: { filePath: pptxPath }
+      arguments: { filePath: pptxPath, maxAnomalies: 500 }
     });
     const mcpResult = JSON.parse(scanResponse.result.content[0].text);
 

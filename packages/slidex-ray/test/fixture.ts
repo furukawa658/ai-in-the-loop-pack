@@ -7,7 +7,21 @@ const HEIGHT = 6_858_000;
 const x = (value: number): number => Math.round(WIDTH * value);
 const y = (value: number): number => Math.round(HEIGHT * value);
 
-function shape(id: number, name: string, left: number, top: number, width: number, height: number, text: string, fontPt = 18): string {
+function shape(
+  id: number,
+  name: string,
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  text: string,
+  fontPt: number | null = 18,
+  fontName?: string
+): string {
+  const sizeProperty = fontPt === null ? "" : ` sz="${fontPt * 100}"`;
+  const fontProperty = fontName
+    ? `<a:latin typeface="${fontName}"/><a:ea typeface="${fontName}"/><a:cs typeface="${fontName}"/>`
+    : "";
   return `
 <p:sp>
   <p:nvSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
@@ -18,7 +32,7 @@ function shape(id: number, name: string, left: number, top: number, width: numbe
   <p:txBody>
     <a:bodyPr wrap="square" lIns="91440" rIns="91440" tIns="45720" bIns="45720"><a:spAutoFit/><a:sp3d/><a:extLst/></a:bodyPr>
     <a:lstStyle/>
-    <a:p><a:r><a:rPr lang="en-US" sz="${fontPt * 100}" dirty="0"/><a:t>${text}</a:t></a:r><a:endParaRPr lang="en-US" sz="${fontPt * 100}"/></a:p>
+    <a:p><a:r><a:rPr lang="en-US"${sizeProperty} dirty="0">${fontProperty}</a:rPr><a:t>${text}</a:t></a:r><a:endParaRPr lang="en-US"${sizeProperty}/></a:p>
   </p:txBody>
 </p:sp>`;
 }
@@ -42,6 +56,22 @@ function connector(id: number, name: string, left: number, top: number, width: n
   <p:nvCxnSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>
   <p:spPr><a:xfrm><a:off x="${x(left)}" y="${y(top)}"/><a:ext cx="${x(width)}" cy="${y(height)}"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln/></p:spPr>
 </p:cxnSp>`;
+}
+
+function table(id: number, name: string, left: number, top: number, width: number, height: number, fontSizes: number[]): string {
+  const cells = fontSizes.map((size, index) => `
+    <a:tc>
+      <a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="${Math.round(size * 100)}"><a:latin typeface="Aptos"/><a:ea typeface="Aptos"/><a:cs typeface="Aptos"/></a:rPr><a:t>Cell ${index + 1}</a:t></a:r></a:p></a:txBody>
+      <a:tcPr/>
+    </a:tc>`).join("");
+  return `
+<p:graphicFrame>
+  <p:nvGraphicFramePr><p:cNvPr id="${id}" name="${name}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>
+  <p:xfrm><a:off x="${x(left)}" y="${y(top)}"/><a:ext cx="${x(width)}" cy="${y(height)}"/></p:xfrm>
+  <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table">
+    <a:tbl><a:tblPr firstRow="1"/><a:tblGrid>${fontSizes.map(() => `<a:gridCol w="${Math.round(x(width) / fontSizes.length)}"/>`).join("")}</a:tblGrid><a:tr h="${y(height)}">${cells}</a:tr></a:tbl>
+  </a:graphicData></a:graphic>
+</p:graphicFrame>`;
 }
 
 function titlePlaceholder(id: number, name: string, top: number): string {
@@ -113,6 +143,10 @@ export async function createFixturePptx(outputPath: string): Promise<string> {
     + titlePlaceholder(9, "Accessibility title", 1.05)
     + titlePlaceholder(10, "On-slide title", 0.04)
     + shape(11, "ContainedLabel", 0.67, 0.56, 0.10, 0.05, "Label")
+    + shape(12, "SerifTitle", 0.10, 0.55, 0.30, 0.10, "Serif title", 28, "Times New Roman")
+    + shape(13, "InheritedSize", 0.55, 0.70, 0.25, 0.10, "Inherited size", null, "Aptos")
+    + table(14, "EightPointTable", 0.45, 0.65, 0.40, 0.15, [8, 9])
+    + table(15, "SevenPointTable", 0.10, 0.75, 0.30, 0.15, [7.5, 8])
   ));
   files["ppt/slides/slide2.xml"] = strToU8(slide(
     shape(2, "OverflowBox", 0.15, 0.15, 0.50, 0.075, "This deliberately long sentence has too many characters for the small text box and should require several lines beyond the available height.", 18)
