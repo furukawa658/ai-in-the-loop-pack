@@ -390,6 +390,10 @@ struct Shape {
     font_size: f64,
     #[serde(skip)]
     parent: Option<ParentGroup>,
+    #[serde(skip)]
+    placeholder_type: Option<String>,
+    #[serde(skip)]
+    connector: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -591,6 +595,22 @@ fn collect_shapes(
             context,
             parent,
             *sequence,
+            false,
+        ) {
+            shapes.push(item);
+        }
+    }
+    for connector in container.children("cxnSp") {
+        *sequence += 1;
+        if let Some(item) = create_shape(
+            connector,
+            slide_index,
+            canvas_width,
+            canvas_height,
+            context,
+            parent,
+            *sequence,
+            true,
         ) {
             shapes.push(item);
         }
@@ -646,8 +666,25 @@ fn create_shape(
     context: &Transform,
     parent: Option<&ParentGroup>,
     sequence: usize,
+    connector: bool,
 ) -> Option<Shape> {
-    let c_nv_pr = shape.child("nvSpPr").and_then(|node| node.child("cNvPr"));
+    let non_visual = if connector {
+        shape.child("nvCxnSpPr")
+    } else {
+        shape.child("nvSpPr")
+    };
+    let c_nv_pr = non_visual.and_then(|node| node.child("cNvPr"));
+    let placeholder_type = non_visual
+        .and_then(|node| node.child("nvPr"))
+        .and_then(|node| node.child("ph"))
+        .map(|node| node.attr("type"))
+        .map(|value| {
+            if value.is_empty() {
+                "body".into()
+            } else {
+                value
+            }
+        });
     let raw_id = c_nv_pr
         .map(|node| node.attr("id"))
         .filter(|value| !value.is_empty())
@@ -742,7 +779,14 @@ fn create_shape(
     Some(Shape {
         id,
         name,
-        kind: if text.is_empty() { "shape" } else { "text" }.into(),
+        kind: if connector {
+            "connector"
+        } else if text.is_empty() {
+            "shape"
+        } else {
+            "text"
+        }
+        .into(),
         unit_index: slide_index,
         group_path: context.group_path.clone(),
         bounds,
@@ -752,6 +796,8 @@ fn create_shape(
         capacity_lines,
         font_size,
         parent: parent.cloned(),
+        placeholder_type,
+        connector,
     })
 }
 
@@ -797,6 +843,33 @@ fn compact_region(value: &BoxValue) -> Region {
     }
 }
 
+fn is_accent_bar(shape: &Shape) -> bool {
+    shape.text.trim().is_empty()
+        && shape.bounds.y.abs() <= 0.002
+        && shape.bounds.x.abs() <= 0.002
+        && shape.bounds.h <= 0.02
+        && shape.bounds.w >= 0.98
+}
+
+fn is_off_canvas(shape: &Shape) -> bool {
+    shape.bounds.x < 0.0
+        || shape.bounds.y < 0.0
+        || shape.bounds.right > 1.0
+        || shape.bounds.bottom > 1.0
+}
+
+fn is_offslide_title(shape: &Shape) -> bool {
+    is_off_canvas(shape)
+        && matches!(
+            shape.placeholder_type.as_deref(),
+            Some("title" | "ctrTitle")
+        )
+}
+
+fn is_template_margin_element(shape: &Shape) -> bool {
+    shape.placeholder_type.is_some() || is_accent_bar(shape)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn add_anomaly(
     output: &mut Vec<Anomaly>,
@@ -826,7 +899,8 @@ fn detect_anomalies(slide: usize, shapes: &[Shape], safe: [f64; 4]) -> Vec<Anoma
     let mut output = Vec::new();
     let mut sequence = 0;
     for shape in shapes {
-        if shape.estimated_lines > shape.capacity_lines {
+        let has_text = !shape.text.trim().is_empty() && !is_offslide_title(shape);
+        if has_text && shape.estimated_lines > shape.capacity_lines {
             add_anomaly(
                 &mut output,
                 slide,
@@ -841,7 +915,7 @@ fn detect_anomalies(slide: usize, shapes: &[Shape], safe: [f64; 4]) -> Vec<Anoma
                 serde_json::json!({"shapeName":shape.name,"charCount":shape.text.len(),"fontSizePt":shape.font_size,"estimatedLinesNeeded":shape.estimated_lines,"capacityLines":shape.capacity_lines}),
                 compact_region(&shape.bounds),
             );
-        } else if shape.estimated_lines >= (shape.capacity_lines * 0.85).floor() {
+        } else if has_text && shape.estimated_lines >= (shape.capacity_lines * 0.85).floor() {
             add_anomaly(
                 &mut output,
                 slide,
@@ -862,7 +936,10 @@ fn detect_anomalies(slide: usize, shapes: &[Shape], safe: [f64; 4]) -> Vec<Anoma
             || shape.bounds.y < safe[2]
             || shape.bounds.right > 1.0 - safe[1]
             || shape.bounds.bottom > 1.0 - safe[3];
-        if (off_canvas || margin) && shape.bounds.w * shape.bounds.h < 0.7 {
+        if (off_canvas || margin)
+            && shape.bounds.w * shape.bounds.h < 0.7
+            && !is_template_margin_element(shape)
+        {
             add_anomaly(
                 &mut output,
                 slide,
@@ -916,7 +993,7 @@ fn detect_anomalies(slide: usize, shapes: &[Shape], safe: [f64; 4]) -> Vec<Anoma
     }
     let candidates: Vec<&Shape> = shapes
         .iter()
-        .filter(|shape| shape.bounds.w * shape.bounds.h < 0.7)
+        .filter(|shape| shape.bounds.w * shape.bounds.h < 0.7 && !shape.connector)
         .collect();
     for left_index in 0..candidates.len() {
         for right_index in left_index + 1..candidates.len() {

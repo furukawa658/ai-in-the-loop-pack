@@ -36,6 +36,23 @@ function slide(content: string, hidden = false): string {
 </p:sld>`;
 }
 
+function connector(id: number, name: string, left: number, top: number, width: number, height: number): string {
+  return `
+<p:cxnSp>
+  <p:nvCxnSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>
+  <p:spPr><a:xfrm><a:off x="${x(left)}" y="${y(top)}"/><a:ext cx="${x(width)}" cy="${y(height)}"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln/></p:spPr>
+</p:cxnSp>`;
+}
+
+function titlePlaceholder(id: number, name: string, top: number): string {
+  return `
+<p:sp>
+  <p:nvSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+  <p:spPr><a:xfrm><a:off x="${x(0.1)}" y="${y(top)}"/><a:ext cx="${x(0.8)}" cy="${y(0.05)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+  <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr sz="1800"/><a:t>This title needs more than the available line because its box is deliberately too narrow.</a:t></a:r></a:p></p:txBody>
+</p:sp>`;
+}
+
 function groupOverflow(): string {
   const groupWidth = x(0.22);
   const groupHeight = y(0.30);
@@ -89,6 +106,13 @@ export async function createFixturePptx(outputPath: string): Promise<string> {
     shape(2, "CardA", 0.18, 0.20, 0.34, 0.24, "Card A")
     + shape(3, "CardB", 0.38, 0.25, 0.34, 0.24, "Card B")
     + shape(4, "MarginWarning", 0.01, 0.84, 0.25, 0.13, "Too close to the edge")
+    + shape(5, "AccentBar", 0.00, 0.00, 1.00, 0.01, "")
+    + shape(6, "CardBackground", 0.66, 0.55, 0.12, 0.08, "")
+    + connector(7, "Connector 6", 0.46, 0.30, 0.12, 0.12)
+    + shape(8, "TopTextBand", 0.00, 0.00, 1.00, 0.01, "Header")
+    + titlePlaceholder(9, "Accessibility title", 1.05)
+    + titlePlaceholder(10, "On-slide title", 0.04)
+    + shape(11, "ContainedLabel", 0.67, 0.56, 0.10, 0.05, "Label")
   ));
   files["ppt/slides/slide2.xml"] = strToU8(slide(
     shape(2, "OverflowBox", 0.15, 0.15, 0.50, 0.075, "This deliberately long sentence has too many characters for the small text box and should require several lines beyond the available height.", 18)
