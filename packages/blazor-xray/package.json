@@ -1,0 +1,117 @@
+{
+  "name": "blazor-xray",
+  "displayName": "BLAZOR-X-RAY",
+  "description": "Deterministic Blazor scanner, topology analyzer, and safe repair guard for AI coding agents.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack/tree/main/packages/blazor-xray#readme",
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": ["AI", "Programming Languages", "Linters"],
+  "keywords": ["blazor", "blazor-server", "blazor-webassembly", "razor", "dotnet", "dotnet-10", "csharp", "aspnet-core", "ai-in-the-loop", "ai-agent", "mcp", "model-context-protocol", "github-copilot", "claude-code", "static-analysis", "linter", "self-healing", "auto-fix", "xray"],
+  "icon": "media/blazor-xray.png",
+  "main": "./dist/extension.cjs",
+  "bin": {
+    "blazor-xray": "./dist/cli.cjs"
+  },
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": ["onStartupFinished", "onLanguage:razor", "onLanguage:csharp", "onLanguage:css", "onMcpServerDefinitionProvider:blazor-xray.local"],
+  "contributes": {
+    "commands": [
+      { "command": "blazorXray.scanActive", "title": "BLAZOR-X-RAY: Scan Active File" },
+      { "command": "blazorXray.scanProject", "title": "BLAZOR-X-RAY: Scan Project" },
+      { "command": "blazorXray.repairActive", "title": "BLAZOR-X-RAY: Apply Safe Repairs" },
+      { "command": "blazorXray.copyAiReport", "title": "BLAZOR-X-RAY: Copy AI Report" },
+      { "command": "blazorXray.saveAiReport", "title": "BLAZOR-X-RAY: Save AI Report" },
+      { "command": "blazorXray.copyMcpConfig", "title": "BLAZOR-X-RAY: Copy MCP Configuration" }
+    ],
+    "mcpServerDefinitionProviders": [{ "id": "blazor-xray.local", "label": "BLAZOR-X-RAY local Blazor analyzer" }],
+    "languageModelTools": [
+      {
+        "name": "blazorx_scan",
+        "tags": ["blazor", "razor", "dotnet", "static-analysis"],
+        "toolReferenceName": "blazorx_scan",
+        "displayName": "BLAZOR-X-RAY: Scan Blazor File or Project",
+        "modelDescription": "Run deterministic BLZ-001 through BLZ-016 diagnostics on a Blazor file or project.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "required": ["targetPath"], "properties": { "targetPath": { "type": "string" }, "maxFiles": { "type": "number", "default": 1000 } } }
+      },
+      {
+        "name": "blazorx_heal",
+        "tags": ["blazor", "razor", "self-healing"],
+        "toolReferenceName": "blazorx_heal",
+        "displayName": "BLAZOR-X-RAY: Apply Safe Repairs",
+        "modelDescription": "Apply bounded safe Blazor repairs and rescan with rollback protection.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "required": ["targetPath"], "properties": { "targetPath": { "type": "string" } } }
+      },
+      {
+        "name": "blazorx_map",
+        "tags": ["blazor", "topology", "razor"],
+        "toolReferenceName": "blazorx_map",
+        "displayName": "BLAZOR-X-RAY: Map Component Topology",
+        "modelDescription": "Return compressed routes, render modes, injects, component edges, and cascading relationships.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "properties": { "rootDir": { "type": "string" }, "maxFiles": { "type": "number", "default": 1000 } } }
+      },
+      {
+        "name": "blazorx_impact",
+        "tags": ["blazor", "impact-analysis"],
+        "toolReferenceName": "blazorx_impact",
+        "displayName": "BLAZOR-X-RAY: Analyze Component Impact",
+        "modelDescription": "Return direct parents, affected components, and routes for a component change.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "required": ["component"], "properties": { "rootDir": { "type": "string" }, "component": { "type": "string" } } }
+      },
+      {
+        "name": "blazorx_scaffold",
+        "tags": ["blazor", "bootstrap", "scaffold"],
+        "toolReferenceName": "blazorx_scaffold",
+        "displayName": "BLAZOR-X-RAY: Generate Blazor Page",
+        "modelDescription": "Generate a .NET 10 Blazor page, code-behind, and scoped CSS with validation, cancellation, and disposal.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "required": ["directory", "componentName", "route"], "properties": { "directory": { "type": "string" }, "componentName": { "type": "string" }, "route": { "type": "string" }, "overwrite": { "type": "boolean", "default": false } } }
+      }
+    ],
+    "configuration": {
+      "title": "BLAZOR-X-RAY",
+      "properties": {
+        "blazorXray.autoScanOnSave": { "type": "boolean", "default": true, "scope": "resource", "description": "Scan changed Blazor files when saved." },
+        "blazorXray.defaultRenderMode": { "type": "string", "enum": ["InteractiveServer", "InteractiveWebAssembly", "InteractiveAuto"], "default": "InteractiveServer", "scope": "resource", "description": "Render mode inserted by BLZ-009." },
+        "blazorXray.maxBytes": { "type": "number", "default": 4194304, "minimum": 1, "scope": "resource", "description": "Maximum supported source file size in bytes." },
+        "blazorXray.maxFiles": { "type": "number", "default": 1000, "minimum": 1, "scope": "resource", "description": "Maximum project source file count." }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && node --test dist-ts/test/*.test.js && npm run build && node test/transport.mjs",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@ai-in-the-loop/xray-core": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
+}

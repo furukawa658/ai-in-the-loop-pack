@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0 - 2026-12-11
+
+- Added BLAZOR-X-RAY 0.1.0 to the Marketplace Extension Pack install graph.
+- Updated the bundled tool count, keywords, README coverage, CI packaging, and VSIX verification to eighteen extensions.
+
 ## 0.14.0 - 2026-12-11
 
 - Added PYTHON-X-RAY 0.1.0 to the Marketplace Extension Pack install graph.
