@@ -329,6 +329,26 @@ fn resolve_target(target: &str) -> String {
     }
 }
 
+fn relationships_path(part_path: &str) -> String {
+    let (directory, name) = part_path.rsplit_once('/').unwrap_or(("", part_path));
+    if directory.is_empty() {
+        format!("_rels/{name}.rels")
+    } else {
+        format!("{directory}/_rels/{name}.rels")
+    }
+}
+
+fn resolve_relative_target(part_path: &str, target: &str) -> String {
+    if target.starts_with('/') {
+        return normalize_path(target.trim_start_matches('/'));
+    }
+    let directory = part_path
+        .rsplit_once('/')
+        .map(|value| value.0)
+        .unwrap_or("");
+    normalize_path(&format!("{directory}/{target}"))
+}
+
 fn number(node: Option<&XmlNode>, attribute: &str, fallback: f64) -> f64 {
     node.and_then(|value| value.attr(attribute).parse::<f64>().ok())
         .unwrap_or(fallback)
@@ -394,6 +414,21 @@ struct Shape {
     placeholder_type: Option<String>,
     #[serde(skip)]
     connector: bool,
+}
+
+#[derive(Clone, Debug)]
+struct ChartMetadata {
+    part_path: String,
+    chart_type: String,
+    is_3d: bool,
+    is_doughnut: bool,
+    minimum_scale: Option<f64>,
+    gridline_count: usize,
+    has_border: bool,
+    has_data_labels: bool,
+    bar_direction: String,
+    series_count: usize,
+    values: Vec<f64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -539,25 +574,96 @@ fn group_transform(parent: &Transform, group: &XmlNode, raw_id: &str) -> Option<
     })
 }
 
-fn text_metrics(shape: &XmlNode) -> (String, usize, f64) {
+fn contains_descendant(node: &XmlNode, names: &[&str]) -> bool {
+    names.contains(&local_name(&node.name))
+        || node
+            .children
+            .iter()
+            .any(|child| contains_descendant(child, names))
+}
+
+fn contains_nonempty_descendant(node: &XmlNode, names: &[&str]) -> bool {
+    (names.contains(&local_name(&node.name)) && !node.children.is_empty())
+        || node
+            .children
+            .iter()
+            .any(|child| contains_nonempty_descendant(child, names))
+}
+
+fn has_visible_line(shape_properties: Option<&XmlNode>) -> bool {
+    let Some(line) = shape_properties.and_then(|properties| properties.child("ln")) else {
+        return false;
+    };
+    line.child("noFill").is_none()
+}
+
+fn font_run_metrics(properties: Option<&XmlNode>) -> (f64, Vec<String>, bool) {
+    let size = number(properties, "sz", 0.0) / 100.0;
+    let mut names = Vec::new();
+    if let Some(properties) = properties {
+        for tag in ["latin", "ea", "cs"] {
+            if let Some(font) = properties.child(tag) {
+                let name = font.attr("typeface");
+                if !name.is_empty() && !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+        }
+    }
+    let inherited = names.is_empty() || names.iter().all(|name| name.starts_with('+'));
+    (size, names, inherited)
+}
+
+fn text_metrics(shape: &XmlNode) -> (String, usize, f64, f64, Vec<String>, usize, usize) {
     let Some(body) = shape.child("txBody") else {
-        return (String::new(), 1, 14.0);
+        return (String::new(), 1, 14.0, 0.0, Vec::new(), 0, 0);
     };
     let paragraphs = body.children("p");
     let mut lines = Vec::new();
     let mut max_font = 0.0_f64;
+    let mut min_font = f64::INFINITY;
+    let mut font_names = Vec::new();
+    let mut inherited_runs = 0;
+    let mut font_runs = 0;
     for paragraph in &paragraphs {
         let mut line = String::new();
         if let Some(end) = paragraph.child("endParaRPr") {
             max_font = max_font.max(number(Some(end), "sz", 0.0) / 100.0);
         }
         for run in paragraph.children("r") {
-            max_font = max_font.max(number(run.child("rPr"), "sz", 0.0) / 100.0);
+            let (size, names, inherited) = font_run_metrics(run.child("rPr"));
+            if size > 0.0 {
+                min_font = min_font.min(size);
+                max_font = max_font.max(size);
+            }
+            font_runs += 1;
+            if inherited {
+                inherited_runs += 1;
+            }
+            for name in names {
+                if !font_names.contains(&name) {
+                    font_names.push(name);
+                }
+            }
             if let Some(text) = run.child("t") {
                 line.push_str(&text.text);
             }
         }
         for field in paragraph.children("fld") {
+            let (size, names, inherited) = font_run_metrics(field.child("rPr"));
+            if size > 0.0 {
+                min_font = min_font.min(size);
+                max_font = max_font.max(size);
+            }
+            font_runs += 1;
+            if inherited {
+                inherited_runs += 1;
+            }
+            for name in names {
+                if !font_names.contains(&name) {
+                    font_names.push(name);
+                }
+            }
             if let Some(text) = field.child("t") {
                 line.push_str(&text.text);
             }
@@ -571,6 +677,10 @@ fn text_metrics(shape: &XmlNode) -> (String, usize, f64) {
         lines.join("\n").trim().to_string(),
         paragraphs.len().max(1),
         if max_font > 0.0 { max_font } else { 14.0 },
+        if min_font.is_finite() { min_font } else { 0.0 },
+        font_names,
+        inherited_runs,
+        font_runs,
     )
 }
 
@@ -582,6 +692,7 @@ fn collect_shapes(
     canvas_height: f64,
     context: &Transform,
     parent: Option<&ParentGroup>,
+    chart_parts: &HashMap<String, ChartMetadata>,
     shapes: &mut Vec<Shape>,
     sequence: &mut usize,
 ) {
@@ -611,6 +722,31 @@ fn collect_shapes(
             parent,
             *sequence,
             true,
+        ) {
+            shapes.push(item);
+        }
+    }
+    for frame in container.children("graphicFrame") {
+        *sequence += 1;
+        if let Some(item) = create_table_shape(
+            frame,
+            slide_index,
+            canvas_width,
+            canvas_height,
+            context,
+            parent,
+            *sequence,
+        ) {
+            shapes.push(item);
+        } else if let Some(item) = create_chart_shape(
+            frame,
+            slide_index,
+            canvas_width,
+            canvas_height,
+            context,
+            parent,
+            chart_parts,
+            *sequence,
         ) {
             shapes.push(item);
         }
@@ -652,10 +788,496 @@ fn collect_shapes(
             canvas_height,
             &next,
             Some(&next_parent),
+            chart_parts,
             shapes,
             sequence,
         );
     }
+}
+
+fn table_metrics(node: &XmlNode) -> (String, f64, f64, Vec<String>, usize, usize) {
+    fn visit(
+        node: &XmlNode,
+        text: &mut Vec<String>,
+        max_font: &mut f64,
+        min_font: &mut f64,
+        names: &mut Vec<String>,
+        inherited_runs: &mut usize,
+        font_runs: &mut usize,
+    ) {
+        if matches!(local_name(&node.name), "r" | "fld") {
+            let (size, run_names, inherited) = font_run_metrics(node.child("rPr"));
+            if size > 0.0 {
+                *min_font = min_font.min(size);
+                *max_font = max_font.max(size);
+            }
+            *font_runs += 1;
+            if inherited {
+                *inherited_runs += 1;
+            }
+            for name in run_names {
+                if !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+            if let Some(value) = node.child("t") {
+                if !value.text.is_empty() {
+                    text.push(value.text.clone());
+                }
+            }
+            return;
+        }
+        for child in &node.children {
+            visit(
+                child,
+                text,
+                max_font,
+                min_font,
+                names,
+                inherited_runs,
+                font_runs,
+            );
+        }
+    }
+
+    let mut text = Vec::new();
+    let mut max_font = 0.0_f64;
+    let mut min_font = f64::INFINITY;
+    let mut names = Vec::new();
+    let mut inherited_runs = 0;
+    let mut font_runs = 0;
+    visit(
+        node,
+        &mut text,
+        &mut max_font,
+        &mut min_font,
+        &mut names,
+        &mut inherited_runs,
+        &mut font_runs,
+    );
+    (
+        text.join(" "),
+        if max_font > 0.0 { max_font } else { 14.0 },
+        if min_font.is_finite() { min_font } else { 0.0 },
+        names,
+        inherited_runs,
+        font_runs,
+    )
+}
+
+fn is_numeric_table_text(value: &str) -> bool {
+    let trimmed = value.trim();
+    !trimmed.is_empty()
+        && trimmed.chars().any(|character| character.is_ascii_digit())
+        && trimmed.chars().all(|character| {
+            character.is_ascii_digit()
+                || matches!(
+                    character,
+                    ',' | '.' | '%' | '+' | '-' | '$' | '¥' | '€' | ' ' | '/'
+                )
+        })
+}
+
+fn table_structure_metrics(table: &XmlNode) -> (usize, usize, usize, usize, usize, usize) {
+    let rows = table.children("tr");
+    let column_count = rows
+        .first()
+        .map(|row| row.children("tc").len())
+        .unwrap_or(0);
+    let mut visible_vertical_borders = 0;
+    let mut visible_horizontal_borders = 0;
+    let mut small_padding_cells = 0;
+    let mut alignment_mismatches = 0;
+    for row in &rows {
+        for cell in row.children("tc") {
+            let top_margin = cell.attr("marT").parse::<i64>().ok();
+            let bottom_margin = cell.attr("marB").parse::<i64>().ok();
+            if top_margin.is_some_and(|value| value < 54_864)
+                || bottom_margin.is_some_and(|value| value < 54_864)
+            {
+                small_padding_cells += 1;
+            }
+            if let Some(properties) = cell.child("tcPr") {
+                for border in ["lnL", "lnR"] {
+                    if properties
+                        .child(border)
+                        .is_some_and(|line| line.child("noFill").is_none())
+                    {
+                        visible_vertical_borders += 1;
+                    }
+                }
+                for border in ["lnT", "lnB"] {
+                    if properties
+                        .child(border)
+                        .is_some_and(|line| line.child("noFill").is_none())
+                    {
+                        visible_horizontal_borders += 1;
+                    }
+                }
+            }
+            let (text, _, _, _, _, _) = table_metrics(cell);
+            let alignment = cell
+                .child("txBody")
+                .and_then(|body| body.child("p"))
+                .and_then(|paragraph| paragraph.child("pPr"))
+                .map(|properties| properties.attr("algn"))
+                .unwrap_or_else(|| "l".into());
+            if (is_numeric_table_text(&text) && alignment != "r")
+                || (!is_numeric_table_text(&text) && alignment == "r")
+            {
+                alignment_mismatches += 1;
+            }
+        }
+    }
+    (
+        rows.len(),
+        column_count,
+        visible_vertical_borders,
+        visible_horizontal_borders,
+        small_padding_cells,
+        alignment_mismatches,
+    )
+}
+
+fn create_table_shape(
+    frame: &XmlNode,
+    slide_index: usize,
+    canvas_width: f64,
+    canvas_height: f64,
+    context: &Transform,
+    parent: Option<&ParentGroup>,
+    sequence: usize,
+) -> Option<Shape> {
+    let c_nv_pr = frame
+        .child("nvGraphicFramePr")
+        .and_then(|node| node.child("cNvPr"));
+    let raw_id = c_nv_pr
+        .map(|node| node.attr("id"))
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| sequence.to_string());
+    let name = c_nv_pr
+        .map(|node| node.attr("name"))
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| format!("Table_{raw_id}"));
+    let xfrm = frame.child("xfrm")?;
+    let local_x = number(xfrm.child("off"), "x", 0.0);
+    let local_y = number(xfrm.child("off"), "y", 0.0);
+    let local_w = number(xfrm.child("ext"), "cx", 0.0);
+    let local_h = number(xfrm.child("ext"), "cy", 0.0);
+    if local_w <= 0.0 || local_h <= 0.0 {
+        return None;
+    }
+    let (global_x, global_y, global_w, global_h) =
+        child_to_slide(context, local_x, local_y, local_w, local_h);
+    let table = frame
+        .child("graphic")
+        .and_then(|node| node.child("graphicData"))
+        .and_then(|node| node.child("tbl"))?;
+    let (text, font_size, min_font_size, font_names, inherited_runs, font_runs) =
+        table_metrics(table);
+    let (
+        table_rows,
+        table_columns,
+        visible_vertical_borders,
+        visible_horizontal_borders,
+        small_padding_cells,
+        alignment_mismatches,
+    ) = table_structure_metrics(table);
+    let bounds = box_at(
+        global_x / canvas_width,
+        global_y / canvas_height,
+        global_w / canvas_width,
+        global_h / canvas_height,
+    );
+    let id = if context.group_path.is_empty() {
+        format!("s{slide_index}-sh{raw_id}")
+    } else {
+        format!(
+            "s{slide_index}-g{}-sh{raw_id}",
+            context.group_path.join(".")
+        )
+    };
+    let mut metrics = HashMap::new();
+    metrics.insert("charCount".into(), serde_json::json!(text.len()));
+    metrics.insert("paragraphCount".into(), serde_json::json!(font_runs.max(1)));
+    metrics.insert("fontSizePt".into(), serde_json::json!(round4(font_size)));
+    metrics.insert(
+        "minFontSizePt".into(),
+        serde_json::json!(round4(min_font_size)),
+    );
+    metrics.insert("fontNames".into(), serde_json::json!(font_names));
+    metrics.insert("fontRunCount".into(), serde_json::json!(font_runs));
+    metrics.insert(
+        "inheritedFontRunCount".into(),
+        serde_json::json!(inherited_runs),
+    );
+    metrics.insert("isPlaceholder".into(), serde_json::json!(false));
+    metrics.insert("isTable".into(), serde_json::json!(true));
+    metrics.insert("tableRowCount".into(), serde_json::json!(table_rows));
+    metrics.insert("tableColumnCount".into(), serde_json::json!(table_columns));
+    metrics.insert(
+        "visibleVerticalBorders".into(),
+        serde_json::json!(visible_vertical_borders),
+    );
+    metrics.insert(
+        "visibleHorizontalBorders".into(),
+        serde_json::json!(visible_horizontal_borders),
+    );
+    metrics.insert(
+        "smallCellPaddingCount".into(),
+        serde_json::json!(small_padding_cells),
+    );
+    metrics.insert(
+        "tableAlignmentMismatchCount".into(),
+        serde_json::json!(alignment_mismatches),
+    );
+    metrics.insert("estimatedLinesNeeded".into(), serde_json::json!(0));
+    metrics.insert("capacityLines".into(), serde_json::json!(0));
+    Some(Shape {
+        id,
+        name,
+        kind: "other".into(),
+        unit_index: slide_index,
+        group_path: context.group_path.clone(),
+        bounds,
+        text,
+        metrics,
+        estimated_lines: 0.0,
+        capacity_lines: 0.0,
+        font_size,
+        parent: parent.cloned(),
+        placeholder_type: None,
+        connector: false,
+    })
+}
+
+fn collect_descendants<'a>(node: &'a XmlNode, name: &str, output: &mut Vec<&'a XmlNode>) {
+    if local_name(&node.name) == name {
+        output.push(node);
+    }
+    for child in &node.children {
+        collect_descendants(child, name, output);
+    }
+}
+
+fn first_descendant<'a>(node: &'a XmlNode, names: &[&str]) -> Option<&'a XmlNode> {
+    for child in &node.children {
+        if names.contains(&local_name(&child.name)) {
+            return Some(child);
+        }
+        if let Some(found) = first_descendant(child, names) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn chart_metadata(chart: &XmlNode, part_path: String) -> ChartMetadata {
+    let chart_types = [
+        "bar3DChart",
+        "pie3DChart",
+        "line3DChart",
+        "area3DChart",
+        "barChart",
+        "lineChart",
+        "pieChart",
+        "doughnutChart",
+        "areaChart",
+        "scatterChart",
+        "radarChart",
+        "bubbleChart",
+        "ofPieChart",
+    ];
+    let chart_type = first_descendant(chart, &chart_types)
+        .map(|node| local_name(&node.name).to_string())
+        .unwrap_or_else(|| "unknown".into());
+    let mut series = Vec::new();
+    collect_descendants(chart, "ser", &mut series);
+    let mut value_containers = Vec::new();
+    collect_descendants(chart, "val", &mut value_containers);
+    let mut values = Vec::new();
+    for container in value_containers {
+        let mut value_nodes = Vec::new();
+        collect_descendants(container, "v", &mut value_nodes);
+        for value in value_nodes {
+            if let Ok(parsed) = value.text.trim().parse::<f64>() {
+                values.push(parsed);
+            }
+        }
+    }
+    let mut value_axes = Vec::new();
+    collect_descendants(chart, "valAx", &mut value_axes);
+    let minimum_scale = value_axes.iter().find_map(|axis| {
+        axis.child("scaling")
+            .and_then(|scaling| scaling.child("min"))
+            .and_then(|minimum| minimum.attr("val").parse::<f64>().ok())
+    });
+    let bar_direction = first_descendant(chart, &["barDir"])
+        .map(|node| node.attr("val"))
+        .unwrap_or_else(|| "column".into());
+    let has_data_labels = {
+        let mut labels = Vec::new();
+        collect_descendants(chart, "showVal", &mut labels);
+        labels
+            .iter()
+            .any(|node| matches!(node.attr("val").to_ascii_lowercase().as_str(), "1" | "true"))
+    };
+    let mut gridlines = Vec::new();
+    collect_descendants(chart, "majorGridlines", &mut gridlines);
+    let has_border = chart
+        .child("spPr")
+        .and_then(|properties| properties.child("ln"))
+        .is_some_and(|line| line.child("noFill").is_none());
+    ChartMetadata {
+        part_path,
+        is_3d: chart_type.contains("3D"),
+        is_doughnut: chart_type == "doughnutChart",
+        chart_type,
+        minimum_scale,
+        gridline_count: gridlines.len(),
+        has_border,
+        has_data_labels,
+        bar_direction,
+        series_count: series.len(),
+        values,
+    }
+}
+
+fn chart_parts_for_slide(
+    entries: &HashMap<String, Vec<u8>>,
+    slide_path: &str,
+) -> HashMap<String, ChartMetadata> {
+    let mut output = HashMap::new();
+    let relationship_path = relationships_path(slide_path);
+    let Some(relationships) = entries
+        .get(&relationship_path)
+        .and_then(|bytes| String::from_utf8(bytes.clone()).ok())
+        .and_then(|source| parse_xml(&source).ok())
+    else {
+        return output;
+    };
+    for relationship in relationships.children("Relationship") {
+        if !relationship.attr("Type").ends_with("/chart") {
+            continue;
+        }
+        let chart_path = resolve_relative_target(slide_path, &relationship.attr("Target"));
+        let Some(source) = entries
+            .get(&chart_path)
+            .and_then(|bytes| String::from_utf8(bytes.clone()).ok())
+        else {
+            continue;
+        };
+        let Ok(chart) = parse_xml(&source) else {
+            continue;
+        };
+        output.insert(relationship.attr("Id"), chart_metadata(&chart, chart_path));
+    }
+    output
+}
+
+fn create_chart_shape(
+    frame: &XmlNode,
+    slide_index: usize,
+    canvas_width: f64,
+    canvas_height: f64,
+    context: &Transform,
+    parent: Option<&ParentGroup>,
+    chart_parts: &HashMap<String, ChartMetadata>,
+    sequence: usize,
+) -> Option<Shape> {
+    let graphic_data = frame
+        .child("graphic")
+        .and_then(|graphic| graphic.child("graphicData"))?;
+    let chart_reference = graphic_data.child("chart")?;
+    let relationship_id = chart_reference.attr("r:id");
+    let metadata = chart_parts.get(&relationship_id)?;
+    let c_nv_pr = frame
+        .child("nvGraphicFramePr")
+        .and_then(|node| node.child("cNvPr"));
+    let raw_id = c_nv_pr
+        .map(|node| node.attr("id"))
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| sequence.to_string());
+    let name = c_nv_pr
+        .map(|node| node.attr("name"))
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| format!("Chart_{raw_id}"));
+    let xfrm = frame.child("xfrm")?;
+    let local_x = number(xfrm.child("off"), "x", 0.0);
+    let local_y = number(xfrm.child("off"), "y", 0.0);
+    let local_w = number(xfrm.child("ext"), "cx", 0.0);
+    let local_h = number(xfrm.child("ext"), "cy", 0.0);
+    if local_w <= 0.0 || local_h <= 0.0 {
+        return None;
+    }
+    let (global_x, global_y, global_w, global_h) =
+        child_to_slide(context, local_x, local_y, local_w, local_h);
+    let bounds = box_at(
+        global_x / canvas_width,
+        global_y / canvas_height,
+        global_w / canvas_width,
+        global_h / canvas_height,
+    );
+    let id = if context.group_path.is_empty() {
+        format!("s{slide_index}-sh{raw_id}")
+    } else {
+        format!(
+            "s{slide_index}-g{}-sh{raw_id}",
+            context.group_path.join(".")
+        )
+    };
+    let mut metrics = HashMap::new();
+    metrics.insert("isChart".into(), serde_json::json!(true));
+    metrics.insert(
+        "chartPartPath".into(),
+        serde_json::json!(metadata.part_path),
+    );
+    metrics.insert("chartType".into(), serde_json::json!(metadata.chart_type));
+    metrics.insert("chartIs3d".into(), serde_json::json!(metadata.is_3d));
+    metrics.insert(
+        "chartIsDoughnut".into(),
+        serde_json::json!(metadata.is_doughnut),
+    );
+    if let Some(minimum) = metadata.minimum_scale {
+        metrics.insert("chartMinimumScale".into(), serde_json::json!(minimum));
+    }
+    metrics.insert(
+        "chartGridlineCount".into(),
+        serde_json::json!(metadata.gridline_count),
+    );
+    metrics.insert(
+        "chartHasBorder".into(),
+        serde_json::json!(metadata.has_border),
+    );
+    metrics.insert(
+        "chartHasDataLabels".into(),
+        serde_json::json!(metadata.has_data_labels),
+    );
+    metrics.insert(
+        "chartBarDirection".into(),
+        serde_json::json!(metadata.bar_direction),
+    );
+    metrics.insert(
+        "chartSeriesCount".into(),
+        serde_json::json!(metadata.series_count),
+    );
+    metrics.insert("chartValues".into(), serde_json::json!(metadata.values));
+    Some(Shape {
+        id,
+        name,
+        kind: "other".into(),
+        unit_index: slide_index,
+        group_path: context.group_path.clone(),
+        bounds,
+        text: String::new(),
+        metrics,
+        estimated_lines: 0.0,
+        capacity_lines: 0.0,
+        font_size: 14.0,
+        parent: parent.cloned(),
+        placeholder_type: None,
+        connector: false,
+    })
 }
 
 fn create_shape(
@@ -693,7 +1315,8 @@ fn create_shape(
         .map(|node| node.attr("name"))
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| format!("Shape_{raw_id}"));
-    let xfrm = shape.child("spPr").and_then(|node| node.child("xfrm"))?;
+    let shape_properties = shape.child("spPr");
+    let xfrm = shape_properties.and_then(|node| node.child("xfrm"))?;
     let local_x = number(xfrm.child("off"), "x", 0.0);
     let local_y = number(xfrm.child("off"), "y", 0.0);
     let local_w = number(xfrm.child("ext"), "cx", 0.0);
@@ -708,7 +1331,8 @@ fn create_shape(
     let right_inset = number(body, "rIns", local_w * 0.02);
     let top_inset = number(body, "tIns", local_h * 0.02);
     let bottom_inset = number(body, "bIns", local_h * 0.02);
-    let (text, paragraphs, font_size) = text_metrics(shape);
+    let (text, paragraphs, font_size, min_font_size, font_names, inherited_runs, font_runs) =
+        text_metrics(shape);
     let inner_width = (global_w - left_inset - right_inset).max(1.0);
     let inner_height = (global_h - top_inset - bottom_inset).max(1.0);
     let capacity_lines = (inner_height / (font_size * EMU_PER_POINT * 1.25))
@@ -744,6 +1368,74 @@ fn create_shape(
     metrics.insert("charCount".into(), serde_json::json!(text.len()));
     metrics.insert("paragraphCount".into(), serde_json::json!(paragraphs));
     metrics.insert("fontSizePt".into(), serde_json::json!(round4(font_size)));
+    metrics.insert(
+        "minFontSizePt".into(),
+        serde_json::json!(round4(min_font_size)),
+    );
+    metrics.insert("fontNames".into(), serde_json::json!(font_names));
+    metrics.insert("fontRunCount".into(), serde_json::json!(font_runs));
+    metrics.insert("isConnector".into(), serde_json::json!(connector));
+    let visible_fill = shape_properties.is_some_and(|properties| {
+        properties.child("solidFill").is_some()
+            || properties.child("gradFill").is_some()
+            || properties.child("pattFill").is_some()
+            || properties.child("blipFill").is_some()
+    });
+    metrics.insert("hasVisibleFill".into(), serde_json::json!(visible_fill));
+    metrics.insert(
+        "hasVisibleLine".into(),
+        serde_json::json!(has_visible_line(shape_properties)),
+    );
+    metrics.insert(
+        "hasGradientFill".into(),
+        serde_json::json!(
+            shape_properties.is_some_and(|properties| properties.child("gradFill").is_some())
+        ),
+    );
+    metrics.insert(
+        "hasShadow".into(),
+        serde_json::json!(
+            shape_properties.is_some_and(|properties| contains_descendant(
+                properties,
+                &["outerShdw", "innerShdw"]
+            ))
+        ),
+    );
+    metrics.insert(
+        "hasGlow".into(),
+        serde_json::json!(
+            shape_properties.is_some_and(|properties| contains_descendant(properties, &["glow"]))
+        ),
+    );
+    metrics.insert(
+        "hasBevel".into(),
+        serde_json::json!(
+            shape_properties
+                .is_some_and(|properties| contains_descendant(properties, &["bevelT", "bevelB"]))
+        ),
+    );
+    metrics.insert(
+        "hasTextEffect".into(),
+        serde_json::json!(
+            shape
+                .child("txBody")
+                .is_some_and(|body| contains_nonempty_descendant(body, &["effectLst"]))
+        ),
+    );
+    metrics.insert(
+        "inheritedFontRunCount".into(),
+        serde_json::json!(inherited_runs),
+    );
+    metrics.insert(
+        "isPlaceholder".into(),
+        serde_json::json!(placeholder_type.is_some()),
+    );
+    if let Some(placeholder_type) = placeholder_type.as_ref() {
+        metrics.insert(
+            "placeholderType".into(),
+            serde_json::json!(placeholder_type),
+        );
+    }
     metrics.insert(
         "estimatedLinesNeeded".into(),
         serde_json::json!(estimated_lines),
@@ -899,7 +1591,8 @@ fn detect_anomalies(slide: usize, shapes: &[Shape], safe: [f64; 4]) -> Vec<Anoma
     let mut output = Vec::new();
     let mut sequence = 0;
     for shape in shapes {
-        let has_text = !shape.text.trim().is_empty() && !is_offslide_title(shape);
+        let has_text =
+            !shape.text.trim().is_empty() && shape.kind != "table" && !is_offslide_title(shape);
         if has_text && shape.estimated_lines > shape.capacity_lines {
             add_anomaly(
                 &mut output,
@@ -1070,6 +1763,7 @@ fn scan_pptx(bytes: &[u8], safe: [f64; 4]) -> Result<ScanOutput, String> {
             slide.attr("show").to_ascii_lowercase().as_str(),
             "0" | "false"
         );
+        let chart_parts = chart_parts_for_slide(&entries, &source_path);
         let mut shapes = Vec::new();
         if let Some(tree) = slide.child("cSld").and_then(|node| node.child("spTree")) {
             collect_shapes(
@@ -1079,6 +1773,7 @@ fn scan_pptx(bytes: &[u8], safe: [f64; 4]) -> Result<ScanOutput, String> {
                 canvas_height,
                 &root_transform(),
                 None,
+                &chart_parts,
                 &mut shapes,
                 &mut 0,
             );

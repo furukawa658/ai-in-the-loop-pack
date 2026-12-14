@@ -7,6 +7,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { deflateSync } from "node:zlib";
 import { createFixturePptx } from "../dist-ts/test/fixture.js";
 
 const execFileAsync = promisify(execFile);
@@ -83,6 +84,57 @@ try {
     pptxPath
   ]);
   const cliResult = JSON.parse(stdout);
+  const visualPath = path.join(fixtureDir, "visual.png");
+  const visualRows = [];
+  for (let y = 0; y < 4; y += 1) {
+    const row = Buffer.alloc(1 + 4 * 3);
+    for (let x = 0; x < 4; x += 1) row.set([120, 120, 120], 1 + x * 3);
+    visualRows.push(row);
+  }
+  const visualCrc = (bytes) => {
+    let value = 0xffffffff;
+    for (const byte of bytes) {
+      value ^= byte;
+      for (let bit = 0; bit < 8; bit += 1) value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0);
+    }
+    return (value ^ 0xffffffff) >>> 0;
+  };
+  const visualChunk = (type, data) => {
+    const typeBytes = Buffer.from(type, "ascii");
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const checksum = Buffer.alloc(4);
+    checksum.writeUInt32BE(visualCrc(Buffer.concat([typeBytes, data])));
+    return Buffer.concat([length, typeBytes, data, checksum]);
+  };
+  const visualHeader = Buffer.alloc(13);
+  visualHeader.writeUInt32BE(4, 0);
+  visualHeader.writeUInt32BE(4, 4);
+  visualHeader[8] = 8;
+  visualHeader[9] = 2;
+  await writeFile(visualPath, Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    visualChunk("IHDR", visualHeader),
+    visualChunk("IDAT", deflateSync(Buffer.concat(visualRows))),
+    visualChunk("IEND", Buffer.alloc(0))
+  ]));
+  const { stdout: visualCliStdout } = await execFileAsync(process.execPath, [
+    path.join(packageRoot, "dist", "cli.cjs"),
+    "visual",
+    visualPath
+  ]);
+  const visualCliResult = JSON.parse(visualCliStdout);
+  assert.equal(visualCliResult.provider, "pngjs-local");
+  const { stdout: partialCliStdout } = await execFileAsync(process.execPath, [
+    path.join(packageRoot, "dist", "cli.cjs"),
+    "scan",
+    pptxPath,
+    "--profile",
+    "partial"
+  ]);
+  const partialCliResult = JSON.parse(partialCliStdout);
+  assert.equal(partialCliResult.profile, "partial");
+  assert.equal(partialCliResult.anomalies.some((anomaly) => anomaly.code === "TEXT_BOX_TIGHT"), false);
 
   const client = createMcpClient();
   try {
@@ -91,15 +143,18 @@ try {
     assert.equal(initialized.result.serverInfo.version, packageManifest.version);
     const tools = await client.request("tools/list", {});
     assert.match(initialized.result.instructions, /slidex_scan/);
-    for (const name of ["slidex_scan", "slidex_get_shapes", "slidex_plan_patch", "slidex_apply_patch", "slidex_rollback", "slidex_heal"]) {
+    for (const name of ["slidex_scan", "slidex_scan_visual", "slidex_get_shapes", "slidex_plan_patch", "slidex_apply_patch", "slidex_rollback", "slidex_heal"]) {
       assert.ok(tools.result.tools.some((tool) => tool.name === name), `Missing MCP tool ${name}`);
     }
+    const scanTool = tools.result.tools.find((tool) => tool.name === "slidex_scan");
+    assert.deepEqual(scanTool.inputSchema.properties.profile.enum, ["presentation", "plan", "partial"]);
     const scanResponse = await client.request("tools/call", {
       name: "slidex_scan",
-      arguments: { filePath: pptxPath }
+      arguments: { filePath: pptxPath, maxAnomalies: 500 }
     });
     const mcpResult = JSON.parse(scanResponse.result.content[0].text);
 
+    assert.equal(mcpResult.profile, "presentation");
     assert.equal(mcpResult.summary.targetCount, cliResult.summary.targetCount);
     assert.deepEqual(
       mcpResult.anomalies.map((anomaly) => anomaly.code).sort(),
@@ -109,12 +164,36 @@ try {
     assert.equal(mcpResult.units, undefined);
     assert.ok(scanResponse.result.content[0].text.length < stdout.length, "summary must be smaller than the full CLI report");
     assert.ok(!scanResponse.result.content[0].text.includes("\n"), "MCP JSON must be compact");
+    const visualResponse = await client.request("tools/call", {
+      name: "slidex_scan_visual",
+      arguments: { imagePaths: [visualPath], reportPath: path.join(fixtureDir, "visual-report.json") }
+    });
+    const visualResult = JSON.parse(visualResponse.result.content[0].text);
+    assert.equal(visualResult.provider, "pngjs-local");
+    assert.ok(visualResult.reportPath.endsWith("visual-report.json"));
+    const partialResponse = await client.request("tools/call", {
+      name: "slidex_scan",
+      arguments: { filePath: pptxPath, profile: "partial", detail: "anomalies" }
+    });
+    const partialResult = JSON.parse(partialResponse.result.content[0].text);
+    assert.equal(partialResult.profile, "partial");
+    assert.equal(partialResult.anomalies.some((anomaly) => anomaly.code === "TEXT_BOX_TIGHT"), false);
+    assert.ok(partialResult.anomalies.every((anomaly) => anomaly.evidence?.profile === "partial"));
+    assert.notEqual(partialResult.reportPath, mcpResult.reportPath);
 
     const beforePath = path.join(fixtureDir, "before.json");
     const afterPath = mcpResult.reportPath;
     await writeFile(beforePath, JSON.stringify(cliResult), "utf8");
     const savedReport = JSON.parse(await readFile(afterPath, "utf8"));
     assert.equal(savedReport.units.length, cliResult.units.length);
+
+    const profileMismatchResponse = await client.request("tools/call", {
+      name: "slidex_diff_scans",
+      arguments: { baseReportPath: beforePath, targetReportPath: partialResult.reportPath }
+    });
+    assert.equal(profileMismatchResponse.result.isError, true);
+    const profileMismatch = JSON.parse(profileMismatchResponse.result.content[0].text);
+    assert.match(profileMismatch.message, /different profiles/);
 
     const shapesResponse = await client.request("tools/call", {
       name: "slidex_get_shapes",
@@ -130,7 +209,13 @@ try {
     });
     const plan = JSON.parse(planResponse.result.content[0].text);
     assert.ok(plan.plannedCount >= 1);
-    assert.ok((await readFile(plan.patchSetPath, "utf8")).includes("move_shape"));
+    const plannedPatchSet = JSON.parse(await readFile(plan.patchSetPath, "utf8"));
+    const plannedOperations = new Set(plannedPatchSet.patches.map((patch) => patch.op));
+    assert.ok(plannedOperations.has("move_shape"));
+    assert.ok(plannedOperations.has("set_font_family"));
+    assert.ok(plannedOperations.has("normalize_table_borders"));
+    assert.ok(plannedOperations.has("set_chart_zero_baseline"));
+    assert.equal(new Set(plannedPatchSet.patches.map((patch) => patch.signature)).size, plannedPatchSet.patches.length);
     const diffProcess = await execFileAsync(process.execPath, [
       path.join(packageRoot, "dist", "cli.cjs"),
       "diff",

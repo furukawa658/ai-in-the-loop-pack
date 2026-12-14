@@ -7,7 +7,8 @@ import {
   rollbackSlidePatch,
   type SlidePatchApplyResult
 } from "./patch.js";
-import { scanPptx } from "./scanner.js";
+import { parseQualityProfile, scanPptx, scanQualityProfile } from "./scanner.js";
+import { analyzeRenderedSlides } from "./visual.js";
 
 function flagValue(argumentsList: string[], flag: string): string | undefined {
   const index = argumentsList.indexOf(flag);
@@ -17,7 +18,8 @@ function flagValue(argumentsList: string[], flag: string): string | undefined {
 function usage(): string {
   return [
     "Usage:",
-    "  slidex-ray scan <deck.pptx> [--json <report.json>] [--fail-on-error]",
+    "  slidex-ray scan <deck.pptx> [--profile presentation|plan|partial] [--json <report.json>] [--fail-on-error]",
+    "  slidex-ray visual <slide.png...> [--json <report.json>]",
     "  slidex-ray diff <before.json> <after.json> [--fail-on-regressed]",
     "  slidex-ray apply-patch <scan.json> <patch-set.json> [--snapshot <snapshot.pptx>]",
     "  slidex-ray rollback <apply-result.json>",
@@ -54,7 +56,9 @@ async function main(): Promise<void> {
     if (!targetPath) {
       throw new Error("scan requires <deck.pptx>.");
     }
-    const result = await scanPptx(targetPath);
+    const result = await scanPptx(targetPath, {
+      profile: parseQualityProfile(flagValue(argumentsList, "--profile"))
+    });
     const outputPath = flagValue(argumentsList, "--json");
     const payload = `${JSON.stringify(result, null, 2)}\n`;
     if (outputPath) {
@@ -70,13 +74,37 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (command === "visual") {
+    const outputIndex = argumentsList.indexOf("--json");
+    const imagePaths = outputIndex >= 0
+      ? argumentsList.filter((_value, index) => index !== outputIndex && index !== outputIndex + 1)
+      : argumentsList;
+    const result = await analyzeRenderedSlides(imagePaths);
+    const payload = `${JSON.stringify(result, null, 2)}\n`;
+    const outputPath = outputIndex >= 0 ? argumentsList[outputIndex + 1] : undefined;
+    if (outputPath) {
+      await mkdir(path.dirname(path.resolve(outputPath)), { recursive: true });
+      await writeFile(path.resolve(outputPath), payload, "utf8");
+    } else {
+      process.stdout.write(payload);
+    }
+    return;
+  }
+
   if (command === "diff") {
     const basePath = argumentsList[0];
     const targetPath = argumentsList[1];
     if (!basePath || !targetPath) {
       throw new Error("diff requires <before.json> <after.json>.");
     }
-    const result = diffScanResults(await readJson<ScanResult>(basePath), await readJson<ScanResult>(targetPath));
+    const baseScan = await readJson<ScanResult>(basePath);
+    const targetScan = await readJson<ScanResult>(targetPath);
+    const baseProfile = scanQualityProfile(baseScan);
+    const targetProfile = scanQualityProfile(targetScan);
+    if (baseProfile !== targetProfile) {
+      throw new Error(`Cannot diff scans with different profiles: ${baseProfile} and ${targetProfile}.`);
+    }
+    const result = diffScanResults(baseScan, targetScan);
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     if (argumentsList.includes("--fail-on-regressed") && result.regressed.length > 0) {
       process.exitCode = 1;

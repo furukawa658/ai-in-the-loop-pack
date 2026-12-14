@@ -3,7 +3,7 @@ import path from "node:path";
 import { renderScanMarkdown, type ScanResult, type XrayAnomaly } from "@ai-in-the-loop/xray-core";
 import { runSafeMarginRepair, type RepairWorkflowResult } from "./extension-repair.js";
 import { applySlidePatchSet, defaultSlideSnapshotPath } from "./patch.js";
-import { scanPptx } from "./scanner.js";
+import { parseQualityProfile, scanPptx } from "./scanner.js";
 
 const diagnostics = new Map<string, ScanResult>();
 const diagnosticMetadata = new WeakMap<vscode.Diagnostic, SlidexDiagnosticData>();
@@ -67,7 +67,12 @@ async function scanUri(uri: vscode.Uri, silent = false): Promise<ScanResult | un
       location: vscode.ProgressLocation.Notification,
       title: `SLIDEX-RAY: ${path.basename(uri.fsPath)}`,
       cancellable: false
-    }, () => scanPptx(uri.fsPath, { safeMargin: safeMargin(), includeHidden: true, nativeWasmPath }));
+    }, () => scanPptx(uri.fsPath, {
+      safeMargin: safeMargin(),
+      includeHidden: true,
+      profile: parseQualityProfile(vscode.workspace.getConfiguration("slidexRay", uri).get<string>("profile")),
+      nativeWasmPath
+    }));
     updateDiagnostics(uri, result);
     if (!silent) {
       const label = `${result.summary.errorCount} error(s), ${result.summary.warningCount} warning(s)`;
