@@ -1,8 +1,8 @@
 {
   "name": "slidex-ray",
   "displayName": "SLIDEX-RAY",
-  "description": "Token-lean MCP scanner and bounded self-repair loop that lets AI agents find and fix PowerPoint PPTX layout defects.",
-  "version": "0.5.0",
+  "description": "Token-lean MCP scanner and bounded self-repair loop for PowerPoint layout, presentation quality, and delivery defects.",
+  "version": "0.6.0",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "type": "module",

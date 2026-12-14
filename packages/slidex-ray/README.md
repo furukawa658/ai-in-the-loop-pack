@@ -4,13 +4,13 @@
 
 ![SLIDEX-RAY feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/slidex-ray/media/readme/slidex-ray-demo.gif)
 
-SLIDEX-RAY lets your AI agent see and fix PowerPoint layout defects (clipping, overlap, text overflow) with compact, path-based output that is up to 77% smaller than a raw dump.
+SLIDEX-RAY lets your AI agent scan and repair PowerPoint layout, presentation-quality, delivery, and rendered-visual defects with compact, path-based local reports.
 
 # SLIDEX-RAY
 
 **For AI agents.**
 
-An AI-agent MCP scanner and bounded repair engine for PowerPoint `.pptx` geometry, group-child layout, and text fitting.
+An AI-agent MCP scanner and bounded repair engine for PowerPoint `.pptx` layout, typography, tables, charts, delivery consistency, and local rendered-slide evidence.
 
 A human installs and approves the extension in VS Code. VS Code only hosts the local MCP server; the AI agent is the primary operator and consumes the machine-readable report.
 
@@ -34,7 +34,8 @@ Example:
 - **Token-lean by default.** A scan returns counts and short findings, not the shape tree: 76.8% smaller on the 3-slide test deck, and the gap widens with deck size. Compact JSON, errors first, `maxAnomalies` cap with an omitted count.
 - **Never paste a report back.** Every scan is saved to `reportPath`; follow-up tools take that path. No large JSON round-trips through the context window.
 - **Drill down on demand.** `slidex_get_shapes` reads one slide, trimmed text and no EMU noise. `detail=anomalies` adds evidence; `detail=full` is opt-in.
-- **Self-driving fix loop.** `slidex_plan_patch` drafts safe-margin moves; `slidex_apply_patch` also takes inline `patches`, so no file authoring is needed. Each apply returns a compact verification, a diff, and `applyResultPath` for rollback.
+- **Profile-aware quality checks.** Select `presentation`, `plan`, or `partial`; the report records the active profile and diffing different profiles is rejected.
+- **Self-driving fix loop.** `slidex_plan_patch` drafts deterministic safe-margin, font, style, table, and chart repairs; `slidex_apply_patch` also takes inline `patches`. Each apply returns a compact verification, a diff, and `applyResultPath` for rollback.
 - **Built-in playbook.** The server sends usage instructions on connect, so the agent knows the loop without a prompt.
 
 ```text
@@ -47,17 +48,19 @@ The agent receives slide, shape, group, coordinate, text-metric, and anomaly evi
 
 ## Agent Capabilities
 
-- Resolve slide order and hidden slides; report shape, group, normalized coordinate, and text-metric evidence.
-- Detect estimated text overflow, shape overlap, safe-margin violations, and direct group-child overflow.
-- Allow only move_shape, resize_shape, move_group_child, resize_group_child, set_text_autofit, and shrink_font_size.
-- Support slide and group-local coordinate spaces for direct group children.
-- Validate hashes and bounds, rescan, diff resolved/persisted/regressed findings, and roll back an exact snapshot.
+- Resolve slide order and hidden slides; report shape, group, normalized coordinate, font, table, chart, and text-metric evidence.
+- Detect text overflow, overlap, safe margins, group overflow, font inheritance/serif/size, misalignment, gaps, decorative effects, real-table defects, pseudo-tables, chart semantics, delivery-readiness issues, and cross-slide consistency drift.
+- Scan locally rendered PNG files for dominant-color distribution, palette contrast, and red/green color-distinction risk through `slidex_scan_visual` or the `visual` CLI command.
+- Plan bounded font-family, outline/effect, table border/alignment, and chart axis/gridline/border repairs in addition to existing geometry and autofit operations.
+- Reject stale hashes, out-of-bounds patches, group/table/chart target mismatches, unsupported findings, and operation/anomaly mismatches.
+- Rescan, diff resolved/persisted/regressed findings, and roll back an exact snapshot after a regression.
 
 ## Agent Inputs and Outputs
 
-- Input: `.pptx`.
-- Tools: `slidex_scan`, `slidex_scan_workspace`, `slidex_get_shapes`, `slidex_diff_scans`, `slidex_plan_patch`, `slidex_apply_patch`, `slidex_heal`, and `slidex_rollback`.
-- Output: structured findings with IDs, source locations, severity, evidence, repair eligibility, and stop conditions.
+- Input: `.pptx` for Open XML scans; local `.png` files for the optional visual scan.
+- Profiles: `presentation` (default), `plan`, and `partial`.
+- Tools: `slidex_scan`, `slidex_scan_workspace`, `slidex_scan_visual`, `slidex_get_shapes`, `slidex_diff_scans`, `slidex_plan_patch`, `slidex_apply_patch`, `slidex_heal`, and `slidex_rollback`.
+- Output: structured findings with IDs, source locations, severity, evidence, profile, repair eligibility, and stop conditions.
 - Verification: save the before report, apply only the allowed action, rescan, and compare the reports.
 
 ## CLI Fallback
@@ -65,19 +68,20 @@ The agent receives slide, shape, group, coordinate, text-metric, and anomaly evi
 AI-operated automation can invoke the packaged CLI from a build or extension directory. Use the machine-readable JSON output as input to the same scan, correction, rescan, and diff loop.
 
 ```powershell
-node dist/cli.cjs scan <target>
+node dist/cli.cjs scan <target.pptx> --profile presentation
+node dist/cli.cjs visual <slide-1.png> <slide-2.png> --json visual-report.json
 node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
 ```
 
-CLI subcommands and repair inputs are extension-specific. The MCP tools listed above are the authoritative agent interface.
+The MCP tools listed above remain the authoritative agent interface. Visual scans do not render PowerPoint internally; pass PNG files produced by your approved local rendering step.
 
 ## Safety Boundary
 
-- Scanning and static analysis stay local.
+- PPTX and PNG scans stay local; visual images are never uploaded by SLIDEX-RAY.
 - Read-only scans do not mutate the source artifact.
-- A repair-capable tool applies only its explicit deterministic policy.
-- Unsupported, ambiguous, stale, out-of-range, or unverified changes stop the loop.
-- Regeneration belongs to the source document or generator when structural intent cannot be inferred.
+- A repair-capable tool applies only its explicit deterministic operation/anomaly policy.
+- Unsupported, ambiguous, stale, out-of-range, grouped, or unverified changes stop the loop.
+- Semantic findings and visual palette evidence remain human-review signals; they do not prove that the presentation is correct.
 
 ## License
 
