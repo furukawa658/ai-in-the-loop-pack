@@ -25,6 +25,30 @@ test("applies hidden-slide and safe-margin options through the native scanner", 
   }
 });
 
+test("suppresses known false positives for template and connector elements", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-precision-"));
+  try {
+    const targetPath = await createFixturePptx(path.join(temporary, "fixture.pptx"));
+    const result = await scanPptx(targetPath, { includeHidden: true });
+    const anomaliesFor = (shapeName: string) => result.anomalies.filter((anomaly) =>
+      anomaly.targetIds.some((targetId) => result.units
+        .flatMap((unit) => unit.shapes)
+        .find((shape) => shape.id === targetId)?.name === shapeName));
+
+    assert.equal(anomaliesFor("AccentBar").length, 0);
+    assert.equal(anomaliesFor("Accessibility title").length, 0);
+    assert.equal(anomaliesFor("Connector 6").some((anomaly) => anomaly.code === "SHAPE_OVERLAP"), false);
+    assert.equal(anomaliesFor("ContainedLabel").some((anomaly) => anomaly.code === "SHAPE_OVERLAP"), false);
+    assert.equal(anomaliesFor("On-slide title").some((anomaly) => anomaly.code === "TEXT_BOX_OVERFLOW_ESTIMATED"), true);
+    assert.equal(anomaliesFor("TopTextBand").some((anomaly) => anomaly.code === "SAFE_MARGIN_VIOLATION"), true);
+    assert.equal(result.anomalies.some((anomaly) =>
+      anomaly.code === "TEXT_BOX_TIGHT" && anomaly.targetIds.some((targetId) =>
+        result.units.flatMap((unit) => unit.shapes).find((shape) => shape.id === targetId)?.text === "")), false);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
 test("scans PPTX in display order without modifying the file", async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "slidex-ray-"));
   try {
