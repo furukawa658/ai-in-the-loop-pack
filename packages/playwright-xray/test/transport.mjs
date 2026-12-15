@@ -15,6 +15,13 @@ try {
   await writeFile(file, "test('login', async ({ page }) => { page.click('#login'); expect(true).toBe(true); });\n", "utf8");
   const cli = JSON.parse((await exec(process.execPath, [path.join(root, "dist", "cli.cjs"), "scan", file])).stdout);
 
+  const explicitFile = path.join(temporary, "login.ts");
+  await writeFile(explicitFile, "test('explicit', async ({ page }) => { page.click('#login'); });\n", "utf8");
+  const explicitCli = JSON.parse((await exec(process.execPath, [path.join(root, "dist", "cli.cjs"), "scan", explicitFile])).stdout);
+  assert.equal(explicitCli.targetPath, explicitFile);
+  const directoryCli = JSON.parse((await exec(process.execPath, [path.join(root, "dist", "cli.cjs"), "scan", temporary])).stdout);
+  assert.equal(directoryCli.targetPath, file);
+
   const child = spawn(process.execPath, [path.join(root, "dist", "mcp.cjs")], {
     stdio: ["pipe", "pipe", "inherit"]
   });
