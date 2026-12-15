@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { diffScanResults, type ScanResult } from "@ai-in-the-loop/xray-core";
 import { repairPlaywright, scanPlaywright, type PlaywrightScanOptions } from "./scanner.js";
@@ -63,7 +63,11 @@ async function main(): Promise<void> {
     const target = args[0];
     if (!target) throw new Error("scan requires a Playwright test file or directory.");
     const absolute = path.resolve(target);
-    const files = supported(absolute) ? [absolute] : await discover(absolute);
+    const information = await stat(absolute);
+    if (!information.isFile() && !information.isDirectory()) {
+      throw new Error(`scan target must be a regular file or directory: ${absolute}`);
+    }
+    const files = information.isFile() ? [absolute] : await discover(absolute);
     const results = await Promise.all(files.sort().map((file) => scanPlaywright(file, options(args))));
     const payload = results.length === 1 ? results[0] : {
       scannedCount: results.length,
