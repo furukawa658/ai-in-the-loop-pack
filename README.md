@@ -13,7 +13,7 @@ A human installs the extension pack and approves its use. After that, the AI age
 ## Agent Quick Start
 
 1. Install and approve `ShunsukeF.ai-in-the-loop-pack` in VS Code.
-2. Let the agent discover the local stdio MCP servers contributed by the eighteen bundled extensions.
+2. Let the agent discover the local stdio MCP servers contributed by the nineteen bundled extensions.
 3. Ask the agent to scan the target, consume the structured report, apply only an allowed correction, and rescan until the stop condition is met.
 
 Example:
@@ -56,6 +56,7 @@ Each report exposes stable IDs, locations, severity, rule-specific evidence, and
 | [RUST-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | `.rs`, `Cargo.toml` | `rust_scan`, `rust_heal` |
 | [PYTHON-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | `.py` | `pythonx_map`, `pythonx_impact`, `pythonx_scaffold`, `pythonx_scan`, `pythonx_heal` |
 | [OPENAPI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | OpenAPI 3.1 YAML / JSON | `openapi_scan`, `openapi_heal`, `openapi_scan_project`, `openapi_check_drift`, `openapi_probe`, `openapi_slice` |
+| [THINK-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.think-xray) | AI reasoning and edit trace | `thinkx_anchor`, `thinkx_hypothesize`, `thinkx_record_event`, `thinkx_scan`, `thinkx_checkpoint` |
 | [UI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | Windows UI Automation and CDP browser UI | `ui_scan`, `ui_act` |
 | [ZOD-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | TypeScript Zod schemas | `zod_scan`, `zod_heal`, `zod_preview`, `zod_fuzz`, `zod_compile_llm_schema`, `zod_slice` |
 | [MOCK-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mock-xray) | OpenAPI, Zod, C# DTO schemas and `*.fixtures.json` | `generate_edge_fixtures`, `audit_test_data`, `heal_test_fixtures`, `start_edge_mock_server`, `stop_edge_mock_server` |
@@ -93,10 +94,11 @@ packages/
   rust-xray/       # Rust AST diagnostics and guarded repairs
   python-xray/     # Python project context, impact, scan, and guarded repair
   openapi-xray/    # OpenAPI 3.1, contract drift, and bounded repair
+  think-xray/      # AI reasoning-loop, edit-trace, and checkpoint diagnostics
   ui-xray/         # Windows UIA and browser CDP scan/action/diff
   mock-xray/       # deterministic fixtures and test-data chaos
   chaos-forge/     # deterministic HTTP/TCP/state fault injection
-  extension-pack/  # Marketplace bundle for all eighteen extensions
+  extension-pack/  # Marketplace bundle for all nineteen extensions
 ```
 
 ## Development

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.1 - 2026-12-16
+
+- Added THINK-X-RAY 0.1.0 to provide process-level metacognitive diagnostics for AI coding agents.
+- Updated the bundled tool count, Marketplace README, package verification, and CI packaging to nineteen extensions.
+
 ## 0.15.0 - 2026-12-11
 
 - Added BLAZOR-X-RAY 0.1.0 to the Marketplace Extension Pack install graph.
