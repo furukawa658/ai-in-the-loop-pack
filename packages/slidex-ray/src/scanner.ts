@@ -3,11 +3,23 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { ScanResult, XrayAnomaly } from "@ai-in-the-loop/xray-core";
 import { strFromU8, unzipSync } from "fflate";
+import {
+  calculateTextBudget,
+  indexShapeColors,
+  nearestAllowedColor,
+  placeholderAnomalies,
+  resolveAllowedFont
+} from "./brand.js";
+import { loadAndValidateConfig, type SlidexConfig } from "./config.js";
 import { scanPptxNative } from "./native.js";
 
 export const QUALITY_PROFILES = ["presentation", "plan", "partial"] as const;
 export type QualityProfile = (typeof QUALITY_PROFILES)[number];
-export type SlidexScanResult = ScanResult & { profile: QualityProfile };
+export type SlidexScanResult = ScanResult & {
+  profile: QualityProfile;
+  configPath: string | null;
+  configHash: string;
+};
 
 export interface ScanOptions {
   includeHidden?: boolean;
@@ -18,6 +30,7 @@ export interface ScanOptions {
     top: number;
     bottom: number;
   };
+  configPath?: string;
   nativeWasmPath?: string;
 }
 
@@ -40,6 +53,23 @@ export function parseQualityProfile(value: unknown): QualityProfile {
 
 export function scanQualityProfile(scan: ScanResult): QualityProfile {
   return parseQualityProfile((scan as Partial<SlidexScanResult>).profile);
+}
+
+export function scanConfigHash(scan: ScanResult): string {
+  return (scan as Partial<SlidexScanResult>).configHash ?? "default:none";
+}
+
+export function assertCompatibleScans(baseScan: ScanResult, targetScan: ScanResult): void {
+  const baseProfile = scanQualityProfile(baseScan);
+  const targetProfile = scanQualityProfile(targetScan);
+  if (baseProfile !== targetProfile) {
+    throw new Error(`Cannot diff scans with different profiles: ${baseProfile} and ${targetProfile}.`);
+  }
+  const baseConfig = scanConfigHash(baseScan);
+  const targetConfig = scanConfigHash(targetScan);
+  if (baseConfig !== targetConfig) {
+    throw new Error(`Cannot diff scans with different configHash values: ${baseConfig} and ${targetConfig}. Re-run the baseline scan.`);
+  }
 }
 
 function profileRatio(anomaly: XrayAnomaly): number | undefined {
@@ -108,8 +138,11 @@ export function applyQualityProfile(
 
 const SERIF_FONT_PATTERN = /serif|mincho|mingcho|明朝|songti|simsun|times new roman|georgia|cambria/i;
 
-function profileFontMinimum(profile: QualityProfile): number {
-  return profile === "presentation" ? 28 : 10;
+function profileFontMinimum(profile: QualityProfile, isTitle = false, config: SlidexConfig | null = null): number {
+  const configured = isTitle
+    ? config?.typography?.minTitleFontSizePt
+    : config?.typography?.minBodyFontSizePt;
+  return configured ?? (profile === "presentation" ? (isTitle ? 28 : 28) : 10);
 }
 
 function horizontalOverlap(left: { x: number; w: number }, right: { x: number; w: number }): number {
@@ -719,8 +752,11 @@ function styleAnomalies(units: ScanResult["units"], profile: QualityProfile): Xr
   return output;
 }
 
-function typographyAnomalies(units: ScanResult["units"], profile: QualityProfile): XrayAnomaly[] {
-  const minimum = profileFontMinimum(profile);
+function typographyAnomalies(
+  units: ScanResult["units"],
+  profile: QualityProfile,
+  config: SlidexConfig | null
+): XrayAnomaly[] {
   const output: XrayAnomaly[] = [];
   for (const unit of units) {
     for (const shape of unit.shapes) {
@@ -772,9 +808,13 @@ function typographyAnomalies(units: ScanResult["units"], profile: QualityProfile
           region
         });
       }
+      const isTitle = shape.metrics?.placeholderType === "title"
+        || shape.metrics?.placeholderType === "ctrTitle"
+        || /title/i.test(shape.name);
+      const configuredMinimum = profileFontMinimum(profile, isTitle, config);
       const effectiveMinimum = shape.metrics?.isTable === true && profile === "plan"
-        ? 8
-        : minimum;
+        ? Math.min(8, configuredMinimum)
+        : configuredMinimum;
       if (minimumSize > 0 && minimumSize < effectiveMinimum) {
         output.push({
           id: `${shape.id}-font-size`,
@@ -792,9 +832,159 @@ function typographyAnomalies(units: ScanResult["units"], profile: QualityProfile
   return output;
 }
 
+function brandTypographyAnomalies(
+  units: ScanResult["units"],
+  profile: QualityProfile,
+  config: SlidexConfig | null
+): XrayAnomaly[] {
+  const allowed = config?.typography?.allowedFontFamilies ?? [];
+  if (allowed.length === 0) {
+    return [];
+  }
+  const output: XrayAnomaly[] = [];
+  for (const unit of units) {
+    for (const shape of unit.shapes) {
+      if (!shape.text?.trim() || (shape.groupPath?.length ?? 0) > 0) {
+        continue;
+      }
+      const names = Array.isArray(shape.metrics?.fontNames)
+        ? shape.metrics.fontNames.filter((name): name is string => typeof name === "string")
+        : [];
+      for (const actual of names) {
+        const replacement = resolveAllowedFont(actual, allowed);
+        if (!replacement) {
+          continue;
+        }
+        output.push({
+          id: `${unit.index}-${shape.id}-font-brand-${actual.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+          code: "FONT_FAMILY_NOT_ALLOWED",
+          severity: "warning",
+          unitIndex: unit.index,
+          targetIds: [shape.id],
+          message: `${shape.name} uses ${actual}, which is outside the configured brand font families.`,
+          evidence: {
+            profile,
+            shapeName: shape.name,
+            actualFontFamily: actual,
+            allowedFontFamilies: allowed,
+            suggestedFontFamily: replacement.fontFamily,
+            mappingConfidence: replacement.confidence,
+            repairability: "patchable-font"
+          },
+          region: shape.box,
+          remediationHint: `Replace ${actual} with ${replacement.fontFamily}.`
+        });
+      }
+    }
+  }
+  return output;
+}
+
+function brandColorAnomalies(
+  units: ScanResult["units"],
+  bytes: Uint8Array,
+  profile: QualityProfile,
+  config: SlidexConfig | null
+): XrayAnomaly[] {
+  const palette = config?.palette;
+  if (!palette?.allowedHex?.length) {
+    return [];
+  }
+  const output: XrayAnomaly[] = [];
+  const colorIndex = indexShapeColors(bytes, units);
+  for (const unit of units) {
+    for (const shape of unit.shapes) {
+      if ((shape.groupPath?.length ?? 0) > 0) {
+        continue;
+      }
+      for (const color of colorIndex.get(`${unit.index}:${shape.id}`) ?? []) {
+        if ((color.target === "shape" && palette.checkShapes === false)
+          || (color.target === "text" && palette.checkText === false)) {
+          continue;
+        }
+        const actualHex = color.hex;
+        const nearest = nearestAllowedColor(actualHex, palette);
+        if (!nearest || nearest.deltaE <= (palette.toleranceDeltaE ?? 3)) {
+          continue;
+        }
+        output.push({
+          id: `${unit.index}-${shape.id}-brand-color-${actualHex.slice(1).toLowerCase()}`,
+          code: "COLOR_NOT_ALLOWED",
+          severity: "warning",
+          unitIndex: unit.index,
+          targetIds: [shape.id],
+          message: `${shape.name} uses ${actualHex}, which is outside the configured brand palette.`,
+          evidence: {
+            profile,
+            shapeName: shape.name,
+            actualHex,
+            nearestAllowedHex: nearest.nearestAllowedHex,
+            deltaE: nearest.deltaE,
+            toleranceDeltaE: palette.toleranceDeltaE ?? 3,
+            target: color.target,
+            repairability: "manual-review"
+          },
+          region: shape.box
+        });
+        break;
+      }
+    }
+  }
+  return output;
+}
+
+function addTextBudgets(
+  anomalies: XrayAnomaly[],
+  units: ScanResult["units"],
+  canvas: ScanResult["canvas"],
+  profile: QualityProfile,
+  config: SlidexConfig | null
+): XrayAnomaly[] {
+  if (!canvas) {
+    return anomalies;
+  }
+  return anomalies.map((anomaly) => {
+    if (anomaly.code !== "TEXT_BOX_OVERFLOW_ESTIMATED" || anomaly.targetIds.length !== 1) {
+      return anomaly;
+    }
+    const unit = units.find((candidate) => candidate.index === anomaly.unitIndex);
+    const shape = unit?.shapes.find((candidate) => candidate.id === anomaly.targetIds[0]);
+    if (!shape?.text?.trim()) {
+      return anomaly;
+    }
+    const isTitle = shape.metrics?.placeholderType === "title"
+      || shape.metrics?.placeholderType === "ctrTitle"
+      || /title/i.test(shape.name);
+    const budget = calculateTextBudget(shape, canvas, profileFontMinimum(profile, isTitle, config));
+    if (!budget || budget.reductionNeeded === 0) {
+      return anomaly;
+    }
+    return {
+      ...anomaly,
+      evidence: {
+        ...anomaly.evidence,
+        textBudget: {
+          currentChars: budget.currentChars,
+          targetMaxChars: budget.targetMaxChars,
+          reductionNeeded: budget.reductionNeeded,
+          cjkRatio: budget.cjkRatio,
+          unit: budget.unit
+        },
+        repairability: "agent-rewrite-required"
+      },
+      remediationHint: `Shorten the text to at most ${budget.targetMaxChars} weighted characters, then apply replace_text.`,
+      review: {
+        disposition: "ai_review",
+        reason: "The text must be rewritten without changing its meaning before a replace_text patch can be applied."
+      }
+    };
+  });
+}
+
 export async function scanPptx(targetPath: string, options: ScanOptions = {}): Promise<SlidexScanResult> {
   const resolvedPath = path.resolve(targetPath);
-  const profile = parseQualityProfile(options.profile);
+  const resolvedConfig = loadAndValidateConfig(resolvedPath, options.configPath);
+  const profile = parseQualityProfile(options.profile ?? resolvedConfig.config?.defaultProfile);
   const bytes = await readFile(resolvedPath);
   const targetHash = createHash("sha256").update(bytes).digest("hex");
   const native = await scanPptxNative(bytes, options.safeMargin ?? DEFAULT_MARGIN, options.nativeWasmPath);
@@ -802,19 +992,35 @@ export async function scanPptx(targetPath: string, options: ScanOptions = {}): P
     ? native.units.filter((unit) => !unit.hidden)
     : native.units;
   const includedUnitIndexes = new Set(units.map((unit) => unit.index));
-  const anomalies = [
+  const anomalies = addTextBudgets([
     ...applyQualityProfile(
       native.anomalies.filter((anomaly) => includedUnitIndexes.has(anomaly.unitIndex)),
       profile
     ),
-    ...typographyAnomalies(units, profile),
+    ...typographyAnomalies(units, profile, resolvedConfig.config),
+    ...brandTypographyAnomalies(units, profile, resolvedConfig.config),
+    ...brandColorAnomalies(units, bytes, profile, resolvedConfig.config),
+    ...placeholderAnomalies(units, profile, resolvedConfig.config),
     ...applyQualityProfile(layoutAnomalies(units, profile), profile),
     ...applyQualityProfile(styleAnomalies(units, profile), profile),
     ...applyQualityProfile(tableAnomalies(units, profile), profile),
     ...applyQualityProfile(chartAnomalies(units, profile), profile),
     ...deliveryAnomalies(units, bytes, profile),
     ...crossSlideAnomalies(units, profile)
-  ];
+  ], units, native.canvas, profile, resolvedConfig.config);
+  if (resolvedConfig.config?.delivery?.disallowHiddenSlides && units.some((unit) => unit.hidden)) {
+    for (const unit of units.filter((candidate) => candidate.hidden)) {
+      anomalies.push({
+        id: `${unit.index}-hidden-slide-forbidden`,
+        code: "HIDDEN_SLIDE_FORBIDDEN",
+        severity: "error",
+        unitIndex: unit.index,
+        targetIds: [],
+        message: `Hidden slide ${unit.index} is not allowed by the project delivery rules.`,
+        evidence: { profile, hidden: true, repairability: "manual-review" }
+      });
+    }
+  }
 
   return {
     schemaVersion: "1.0.0",
@@ -822,6 +1028,8 @@ export async function scanPptx(targetPath: string, options: ScanOptions = {}): P
     domain: "slidex-ray",
     provider: native.provider,
     profile,
+    configPath: resolvedConfig.configPath,
+    configHash: resolvedConfig.configHash,
     targetPath: resolvedPath,
     targetHash,
     scannedAt: new Date().toISOString(),

@@ -30,8 +30,10 @@ AIエージェントがPowerPoint `.pptx` のgeometry、group child、text fitti
 - **既定で省トークン。** scanはshape treeではなく件数と短いfindingだけを返す。3 slideのテストdeckで76.8%小さく、deckが大きいほど差が広がる。compact JSON、重大度順、`maxAnomalies`上限と省略件数を備える。
 - **reportを貼り戻さない。** scan結果は`reportPath`へ保存され、後続toolはそのpathを受け取る。大きなJSONがcontext windowを往復しない。
 - **必要な所だけ掘り下げる。** `slidex_get_shapes`は1 slide分を短縮textで返す。`detail=anomalies`でevidence、`detail=full`で全量を取得する。
-- **修正loopを自走できる。** `slidex_plan_patch`がsafe-margin移動を起案し、`slidex_apply_patch`はinline `patches`も受け付ける。適用ごとに圧縮済みverification、diff、rollback用`applyResultPath`を返す。
-- **使い方を内蔵。** 接続時にserverが利用手順を送るため、追加のpromptなしでloopを実行できる。
+- **修正loopを自走できる。** `slidex_plan_patch`がsafe-margin移動とブランドフォント置換を起案し、`slidex_apply_patch`はinline `patches`も受け付ける。適用ごとに圧縮済みverification、diff、rollback用`applyResultPath`を返す。
+- **ブランド規約を共有できる。** `slidex.config.json`でフォント、色、最小文字サイズ、禁止文字列、非表示slide方針をproject単位で固定する。
+- **文章修正を数値で導ける。** CJK加重の`textBudget`、未完了marker検知、`textHash`により、AIエージェントが意味を保って短縮し、styleを維持したまま`replace_text`を適用できる。
+- **使い方を内蔵。** 接続時にserverが確定的patchとagent rewriteの2 laneを区別する手順を送る。
 
 ```text
 slidex_scan -> slidex_get_shapes -> slidex_plan_patch -> slidex_apply_patch -> verification（回帰時は自動rollback）
@@ -49,6 +51,19 @@ AIエージェントはslide、shape、group、座標、text metric、anomalyの
 - group直下childでslide座標系とgroup local座標系を扱う。
 - hash・範囲を検証し、再scan、解消・残存・回帰のdiff、snapshot rollbackを行う。
 
+## ブランド規約と2 lane修正
+
+`slidex.config.json`をdeckのdirectoryまたは親directoryへ置くと自動検出する。明示する場合はCLIの`--config`またはMCPの`configPath`を使う。scan結果へ`configPath`と`configHash`を記録し、設定またはprofileが異なるreport同士のdiffを拒否する。
+
+```powershell
+node dist/cli.cjs init --preset jp-biz
+node dist/cli.cjs init --from .\approved-master.pptx
+```
+
+VS Codeでは「SLIDEX-RAY: Initialize Brand Config (slidex.config.json)」から同じ設定を生成できる。
+
+lane Aはgeometryやブランドfontなどの確定的patchである。lane Bは意味判断を含む文章修正で、`SLD-TXT-001`の`textBudget`または`SLD-DLV-004`を確認し、`slidex_get_shapes`の`textHash`を使って`expectedTextHash`付き`replace_text`を適用する。group内shape、stale hash、ambiguityがある場合は停止する。
+
 ## エージェントの入力と出力
 
 - 入力: `.pptx`。
@@ -61,7 +76,8 @@ AIエージェントはslide、shape、group、座標、text metric、anomalyの
 AIが動かす自動処理では、build済みまたは拡張機能内のCLIも利用できる。machine-readable JSONを、scan、修正、再scan、diffの同じloopへ渡す。
 
 ```powershell
-node dist/cli.cjs scan <target>
+node dist/cli.cjs init --preset jp-biz
+node dist/cli.cjs scan <target> --config slidex.config.json
 node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
 ```
 

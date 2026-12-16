@@ -14,7 +14,8 @@ import type {
   XrayPatch,
   XrayPatchSet
 } from "@ai-in-the-loop/xray-core";
-import { scanPptx, scanQualityProfile, type ScanOptions } from "./scanner.js";
+import { computeTextHash, isCjkFontName } from "./brand.js";
+import { scanPptx, scanQualityProfile, type ScanOptions, type SlidexScanResult } from "./scanner.js";
 
 const SUPPORTED_OPERATIONS = new Set([
   "move_shape",
@@ -24,6 +25,8 @@ const SUPPORTED_OPERATIONS = new Set([
   "set_text_autofit",
   "shrink_font_size",
   "set_font_family",
+  "replace_font_family",
+  "replace_text",
   "remove_shape_outline",
   "remove_shape_effects",
   "normalize_table_borders",
@@ -40,6 +43,8 @@ const OPERATION_ANOMALIES: Record<string, Set<string>> = {
   set_text_autofit: new Set(["TEXT_BOX_OVERFLOW_ESTIMATED", "TEXT_BOX_TIGHT"]),
   shrink_font_size: new Set(["TEXT_BOX_OVERFLOW_ESTIMATED"]),
   set_font_family: new Set(["FONT_INHERITED", "SERIF_FONT_DETECTED"]),
+  replace_font_family: new Set(["FONT_FAMILY_NOT_ALLOWED"]),
+  replace_text: new Set(["TEXT_BOX_OVERFLOW_ESTIMATED", "SLD-DLV-004"]),
   remove_shape_outline: new Set(["SHAPE_FILL_AND_LINE"]),
   remove_shape_effects: new Set(["SHAPE_SHADOW_DETECTED", "SHAPE_GLOW_DETECTED", "SHAPE_BEVEL_DETECTED", "TEXT_EFFECT_DETECTED"]),
   normalize_table_borders: new Set(["TABLE_GRID_TOO_DENSE"]),
@@ -60,6 +65,8 @@ const SUPPORTED_ANOMALIES = new Set([
   "TITLE_CLEARANCE_TOO_SMALL",
   "FONT_INHERITED",
   "SERIF_FONT_DETECTED",
+  "FONT_FAMILY_NOT_ALLOWED",
+  "SLD-DLV-004",
   "SHAPE_FILL_AND_LINE",
   "SHAPE_SHADOW_DETECTED",
   "SHAPE_GLOW_DETECTED",
@@ -248,6 +255,30 @@ function validateTypography(patch: XrayPatch): PatchValidationIssue[] {
     }
     return [];
   }
+  if (patch.op === "replace_font_family") {
+    if (!hasExactArguments(argumentsValue, ["expectedFontFamily", "newFontFamily", "scriptSlot"])
+      || typeof argumentsValue.expectedFontFamily !== "string"
+      || !argumentsValue.expectedFontFamily.trim()
+      || typeof argumentsValue.newFontFamily !== "string"
+      || !argumentsValue.newFontFamily.trim()
+      || !["latin", "ea", "cs"].includes(String(argumentsValue.scriptSlot))
+      || /[<>&]/.test(argumentsValue.expectedFontFamily)
+      || /[<>&]/.test(argumentsValue.newFontFamily)) {
+      return [issue("INVALID_ARGUMENTS", "replace_font_family requires expectedFontFamily, newFontFamily, and scriptSlot.", patch.id)];
+    }
+    return [];
+  }
+  if (patch.op === "replace_text") {
+    if (!hasAllowedArguments(argumentsValue, ["expectedTextHash", "newText"], ["preserveRunStyle"])
+      || typeof argumentsValue.expectedTextHash !== "string"
+      || !/^sha256:[0-9a-f]{64}$/i.test(argumentsValue.expectedTextHash)
+      || typeof argumentsValue.newText !== "string"
+      || /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/u.test(argumentsValue.newText)
+      || (argumentsValue.preserveRunStyle !== undefined && typeof argumentsValue.preserveRunStyle !== "boolean")) {
+      return [issue("INVALID_ARGUMENTS", "replace_text requires a SHA-256 expectedTextHash, valid newText, and optional preserveRunStyle.", patch.id)];
+    }
+    return [];
+  }
   if ([
     "remove_shape_outline",
     "remove_shape_effects",
@@ -402,6 +433,9 @@ export function isRepairableAnomaly(code: string): boolean {
     || [
       "FONT_INHERITED",
       "SERIF_FONT_DETECTED",
+      "FONT_FAMILY_NOT_ALLOWED",
+      "SLD-DLV-004",
+      "TEXT_BOX_OVERFLOW_ESTIMATED",
       "SHAPE_FILL_AND_LINE",
       "SHAPE_SHADOW_DETECTED",
       "SHAPE_GLOW_DETECTED",
@@ -479,6 +513,21 @@ export function createRepairPatchSet(scan: ScanResult, anomalyId: string): XrayP
     op = "set_font_family";
     argumentsValue = { fontFamily: "Aptos" };
     rationale = "Apply an explicit sans-serif font without changing text content.";
+  } else if (anomaly.code === "FONT_FAMILY_NOT_ALLOWED") {
+    const expectedFontFamily = String(anomaly.evidence.actualFontFamily ?? "");
+    const newFontFamily = String(anomaly.evidence.suggestedFontFamily ?? "");
+    if (!expectedFontFamily || !newFontFamily) {
+      throw new Error("The brand font finding does not contain a complete replacement mapping.");
+    }
+    op = "replace_font_family";
+    argumentsValue = {
+      expectedFontFamily,
+      newFontFamily,
+      scriptSlot: isCjkFontName(expectedFontFamily) ? "ea" : "latin"
+    };
+    rationale = "Replace a disallowed font in the matching script slot with the configured brand font.";
+  } else if (anomaly.code === "TEXT_BOX_OVERFLOW_ESTIMATED" || anomaly.code === "SLD-DLV-004") {
+    throw new Error("This finding requires an agent-authored replacement; use replace_text with the target textHash.");
   } else if (anomaly.code === "SHAPE_FILL_AND_LINE") {
     op = "remove_shape_outline";
     rationale = "Keep the fill and remove the simultaneous outline.";
@@ -509,9 +558,12 @@ export function createRepairPatchSet(scan: ScanResult, anomalyId: string): XrayP
   if ((target.groupPath?.length ?? 0) > 0) {
     throw new Error("This deterministic repair does not support group-child targets.");
   }
+  const signatureSuffix = op === "replace_font_family"
+    ? `:${String(argumentsValue.scriptSlot)}:${String(argumentsValue.expectedFontFamily).toLowerCase()}`
+    : "";
   const patch: XrayPatch = {
     id: `repair-${anomaly.id}`,
-    signature: `${op}:${scan.targetHash}:${anomaly.unitIndex}:${target.id}`,
+    signature: `${op}:${scan.targetHash}:${anomaly.unitIndex}:${target.id}${signatureSuffix}`,
     anomalyId: anomaly.id,
     op,
     unitIndex: anomaly.unitIndex,
@@ -548,7 +600,7 @@ export interface SlidePatchApplyResult {
   validation: PatchValidationResult;
   snapshot: SlidePatchSnapshot;
   diff?: DiffResult;
-  verificationScan?: ScanResult;
+  verificationScan?: SlidexScanResult;
   reason: string;
 }
 
@@ -558,7 +610,7 @@ export interface SlidePatchRollbackResult {
   targetPath: string;
   targetHash: string;
   snapshot: SlidePatchSnapshot;
-  verificationScan?: ScanResult;
+  verificationScan?: SlidexScanResult;
   reason: string;
 }
 
@@ -660,6 +712,117 @@ function setFontFamily(shapeXml: string, fontFamily: string): string {
     throw new Error("The target shape has no explicit text run properties.");
   }
   return replaced;
+}
+
+function decodeXml(value: string): string {
+  return value
+    .replace(/&#(x[0-9a-f]+|\d+);/giu, (match, encoded: string) => {
+      const number = encoded.toLowerCase().startsWith("x")
+        ? Number.parseInt(encoded.slice(1), 16)
+        : Number.parseInt(encoded, 10);
+      return Number.isFinite(number) ? String.fromCodePoint(number) : match;
+    })
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function paragraphText(paragraphXml: string): string {
+  let output = "";
+  for (const match of paragraphXml.matchAll(/<a:(r|fld|br)\b[^>]*(?:\/>|>[\s\S]*?<\/a:\1>)/gu)) {
+    if (match[1] === "br") {
+      output += "\n";
+      continue;
+    }
+    for (const text of match[0].matchAll(/<a:t\b[^>]*>([\s\S]*?)<\/a:t>/gu)) {
+      output += decodeXml(text[1] ?? "");
+    }
+  }
+  return output;
+}
+
+function shapePlainText(shapeXml: string): string {
+  const body = shapeXml.match(/<p:txBody\b[^>]*>[\s\S]*?<\/p:txBody>/u)?.[0] ?? "";
+  return [...body.matchAll(/<a:p\b[^>]*>[\s\S]*?<\/a:p>/gu)]
+    .map((match) => paragraphText(match[0]))
+    .join("\n")
+    .trim();
+}
+
+function replaceParagraphText(paragraphXml: string, text: string, preserveRunStyle: boolean): string {
+  const properties = paragraphXml.match(/<a:pPr\b[^>]*(?:\/>|>[\s\S]*?<\/a:pPr>)/u)?.[0] ?? "";
+  const endProperties = paragraphXml.match(/<a:endParaRPr\b[^>]*(?:\/>|>[\s\S]*?<\/a:endParaRPr>)/u)?.[0] ?? "";
+  const runProperties = preserveRunStyle
+    ? paragraphXml.match(/<a:rPr\b[^>]*(?:\/>|>[\s\S]*?<\/a:rPr>)/u)?.[0] ?? ""
+    : "";
+  const escaped = escapeXml(text);
+  const preserveSpace = /^\s|\s$/u.test(text) ? ' xml:space="preserve"' : "";
+  return `<a:p>${properties}<a:r>${runProperties}<a:t${preserveSpace}>${escaped}</a:t></a:r>${endProperties}</a:p>`;
+}
+
+function replaceShapeText(shapeXml: string, expectedTextHash: string, newText: string, preserveRunStyle: boolean): string {
+  const txBody = shapeXml.match(/<p:txBody\b[^>]*>[\s\S]*?<\/p:txBody>/u)?.[0];
+  if (!txBody) {
+    throw new Error("The target shape has no writable p:txBody.");
+  }
+  const beforeText = shapePlainText(shapeXml);
+  if (computeTextHash(beforeText) !== expectedTextHash) {
+    throw new Error("SLIDEX_STALE_TEXT_HASH: The shape text changed after planning; rescan before applying replace_text.");
+  }
+  const paragraphs = [...txBody.matchAll(/<a:p\b[^>]*>[\s\S]*?<\/a:p>/gu)].map((match) => match[0]);
+  if (paragraphs.length === 0) {
+    throw new Error("The target shape contains no writable paragraph.");
+  }
+  const replacementLines = newText.replace(/\r\n/gu, "\n").split("\n");
+  const lastTemplate = paragraphs.at(-1)!;
+  const replacements = replacementLines.map((line, index) => replaceParagraphText(
+    paragraphs[index] ?? lastTemplate,
+    line,
+    preserveRunStyle
+  ));
+  const firstParagraph = paragraphs[0]!;
+  const lastParagraph = paragraphs.at(-1)!;
+  const start = txBody.indexOf(firstParagraph);
+  const end = txBody.indexOf(lastParagraph) + lastParagraph.length;
+  const updatedBody = `${txBody.slice(0, start)}${replacements.join("")}${txBody.slice(end)}`;
+  return shapeXml.replace(txBody, updatedBody);
+}
+
+function replaceFontFamily(
+  shapeXml: string,
+  expectedFontFamily: string,
+  newFontFamily: string,
+  scriptSlot: "latin" | "ea" | "cs"
+): string {
+  let replacements = 0;
+  const pattern = new RegExp(`<a:${scriptSlot}\\b([^>]*?)(?:\\/>|>([\\s\\S]*?)<\\/a:${scriptSlot}>)`, "gu");
+  const updated = shapeXml.replace(pattern, (whole, attributes: string, children: string | undefined) => {
+    const typeface = attributes.match(/\btypeface="([^"]*)"/u)?.[1];
+    if (!typeface || decodeXml(typeface).toLowerCase() !== expectedFontFamily.toLowerCase()) {
+      return whole;
+    }
+    replacements += 1;
+    const keptAttributes = attributes
+      .replace(/\s+(?:typeface|panose|pitchFamily|charset)="[^"]*"/giu, "")
+      .trimEnd();
+    const open = `<a:${scriptSlot}${keptAttributes} typeface="${escapeXml(newFontFamily)}"`;
+    return children === undefined ? `${open}/>` : `${open}>${children}</a:${scriptSlot}>`;
+  });
+  if (replacements === 0) {
+    throw new Error(`SLIDEX_STALE_FONT_TARGET: Expected ${expectedFontFamily} in the ${scriptSlot} slot, but it was not found.`);
+  }
+  return updated;
 }
 
 function removeShapeOutline(shapeXml: string): string {
@@ -831,6 +994,22 @@ function patchTopLevelShapeXml(
     if (patch.op === "set_font_family") {
       return setFontFamily(shapeXml, patch.arguments.fontFamily as string);
     }
+    if (patch.op === "replace_font_family") {
+      return replaceFontFamily(
+        shapeXml,
+        patch.arguments.expectedFontFamily as string,
+        patch.arguments.newFontFamily as string,
+        patch.arguments.scriptSlot as "latin" | "ea" | "cs"
+      );
+    }
+    if (patch.op === "replace_text") {
+      return replaceShapeText(
+        shapeXml,
+        patch.arguments.expectedTextHash as string,
+        patch.arguments.newText as string,
+        patch.arguments.preserveRunStyle !== false
+      );
+    }
     if (patch.op === "remove_shape_outline") {
       return removeShapeOutline(shapeXml);
     }
@@ -982,7 +1161,8 @@ export async function applySlidePatchSet(
   const scanOptions: ScanOptions = {
     includeHidden: options.includeHidden,
     profile: options.profile ?? scanQualityProfile(baseScan),
-    safeMargin: options.safeMargin
+    safeMargin: options.safeMargin,
+    configPath: options.configPath ?? (baseScan as Partial<SlidexScanResult>).configPath ?? undefined
   };
   const canvas = baseScan.canvas;
 
@@ -1077,7 +1257,7 @@ export async function applySlidePatchSet(
     validation,
     snapshot: lifecycle.snapshot ?? fallbackSnapshot,
     diff: lifecycle.diff,
-    verificationScan: lifecycle.verificationScan,
+    verificationScan: lifecycle.verificationScan as SlidexScanResult | undefined,
     reason: lifecycle.reason
   };
 }
@@ -1136,7 +1316,10 @@ export async function rollbackSlidePatch(
   await atomicReplace(targetPath, snapshotBytes);
   const verificationScan = await scanPptx(targetPath, {
     ...options,
-    profile: options.profile ?? scanQualityProfile(applied.verificationScan ?? applied as unknown as ScanResult)
+    profile: options.profile ?? scanQualityProfile(applied.verificationScan ?? applied as unknown as ScanResult),
+    configPath: options.configPath
+      ?? (applied.verificationScan as Partial<SlidexScanResult> | undefined)?.configPath
+      ?? undefined
   });
   if (verificationScan.targetHash !== applied.snapshot.hash) {
     return {

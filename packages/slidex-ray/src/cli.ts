@@ -1,13 +1,14 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { diffScanResults, type ScanResult, type XrayPatchSet } from "@ai-in-the-loop/xray-core";
+import { runInitCommand } from "./init.js";
 import {
   applySlidePatchSet,
   defaultSlideSnapshotPath,
   rollbackSlidePatch,
   type SlidePatchApplyResult
 } from "./patch.js";
-import { parseQualityProfile, scanPptx, scanQualityProfile } from "./scanner.js";
+import { assertCompatibleScans, parseQualityProfile, scanPptx } from "./scanner.js";
 import { analyzeRenderedSlides } from "./visual.js";
 
 function flagValue(argumentsList: string[], flag: string): string | undefined {
@@ -18,7 +19,8 @@ function flagValue(argumentsList: string[], flag: string): string | undefined {
 function usage(): string {
   return [
     "Usage:",
-    "  slidex-ray scan <deck.pptx> [--profile presentation|plan|partial] [--json <report.json>] [--fail-on-error]",
+    "  slidex-ray init [--preset default|jp-biz|minimal] [--from <deck.pptx>] [--out <slidex.config.json>] [--force]",
+    "  slidex-ray scan <deck.pptx> [--profile presentation|plan|partial] [--config <slidex.config.json>] [--json <report.json>] [--fail-on-error]",
     "  slidex-ray visual <slide.png...> [--json <report.json>]",
     "  slidex-ray diff <before.json> <after.json> [--fail-on-regressed]",
     "  slidex-ray apply-patch <scan.json> <patch-set.json> [--snapshot <snapshot.pptx>]",
@@ -51,13 +53,33 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (command === "init") {
+    const presetValue = flagValue(argumentsList, "--preset");
+    if (presetValue && !["default", "jp-biz", "minimal"].includes(presetValue)) {
+      throw new Error("init --preset must be default, jp-biz, or minimal.");
+    }
+    if (presetValue && flagValue(argumentsList, "--from")) {
+      throw new Error("init accepts either --preset or --from, not both.");
+    }
+    const result = await runInitCommand({
+      ...(presetValue ? { preset: presetValue as "default" | "jp-biz" | "minimal" } : {}),
+      ...(flagValue(argumentsList, "--from") ? { fromPptx: flagValue(argumentsList, "--from") } : {}),
+      ...(flagValue(argumentsList, "--out") ? { outPath: flagValue(argumentsList, "--out") } : {}),
+      force: argumentsList.includes("--force")
+    });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+
   if (command === "scan") {
     const targetPath = argumentsList[0];
     if (!targetPath) {
       throw new Error("scan requires <deck.pptx>.");
     }
+    const requestedProfile = flagValue(argumentsList, "--profile");
     const result = await scanPptx(targetPath, {
-      profile: parseQualityProfile(flagValue(argumentsList, "--profile"))
+      ...(requestedProfile ? { profile: parseQualityProfile(requestedProfile) } : {}),
+      ...(flagValue(argumentsList, "--config") ? { configPath: flagValue(argumentsList, "--config") } : {})
     });
     const outputPath = flagValue(argumentsList, "--json");
     const payload = `${JSON.stringify(result, null, 2)}\n`;
@@ -99,11 +121,7 @@ async function main(): Promise<void> {
     }
     const baseScan = await readJson<ScanResult>(basePath);
     const targetScan = await readJson<ScanResult>(targetPath);
-    const baseProfile = scanQualityProfile(baseScan);
-    const targetProfile = scanQualityProfile(targetScan);
-    if (baseProfile !== targetProfile) {
-      throw new Error(`Cannot diff scans with different profiles: ${baseProfile} and ${targetProfile}.`);
-    }
+    assertCompatibleScans(baseScan, targetScan);
     const result = diffScanResults(baseScan, targetScan);
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     if (argumentsList.includes("--fail-on-regressed") && result.regressed.length > 0) {

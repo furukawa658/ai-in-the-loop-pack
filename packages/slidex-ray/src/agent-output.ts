@@ -1,4 +1,5 @@
 import type { ArtifactShape, DiffResult, ScanResult, XrayAnomaly, XrayPatch } from "@ai-in-the-loop/xray-core";
+import { computeTextHash } from "./brand.js";
 
 export type Detail = "summary" | "anomalies" | "full";
 
@@ -61,12 +62,16 @@ export function compactScan(
   const shown = sorted.slice(0, options.maxAnomalies);
   const map = options.detail === "anomalies" ? detailedAnomaly : briefAnomaly;
   const profile = (result as ScanResult & { profile?: string }).profile;
+  const configHash = (result as ScanResult & { configHash?: string }).configHash;
+  const configPath = (result as ScanResult & { configPath?: string | null }).configPath;
   const slideCount = result.units.length;
   return {
     scanId: result.scanId,
     targetPath: result.targetPath,
     targetHash: result.targetHash,
     ...(profile ? { profile } : {}),
+    ...(configHash ? { configHash } : {}),
+    ...(configPath ? { configPath } : {}),
     summary: result.summary,
     slides: slideCount,
     ...(result.canvas ? { canvas: result.canvas } : {}),
@@ -104,6 +109,7 @@ function briefShape(shape: ArtifactShape): Record<string, unknown> {
     kind: shape.kind,
     box: shape.box,
     ...(text ? { text } : {}),
+    ...(shape.text ? { textHash: computeTextHash(shape.text) } : {}),
     ...(shape.groupPath?.length ? { groupPath: shape.groupPath } : {}),
     ...(metrics && Object.keys(metrics).length ? { metrics } : {})
   };
@@ -178,7 +184,11 @@ export interface InlinePatch {
 export function buildPatches(scan: ScanResult, inline: InlinePatch[]): XrayPatch[] {
   return inline.map((patch, index) => ({
     id: `patch-${index + 1}`,
-    signature: `${patch.op}:${scan.targetHash}:${patch.unitIndex}:${patch.targetId}`,
+    signature: `${patch.op}:${scan.targetHash}:${patch.unitIndex}:${patch.targetId}${
+      ["replace_text", "replace_font_family"].includes(patch.op)
+        ? `:${JSON.stringify(patch.arguments)}`
+        : ""
+    }`,
     anomalyId: patch.anomalyId ?? "",
     op: patch.op,
     unitIndex: patch.unitIndex,

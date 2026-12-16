@@ -263,7 +263,7 @@ test("rejects unsafe patch contracts without changing the PPTX", async () => {
         code: "UNSUPPORTED_OPERATION",
         set: patchFor(targetPath, scan.targetHash, {
           anomalyId: sourceAnomaly.id,
-          op: "replace_text",
+          op: "unsupported_text_operation",
           unitIndex: sourceUnit.index,
           targetId: sourceShape.id,
           arguments: { text: "Changed" }

@@ -39,6 +39,7 @@ const required = [
   "extension/readme.md",
   "extension/readme.ja.md",
   "extension/changelog.md",
+  "extension/slidex.config.schema.json",
   "extension/license.txt",
   "extension/dist/extension.cjs",
   "extension/dist/mcp.cjs",
@@ -87,5 +88,13 @@ assert.equal(manifest.main, "./dist/extension.cjs");
 assert.ok(
   manifest.contributes.commands.some((command) => command.command === "slidexRay.previewSafeMarginRepair"),
   "Missing safe-margin preview command"
+);
+assert.ok(
+  manifest.contributes.commands.some((command) => command.command === "slidex-ray.initConfig"),
+  "Missing brand config initialization command"
+);
+assert.ok(
+  manifest.contributes.jsonValidation.some((entry) => entry.fileMatch === "slidex.config.json"),
+  "Missing slidex.config.json schema association"
 );
 console.log(JSON.stringify({ vsixPath, entryCount: names.length, version: manifest.version, iconDimensions }, null, 2));

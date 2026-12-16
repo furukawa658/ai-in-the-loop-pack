@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 - 2026-12-16
+
+- Added project brand governance through auto-discovered `slidex.config.json`, schema validation, stable `configHash` metadata, font and CIE76 palette checks, and config-aware diff rejection.
+- Added CJK-aware overflow `textBudget` evidence and unresolved placeholder detection (`SLD-DLV-004`) with profile-specific severity.
+- Added style-preserving `replace_text` and script-aware `replace_font_family` bounded patches with stale hash/font rejection, grouped-shape blocking, rescan, and rollback coverage.
+- Added `slidex init` plus the VS Code `SLIDEX-RAY: Initialize Brand Config (slidex.config.json)` command with built-in presets and approved-deck brand extraction.
+- Expanded the MCP playbook into deterministic and agent-rewrite repair lanes and exposed `textHash` only through affected-shape drill-down.
+
 ## 0.6.0 - 2026-12-11
 
 - Added presentation, plan, and partial quality profiles across CLI, MCP, VS Code settings, scan reports, repair rescans, and diff validation.
