@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/slidex-ray/slidex.config.schema.json",
+  "title": "SLIDEX-RAY brand configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "defaultProfile": { "enum": ["presentation", "plan", "partial"] },
+    "typography": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allowedFontFamilies": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "minBodyFontSizePt": { "type": "number", "minimum": 6, "maximum": 144 },
+        "minTitleFontSizePt": { "type": "number", "minimum": 6, "maximum": 144 },
+        "enforceConsistentFamily": { "type": "boolean" }
+      }
+    },
+    "palette": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allowedHex": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+        },
+        "toleranceDeltaE": { "type": "number", "minimum": 0, "maximum": 100 },
+        "checkShapes": { "type": "boolean" },
+        "checkText": { "type": "boolean" }
+      }
+    },
+    "delivery": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "forbiddenPatterns": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "disallowHiddenSlides": { "type": "boolean" },
+        "enableDefaultPlaceholders": { "type": "boolean" }
+      }
+    }
+  }
+}

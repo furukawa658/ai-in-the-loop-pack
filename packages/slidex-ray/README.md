@@ -52,8 +52,46 @@ The agent receives slide, shape, group, coordinate, text-metric, and anomaly evi
 - Detect text overflow, overlap, safe margins, group overflow, font inheritance/serif/size, misalignment, gaps, decorative effects, real-table defects, pseudo-tables, chart semantics, delivery-readiness issues, and cross-slide consistency drift.
 - Scan locally rendered PNG files for dominant-color distribution, palette contrast, and red/green color-distinction risk through `slidex_scan_visual` or the `visual` CLI command.
 - Plan bounded font-family, outline/effect, table border/alignment, and chart axis/gridline/border repairs in addition to existing geometry and autofit operations.
+- Enforce opt-in project brand rules from `slidex.config.json`, including allowed fonts, brand colors, minimum font sizes, forbidden text patterns, and hidden-slide delivery policy.
+- Emit CJK-aware `textBudget` targets for overflow and detect unresolved TBD/TODO/template/dummy markers.
+- Route safe fixes through `replace_font_family` and agent-reviewed text rewrites through hash-guarded, style-preserving `replace_text`.
 - Reject stale hashes, out-of-bounds patches, group/table/chart target mismatches, unsupported findings, and operation/anomaly mismatches.
-- Rescan, diff resolved/persisted/regressed findings, and roll back an exact snapshot after a regression.
+- Rescan, reject profile or `configHash` drift, compare resolved/persisted/regressed findings, and roll back an exact snapshot after a regression.
+
+## Brand Governance and Two-Lane Repair
+
+Place `slidex.config.json` in the deck's directory or a parent directory, or pass `--config` / `configPath`. Every scan records the resolved path and a stable `configHash`; diffs with a different profile or config hash are rejected.
+
+Create the file from a preset or an approved master deck:
+
+```powershell
+node dist/cli.cjs init --preset jp-biz
+node dist/cli.cjs init --from ./approved-master.pptx
+```
+
+The VS Code command **SLIDEX-RAY: Initialize Brand Config (slidex.config.json)** provides the same workflow.
+
+```json
+{
+  "version": 1,
+  "defaultProfile": "presentation",
+  "typography": {
+    "allowedFontFamilies": ["Segoe UI", "Yu Gothic UI"],
+    "minBodyFontSizePt": 11,
+    "minTitleFontSizePt": 20
+  },
+  "palette": {
+    "allowedHex": ["#0F172A", "#2563EB", "#F8FAFC"],
+    "toleranceDeltaE": 3
+  },
+  "delivery": {
+    "enableDefaultPlaceholders": true,
+    "forbiddenPatterns": ["DRAFT", "CONFIDENTIAL_WIP"]
+  }
+}
+```
+
+Lane A is deterministic: `slidex_plan_patch` maps brand-font violations to allowed script-specific fonts, then `slidex_apply_patch` applies the patch with stale-font checks. Lane B is agent-authored: overflow and unresolved-marker findings provide a bounded target, and `slidex_get_shapes` provides `textHash`; the agent rewrites the text, then applies `replace_text` with `expectedTextHash`. Grouped shapes remain blocked.
 
 ## Agent Inputs and Outputs
 
@@ -68,7 +106,8 @@ The agent receives slide, shape, group, coordinate, text-metric, and anomaly evi
 AI-operated automation can invoke the packaged CLI from a build or extension directory. Use the machine-readable JSON output as input to the same scan, correction, rescan, and diff loop.
 
 ```powershell
-node dist/cli.cjs scan <target.pptx> --profile presentation
+node dist/cli.cjs init --preset default
+node dist/cli.cjs scan <target.pptx> --profile presentation --config slidex.config.json
 node dist/cli.cjs visual <slide-1.png> <slide-2.png> --json visual-report.json
 node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
 ```

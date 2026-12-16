@@ -22,7 +22,7 @@ import {
   type SafeMargin,
   type SlidePatchApplyResult
 } from "./patch.js";
-import { parseQualityProfile, scanPptx, scanQualityProfile } from "./scanner.js";
+import { assertCompatibleScans, parseQualityProfile, scanPptx, scanQualityProfile } from "./scanner.js";
 import { analyzeRenderedSlides } from "./visual.js";
 
 
@@ -30,10 +30,11 @@ const DEFAULT_MARGIN: SafeMargin = { left: 0.05, right: 0.05, top: 0.06, bottom:
 const DEFAULT_MAX_ANOMALIES = 30;
 
 const INSTRUCTIONS = [
-  "PPTX quality checker. Loop: slidex_scan -> (slidex_get_shapes) -> slidex_plan_patch or slidex_apply_patch -> read verification -> stop. Use slidex_scan_visual separately for local rendered PNG analysis.",
-  "Responses are compact by default; every scan is saved to reportPath and later tools take that path, so never paste reports back.",
-  "Use detail=anomalies for evidence, detail=full only when the whole shape tree is needed.",
-  "Stop and report when verification shows regressed findings, a rollback, or an unsupported finding."
+  "SLIDEX-RAY v0.7.0. Core loop: slidex_scan -> inspect findings -> deterministic slidex_plan_patch or agent rewrite -> slidex_apply_patch -> rescan and slidex_diff_scans.",
+  "Never paste full report JSON; pass reportPath between tools and request only anomalous shapes.",
+  "slidex_scan auto-discovers slidex.config.json and records configPath/configHash. Never diff reports with mismatched profile or configHash.",
+  "Repair lane A handles patchable findings such as geometry and FONT_FAMILY_NOT_ALLOWED through replace_font_family. Repair lane B handles agent-rewrite-required findings: read textBudget and textHash, rewrite concisely, and apply replace_text with expectedTextHash.",
+  "Stop on stale hashes, grouped shapes, table/chart structural ambiguity, semantic uncertainty, regressions, or rollback."
 ].join(" ");
 
 interface JsonRpcRequest {
@@ -86,7 +87,7 @@ const PATCH_PROPERTIES = {
   patchSetPath: { type: "string", description: "Patch set file, e.g. from slidex_plan_patch. Omit when passing patches." },
   patches: {
     type: "array",
-    description: "Inline patches. Ops: move_shape, resize_shape, move_group_child, resize_group_child, set_text_autofit, shrink_font_size.",
+    description: "Inline bounded patches, including replace_text and replace_font_family. Semantic rewrites still require agent review.",
     items: {
       type: "object",
       required: ["op", "unitIndex", "targetId", "arguments"],
@@ -116,6 +117,7 @@ function toolDefinitions(): unknown[] {
           profile: PROFILE_PROPERTY,
           detail: DETAIL_PROPERTY,
           maxAnomalies: { type: "number", default: DEFAULT_MAX_ANOMALIES, minimum: 1, maximum: 500 },
+          configPath: { type: "string", description: "Explicit slidex.config.json. Omit to search parent directories." },
           reportPath: { type: "string", description: "Where to save the full report. Default: .slidex/ next to the deck." }
         }
       }
@@ -128,6 +130,7 @@ function toolDefinitions(): unknown[] {
         properties: {
           workspaceRoot: { type: "string" },
           profile: PROFILE_PROPERTY,
+          configPath: { type: "string", description: "Explicit shared config for every scanned PPTX; omit for per-file parent discovery." },
           maxFiles: { type: "number", default: 20, minimum: 1, maximum: 100 }
         }
       }
@@ -241,9 +244,14 @@ async function scanAndSave(
   filePath: string,
   includeHidden: boolean,
   profile: string | undefined,
-  reportPath?: string
+  reportPath?: string,
+  configPath?: string
 ): Promise<{ scan: ScanResult; reportPath: string }> {
-  const scan = await scanPptx(filePath, { includeHidden, profile: parseQualityProfile(profile) });
+  const scan = await scanPptx(filePath, {
+    includeHidden,
+    ...(profile ? { profile: parseQualityProfile(profile) } : {}),
+    ...(configPath ? { configPath } : {})
+  });
   return { scan, reportPath: await writeJson(reportPath ?? defaultReportPath(scan), scan) };
 }
 
@@ -340,7 +348,8 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
       filePath,
       argumentsValue.includeHidden !== false,
       argumentsValue.profile === undefined ? undefined : String(argumentsValue.profile),
-      argumentsValue.reportPath ? String(argumentsValue.reportPath) : undefined
+      argumentsValue.reportPath ? String(argumentsValue.reportPath) : undefined,
+      argumentsValue.configPath ? String(argumentsValue.configPath) : undefined
     );
     return compactScan(scan, {
       detail: parseDetail(argumentsValue.detail),
@@ -376,12 +385,13 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
 
   if (name === "slidex_scan_workspace") {
     const workspaceRoot = path.resolve(String(argumentsValue.workspaceRoot ?? process.env.SLIDEX_WORKSPACE_ROOT ?? process.cwd()));
-    const profile = parseQualityProfile(argumentsValue.profile);
+    const profile = argumentsValue.profile === undefined ? undefined : String(argumentsValue.profile);
+    const configPath = argumentsValue.configPath ? String(argumentsValue.configPath) : undefined;
     const maxFiles = typeof argumentsValue.maxFiles === "number" ? Math.max(1, Math.min(100, argumentsValue.maxFiles)) : 20;
     const files = await listPptxFiles(workspaceRoot);
     const results: unknown[] = [];
     for (const file of files.slice(0, maxFiles)) {
-      const { scan, reportPath } = await scanAndSave(file, true, profile);
+      const { scan, reportPath } = await scanAndSave(file, true, profile, undefined, configPath);
       results.push({
         file: scan.targetPath,
         profile: scanQualityProfile(scan),
@@ -406,11 +416,7 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
     }
     const baseScan = await readJson<ScanResult>(baseReportPath);
     const targetScan = await readJson<ScanResult>(targetReportPath);
-    const baseProfile = scanQualityProfile(baseScan);
-    const targetProfile = scanQualityProfile(targetScan);
-    if (baseProfile !== targetProfile) {
-      throw new Error(`Cannot diff scans with different profiles: ${baseProfile} and ${targetProfile}.`);
-    }
+    assertCompatibleScans(baseScan, targetScan);
     return compactDiff(diffScanResults(baseScan, targetScan));
   }
 
@@ -464,7 +470,7 @@ input.on("line", async (line: string) => {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "slidex-ray", version: "0.6.0" },
+          serverInfo: { name: "slidex-ray", version: "0.7.0" },
           instructions: INSTRUCTIONS
         }
       });

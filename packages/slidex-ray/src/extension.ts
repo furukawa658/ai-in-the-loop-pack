@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import path from "node:path";
 import { renderScanMarkdown, type ScanResult, type XrayAnomaly } from "@ai-in-the-loop/xray-core";
 import { runSafeMarginRepair, type RepairWorkflowResult } from "./extension-repair.js";
+import { runInitCommand } from "./init.js";
 import { applySlidePatchSet, defaultSlideSnapshotPath } from "./patch.js";
 import { parseQualityProfile, scanPptx } from "./scanner.js";
 
@@ -61,8 +62,17 @@ async function selectActivePptx(): Promise<vscode.Uri | undefined> {
   return selected?.[0];
 }
 
+function explicitProfile(uri: vscode.Uri): string | undefined {
+  const inspected = vscode.workspace.getConfiguration("slidexRay", uri).inspect<string>("profile");
+  return inspected?.workspaceFolderValue
+    ?? inspected?.workspaceValue
+    ?? inspected?.globalValue
+    ?? undefined;
+}
+
 async function scanUri(uri: vscode.Uri, silent = false): Promise<ScanResult | undefined> {
   try {
+    const configuredProfile = explicitProfile(uri);
     const result = await vscode.window.withProgress({
       location: vscode.ProgressLocation.Notification,
       title: `SLIDEX-RAY: ${path.basename(uri.fsPath)}`,
@@ -70,7 +80,7 @@ async function scanUri(uri: vscode.Uri, silent = false): Promise<ScanResult | un
     }, () => scanPptx(uri.fsPath, {
       safeMargin: safeMargin(),
       includeHidden: true,
-      profile: parseQualityProfile(vscode.workspace.getConfiguration("slidexRay", uri).get<string>("profile")),
+      ...(configuredProfile ? { profile: parseQualityProfile(configuredProfile) } : {}),
       nativeWasmPath
     }));
     updateDiagnostics(uri, result);
@@ -154,6 +164,89 @@ async function previewSafeMarginRepair(uri: vscode.Uri, requestedAnomalyId?: str
   showRepairNotification(result);
 }
 
+async function initBrandConfig(resourceUri?: vscode.Uri): Promise<void> {
+  let targetFolder = resourceUri;
+  if (targetFolder) {
+    const stat = await vscode.workspace.fs.stat(targetFolder);
+    if (stat.type !== vscode.FileType.Directory) {
+      targetFolder = vscode.Uri.file(path.dirname(targetFolder.fsPath));
+    }
+  }
+  if (!targetFolder) {
+    const folders = vscode.workspace.workspaceFolders;
+    if (!folders?.length) {
+      void vscode.window.showWarningMessage("Open a workspace before initializing slidex.config.json.");
+      return;
+    }
+    targetFolder = folders.length === 1
+      ? folders[0]!.uri
+      : await vscode.window.showWorkspaceFolderPick({ placeHolder: "Select the target workspace folder" }).then((folder) => folder?.uri);
+  }
+  if (!targetFolder) {
+    return;
+  }
+
+  const selected = await vscode.window.showQuickPick([
+    { label: "Japanese Business (jp-biz)", detail: "Yu Gothic UI / Meiryo UI, 12pt body, Japanese draft markers", value: "jp-biz" },
+    { label: "Standard Presentation (default)", detail: "General business and mixed-language decks", value: "default" },
+    { label: "Minimal Delivery Guard (minimal)", detail: "Placeholder and hidden-slide checks only", value: "minimal" },
+    { label: "Extract from Approved Master Deck (.pptx)", detail: "Detect font families, colors, and minimum font sizes", value: "from-pptx" }
+  ], {
+    title: "SLIDEX-RAY: Initialize Brand Configuration",
+    placeHolder: "Choose a preset or extract rules from an approved PPTX"
+  });
+  if (!selected) {
+    return;
+  }
+
+  const outputPath = path.join(targetFolder.fsPath, "slidex.config.json");
+  let force = false;
+  try {
+    await vscode.workspace.fs.stat(vscode.Uri.file(outputPath));
+    const overwrite = await vscode.window.showWarningMessage(
+      `slidex.config.json already exists in ${targetFolder.fsPath}. Overwrite it?`,
+      { modal: true },
+      "Overwrite"
+    );
+    if (overwrite !== "Overwrite") {
+      return;
+    }
+    force = true;
+  } catch (error: unknown) {
+    if (!((error as { code?: string }).code === "FileNotFound" || (error as { name?: string }).name === "FileNotFound")) {
+      throw error;
+    }
+  }
+
+  let fromPptx: string | undefined;
+  if (selected.value === "from-pptx") {
+    const files = await vscode.window.showOpenDialog({
+      title: "Select Approved Master PowerPoint Deck",
+      defaultUri: targetFolder,
+      filters: { PowerPoint: ["pptx"] },
+      canSelectMany: false
+    });
+    fromPptx = files?.[0]?.fsPath;
+    if (!fromPptx) {
+      return;
+    }
+  }
+  const result = await vscode.window.withProgress({
+    location: vscode.ProgressLocation.Notification,
+    title: "SLIDEX-RAY: Generating slidex.config.json",
+    cancellable: false
+  }, async () => runInitCommand({
+    ...(selected.value !== "from-pptx"
+      ? { preset: selected.value as "default" | "jp-biz" | "minimal" }
+      : { fromPptx }),
+    outPath: outputPath,
+    force
+  }));
+  const document = await vscode.workspace.openTextDocument(vscode.Uri.file(result.writtenPath));
+  await vscode.window.showTextDocument(document, { preview: false });
+  void vscode.window.showInformationMessage(`SLIDEX-RAY created slidex.config.json (${result.source}).`);
+}
+
 async function scanWorkspace(): Promise<void> {
   if (!vscode.workspace.workspaceFolders?.length) {
     void vscode.window.showWarningMessage("Open a workspace before scanning PPTX files.");
@@ -183,6 +276,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   }));
   context.subscriptions.push(vscode.commands.registerCommand("slidexRay.scanWorkspace", scanWorkspace));
+  context.subscriptions.push(vscode.commands.registerCommand("slidex-ray.initConfig", initBrandConfig));
   context.subscriptions.push(vscode.commands.registerCommand("slidexRay.previewSafeMarginRepair", async (
     uriValue?: vscode.Uri,
     anomalyId?: string
