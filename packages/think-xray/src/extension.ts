@@ -44,7 +44,7 @@ function updateStatus(status: vscode.StatusBarItem, result?: ThinkScanResult): v
     STUCK: "warning"
   };
   const count = result.anomalies.length;
-  status.text = `$(${icon[result.cognitiveStatus]}) THINK: ${result.cognitiveStatus}${count ? ` (${count})` : ""}`;
+  status.text = `$(${icon[result.cognitiveStatus]})${count ? ` ${count}` : ""}`;
   status.tooltip = `THINK-X-RAY: ${result.cognitiveStatus}; ${count} metacognitive diagnostic${count === 1 ? "" : "s"}`;
   status.backgroundColor = result.cognitiveStatus === "LOOPING" || result.cognitiveStatus === "STUCK"
     ? new vscode.ThemeColor("statusBarItem.errorBackground")
