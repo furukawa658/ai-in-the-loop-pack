@@ -19,7 +19,8 @@ const products = [
   { directory: "blazor-xray", id: "ShunsukeF.blazor-xray", mcp: "blazor-xray.local" },
   { directory: "rust-xray", id: "ShunsukeF.rust-xray", mcp: "rust-xray.local" },
   { directory: "python-xray", id: "ShunsukeF.python-xray", mcp: "python-xray.local" },
-  { directory: "openapi-xray", id: "ShunsukeF.openapi-xray", mcp: "openapi-xray.local" }
+  { directory: "openapi-xray", id: "ShunsukeF.openapi-xray", mcp: "openapi-xray.local" },
+  { directory: "think-xray", id: "ShunsukeF.think-xray", mcp: "think-xray.local" }
 ];
 
 const productVersions = new Map();
@@ -108,7 +109,7 @@ assert.match(slidePatchSource, /runPatchLifecycle/, "SLIDEX-RAY shared lifecycle
 
 const packRoot = path.join(root, "packages", "extension-pack");
 const pack = JSON.parse(await readFile(path.join(packRoot, "package.json"), "utf8"));
-assert.equal(pack.version, "0.15.0", "Pack version");
+assert.equal(pack.version, "0.15.1", "Pack version");
 assert.deepEqual(pack.extensionPack, [...products.map((product) => product.id), "ShunsukeF.ui-xray", "ShunsukeF.zod-xray", "ShunsukeF.mock-xray", "ShunsukeF.chaos-forge"], "Pack install graph");
 assert.equal(new Set(pack.extensionPack).size, pack.extensionPack.length, "Pack member duplicates");
 assert.ok(existsSync(path.join(packRoot, "test", "package-content.mjs")), "Pack package-content test");

@@ -27,13 +27,13 @@ AIエージェントが生成したプレゼンテーション、表計算、文
 
 ## AI向けである理由
 
-Packは、対象作業に合うscanner、generator、verifier、決定論的fault injectorをAIエージェントが選べるよう、18の専門拡張をまとめてインストールする。
+Packは、対象作業に合うscanner、generator、verifier、決定論的fault injectorをAIエージェントが選べるよう、19の専門拡張をまとめてインストールする。
 
 DOC-X-RAYとDIAGRAM-X-RAYは、安定したMermaid target ID、content hash、source範囲、heading contextを共有する。AIエージェントは完全に同じblockへ対応する文書指摘と図指摘を相関し、自動修正とAI・人間のreviewを区別できる。
 
 ## AIエージェント向け機能
 
-- 18の専門local MCP serverを1回のMarketplace installで導入する。
+- 19の専門local MCP serverを1回のMarketplace installで導入する。
 - DOC-X-RAYの文書evidenceとDIAGRAM-X-RAYのMermaid evidenceを共有block identityで相関する。
 - 手動設定なしで対象format別のserverをAIエージェントへ選択させる。
 - report契約、review disposition、diff分類、限定修正方針は各製品の責務へ分離する。
@@ -57,6 +57,7 @@ DOC-X-RAYとDIAGRAM-X-RAYは、安定したMermaid target ID、content hash、so
 | [RUST-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | [![RUST-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.rust-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | [![RUST-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.rust-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | Rust AST診断とsource・Cargo.tomlの限定修正 |
 | [PYTHON-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | [![PYTHON-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.python-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | [![PYTHON-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.python-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | Python project map、symbol impact、AI向けscan、coding agent用の限定self-healing |
 | [OPENAPI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | [![OPENAPI-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.openapi-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | [![OPENAPI-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.openapi-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | OpenAPI 3.1 scan、限定修正、分割reference、契約drift、runtime probe、context slicing |
+| [THINK-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.think-xray) | [![THINK-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.think-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.think-xray) | [![THINK-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.think-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.think-xray) | AIの推論ループ、編集履歴、仮説、scope drift、checkpointを診断する |
 | [UI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | [![UI-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.ui-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | [![UI-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ui-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | Windows UI Automation・CDP browserのscan、action、diff |
 | [ZOD-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | [![ZOD-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.zod-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | [![ZOD-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.zod-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | TypeScript Zod schemaのscan、安全なrepair preview、strict LLM JSON Schema、確定的fuzz入力、依存slice |
 | [ChaosForge](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chaos-forge) | [![ChaosForge version](https://vsmarketplacebadges.dev/version/ShunsukeF.chaos-forge.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chaos-forge) | [![ChaosForge installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.chaos-forge.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chaos-forge) | CLI、MCP、VS Codeからloopback HTTP/TCP/stream/state/protocol/resourceへ再現可能なfaultを注入する |

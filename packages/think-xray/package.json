@@ -1,0 +1,140 @@
+{
+  "name": "think-xray",
+  "displayName": "THINK-X-RAY: Metacognitive Guardrails for AI Agents",
+  "description": "Local metacognitive diagnostics for AI coding agents: detect edit loops, repeated failures, scope drift, blind edits, context amnesia, and premature abstraction.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack/tree/main/packages/think-xray#readme",
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": ["AI", "Linters", "Other"],
+  "keywords": ["ai-agent", "mcp", "copilot", "metacognition", "reasoning", "scope-drift", "debugging", "ai-in-the-loop"],
+  "icon": "media/think-x-ray.jpg",
+  "main": "./dist/extension.cjs",
+  "bin": {
+    "think-xray": "./dist/cli.cjs"
+  },
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": ["onStartupFinished", "onMcpServerDefinitionProvider:think-xray.local"],
+  "contributes": {
+    "commands": [
+      {
+        "command": "thinkXray.scan",
+        "title": "THINK-X-RAY: Scan Cognitive Trace"
+      },
+      {
+        "command": "thinkXray.checkpoint",
+        "title": "THINK-X-RAY: Insert Recovery Checkpoint"
+      },
+      {
+        "command": "thinkXray.copyAiReport",
+        "title": "THINK-X-RAY: Copy AI Report"
+      },
+      {
+        "command": "thinkXray.copyMcpConfig",
+        "title": "THINK-X-RAY: Copy MCP Configuration"
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "think-xray.local",
+        "label": "THINK-X-RAY local metacognitive analyzer"
+      }
+    ],
+    "languageModelTools": [
+      {
+        "name": "thinkx_anchor",
+        "tags": ["ai-agent", "metacognition", "mcp"],
+        "toolReferenceName": "thinkx_anchor",
+        "displayName": "THINK-X-RAY: Anchor Task",
+        "modelDescription": "Lock the task goal, kind, allowed paths, and invariants before editing.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "required": ["goal", "taskKind", "allowedPaths"], "properties": { "goal": { "type": "string" }, "taskKind": { "type": "string", "enum": ["fix", "feature", "refactor", "docs", "chore"] }, "allowedPaths": { "type": "array", "items": { "type": "string" } }, "invariants": { "type": "array", "items": { "type": "string" } } } }
+      },
+      {
+        "name": "thinkx_hypothesize",
+        "tags": ["ai-agent", "metacognition", "mcp"],
+        "toolReferenceName": "thinkx_hypothesize",
+        "displayName": "THINK-X-RAY: Register Hypothesis",
+        "modelDescription": "Register a falsifiable hypothesis, verification plan, and fallback before a bug fix.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "required": ["statement", "verificationPlan", "fallbackPlan"], "properties": { "statement": { "type": "string" }, "verificationPlan": { "type": "string" }, "fallbackPlan": { "type": "string" } } }
+      },
+      {
+        "name": "thinkx_record_event",
+        "tags": ["ai-agent", "metacognition", "mcp"],
+        "toolReferenceName": "thinkx_record_event",
+        "displayName": "THINK-X-RAY: Record Trace Event",
+        "modelDescription": "Record an edit or execution event into the local cognitive trace ledger and return a fresh scan.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "required": ["eventType"], "properties": { "eventType": { "type": "string", "enum": ["edit", "execution"] }, "filePath": { "type": "string" }, "lineStart": { "type": "number" }, "lineEnd": { "type": "number" }, "contentSnippet": { "type": "string" }, "hadPriorRead": { "type": "boolean" }, "isNewFile": { "type": "boolean" }, "command": { "type": "string" }, "exitCode": { "type": "number" }, "errorOutput": { "type": "string" } } }
+      },
+      {
+        "name": "thinkx_scan",
+        "tags": ["ai-agent", "metacognition", "mcp"],
+        "toolReferenceName": "thinkx_scan",
+        "displayName": "THINK-X-RAY: Scan Cognitive Trace",
+        "modelDescription": "Scan recent edits, executions, hypotheses, and the task anchor for THINK-001 through THINK-006.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "properties": {} }
+      },
+      {
+        "name": "thinkx_checkpoint",
+        "tags": ["ai-agent", "metacognition", "mcp"],
+        "toolReferenceName": "thinkx_checkpoint",
+        "displayName": "THINK-X-RAY: Record Checkpoint",
+        "modelDescription": "Persist verified progress, rejected hypotheses, and remaining risks, then reset the edit-step counter.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "required": ["progressSummary"], "properties": { "progressSummary": { "type": "string" }, "rejectedHypotheses": { "type": "array", "items": { "type": "string" } }, "remainingRisks": { "type": "array", "items": { "type": "string" } } } }
+      }
+    ],
+    "configuration": {
+      "title": "THINK-X-RAY",
+      "properties": {
+        "thinkXray.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Enable THINK-X-RAY diagnostics and cognitive trace capture."
+        },
+        "thinkXray.autoCapture": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Record file saves and terminal shell executions into the local .xray SQLite ledger."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && node --test dist-ts/test/*.test.js && npm run build && node test/transport.mjs",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@ai-in-the-loop/xray-core": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
+}
