@@ -47,7 +47,10 @@ export function activate(context: vscode.ExtensionContext): void {
   const updateStatus = (): void => {
     const config = vscode.workspace.getConfiguration("chaosForge");
     const target = config.get<string>("targetUrl", "").trim();
-    status.text = server ? `$(flame) ChaosForge :${config.get<number>("port", 4020)} [${target ? `Proxy -> ${target}` : "Mock"} | ${profile}]` : "$(circle-slash) ChaosForge: Off";
+    status.text = server ? "$(flame)" : "$(circle-slash)";
+    status.tooltip = server
+      ? `ChaosForge: Running on port ${config.get<number>("port", 4020)}; ${target ? `proxy target ${target}` : "standalone mock"}; profile ${profile}`
+      : "ChaosForge: Off";
     status.backgroundColor = server ? new vscode.ThemeColor("statusBarItem.warningBackground") : undefined;
     status.show();
   };
