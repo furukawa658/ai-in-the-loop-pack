@@ -12,7 +12,7 @@ interface JsonRpcRequest {
   params?: Record<string, unknown>;
 }
 
-const TOOL_VERSION = "0.1.1";
+const TOOL_VERSION = "0.1.2";
 
 export function startMcpStdioServer(): void {
   let activeServer: ChaosForgeServer | undefined;
