@@ -99,6 +99,7 @@ packages/
   mock-xray/       # deterministic fixtures and test-data chaos
   chaos-forge/     # deterministic HTTP/TCP/state fault injection
   extension-pack/  # Marketplace bundle for all nineteen extensions
+  agent-guard-pack/  # Marketplace bundle that stops repeated AI agent failures (THINK-X-RAY, ContextTrim, Shintoghi, Hyogi)
 ```
 
 ## Development

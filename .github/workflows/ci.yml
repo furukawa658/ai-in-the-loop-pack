@@ -168,6 +168,13 @@ jobs:
         run: |
           VSIX_FILE=$(find packages/extension-pack -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/extension-pack/test/package-content.mjs "$VSIX_FILE"
+      - name: Package AGENT GUARD PACK
+        run: npm run package --workspace agent-guard-pack
+      - name: Verify AGENT GUARD PACK VSIX contents
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/agent-guard-pack -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/agent-guard-pack/test/package-content.mjs "$VSIX_FILE"
       - uses: actions/upload-artifact@v4
         with:
           name: xray-vsix-${{ matrix.os }}
@@ -191,4 +198,5 @@ jobs:
             packages/think-xray/*.vsix
             packages/ui-xray/*.vsix
             packages/extension-pack/*.vsix
+            packages/agent-guard-pack/*.vsix
           if-no-files-found: error

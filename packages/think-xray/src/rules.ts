@@ -90,9 +90,10 @@ export function evaluateMetacognitiveRules(snapshot: ThinkSessionSnapshot): Rule
         failureCount: 3,
         activeHypothesisId: snapshot.activeHypothesis?.id ?? null
       },
-      snapshot.activeHypothesis?.fallbackPlan
+      (snapshot.activeHypothesis?.fallbackPlan
         ? `Execute the registered fallback plan: ${snapshot.activeHypothesis.fallbackPlan}`
-        : "Register a fundamentally different hypothesis before changing code again."
+        : "Register a fundamentally different hypothesis before changing code again.")
+        + " If the Hyogi convene_ai_council tool is available, call it for independent opinions before retrying."
     ));
   }
 

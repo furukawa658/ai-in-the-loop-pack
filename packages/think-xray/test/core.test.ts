@@ -62,6 +62,7 @@ test("THINK-002 detects three normalized identical failures", async (t) => {
   assert.equal(result.cognitiveStatus, "STUCK");
   const finding = result.anomalies.find((item) => item.code === "THINK-002");
   assert.match(finding?.remediationHint ?? "", /Inspect raw tokens/);
+  assert.match(finding?.remediationHint ?? "", /convene_ai_council/);
 });
 
 test("THINK-003 detects three consecutive out-of-scope edits", async (t) => {
