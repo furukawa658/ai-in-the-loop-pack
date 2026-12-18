@@ -17,6 +17,19 @@ AGENT GUARD PACK installs four extensions that stop AI coding agents from repeat
 
 The extensions do not depend on each other. Each one works alone, and the handoff is plain text in the finding or block message.
 
+## Task scope
+
+ContextTrim's `contexttrim_task` and THINK-X-RAY's `thinkx_anchor` both take a goal and allowed paths, but they work differently.
+
+- `contexttrim_task` lives for the session. It adds the goal and acceptance criteria to tool results and warns immediately when an operation touches a path outside the allowed paths.
+- `thinkx_anchor` is stored in `.xray/think-xray.sqlite`. It also takes a task kind and invariants, and uses the edit history to detect scope drift and premature structure afterwards.
+
+When both are installed, give both the same goal and allowed paths at the start of a task.
+
+## Instruction files
+
+Hyogi's `hyogi.initRules` and ContextTrim's `inazumaPwsh.setupAgentInstructions` both write to `.github/copilot-instructions.md`. Each one adds or updates only its own marker-delimited block, so running both does not overwrite the other.
+
 ## License
 
 Apache-2.0

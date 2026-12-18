@@ -17,6 +17,19 @@ AGENT GUARD PACKは、AIコーディングエージェントが同じ失敗を�
 
 各拡張機能は互いに依存せず、単独でも動く。連携は検出結果や遮断メッセージの文面による案内だけで行う。
 
+## 作業範囲の指定
+
+ContextTrimの `contexttrim_task` とTHINK-X-RAYの `thinkx_anchor` は、どちらも目的と許可パスを受け取るが、使い方が異なる。
+
+- `contexttrim_task` はセッション中だけ保持し、ツール結果に目的と受入条件を添えて、許可パス外の操作をその場で警告する。
+- `thinkx_anchor` は `.xray/think-xray.sqlite` に保存し、作業種別や不変条件も使って、編集履歴から範囲の逸脱や過剰な構造追加を後から検出する。
+
+両方を入れている場合は、作業の開始時に同じ目的と許可パスを両方へ渡す。
+
+## 指示ファイルの設定
+
+Hyogiの `hyogi.initRules` とContextTrimの `inazumaPwsh.setupAgentInstructions` は、どちらも `.github/copilot-instructions.md` に書き込む。それぞれ別のマーカーで囲んだ範囲だけを追加・更新するため、両方を実行しても互いの記述を上書きしない。
+
 ## ライセンス
 
 Apache-2.0
