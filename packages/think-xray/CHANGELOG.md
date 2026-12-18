@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- THINK-002 remediation hints now suggest calling Hyogi `convene_ai_council` for independent opinions when it is available.
+
 ## 0.1.0
 
 - Add deterministic THINK-001 through THINK-006 metacognitive diagnostics.

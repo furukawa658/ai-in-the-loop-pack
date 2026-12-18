@@ -101,6 +101,7 @@ packages/
   mock-xray/       # 確定的fixtureとtest-data chaos
   chaos-forge/     # 確定的HTTP/TCP/state fault injection
   extension-pack/  # 19拡張をまとめるMarketplace Pack
+  agent-guard-pack/  # AIエージェントの失敗の繰り返しを止める4拡張のPack（THINK-X-RAY、ContextTrim、Shintoghi、Hyogi）
 ```
 
 ## 開発コマンド

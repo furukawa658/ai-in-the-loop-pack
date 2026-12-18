@@ -32,7 +32,8 @@
     "package:openapi-xray": "npm run package --workspace openapi-xray",
     "package:think-xray": "npm run package --workspace think-xray",
     "package:ui-xray": "npm run package --workspace ui-xray",
-    "package:extension-pack": "npm run package --workspace ai-in-the-loop-pack"
+    "package:extension-pack": "npm run package --workspace ai-in-the-loop-pack",
+    "package:agent-guard-pack": "npm run package --workspace agent-guard-pack"
   }
 }
 
