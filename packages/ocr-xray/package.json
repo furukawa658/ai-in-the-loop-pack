@@ -19,7 +19,7 @@
   },
   "categories": ["AI", "Testing", "Linters"],
   "keywords": ["ocr", "scanned-pdf", "screenshot", "mcp", "copilot", "ai-agent", "glossary", "table", "pii", "xray"],
-  "icon": "media/ocr-xray.png",
+  "icon": "media/ocr-xray.jpg",
   "main": "./dist/extension.cjs",
   "bin": {
     "ocr-xray": "./dist/cli.cjs"
