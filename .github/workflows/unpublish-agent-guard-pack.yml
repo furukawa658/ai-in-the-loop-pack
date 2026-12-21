@@ -1,0 +1,39 @@
+name: Unpublish AGENT GUARD PACK
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type ShunsukeF.agent-guard-pack to confirm deletion of all published versions
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marketplace-agent-guard-pack-unpublish
+  cancel-in-progress: false
+
+jobs:
+  unpublish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Confirm extension ID
+        shell: bash
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          if [ "$CONFIRMATION" != "ShunsukeF.agent-guard-pack" ]; then
+            echo "Confirmation did not match ShunsukeF.agent-guard-pack"
+            exit 1
+          fi
+      - name: Unpublish AGENT GUARD PACK
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: npx --yes @vscode/vsce@3.6.0 unpublish ShunsukeF.agent-guard-pack --force --pat "$VSCE_PAT"
