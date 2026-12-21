@@ -4,7 +4,9 @@ import readline from "node:readline";
 import { diffScanResults, type ScanResult } from "@ai-in-the-loop/xray-core";
 import { mapSheet } from "./mapper.js";
 import { patchSheet } from "./patcher.js";
+import { planRepairs } from "./planner.js";
 import { scanSheet } from "./scanner.js";
+import { traceSheet, type SheetTraceDirection } from "./tracer.js";
 
 interface JsonRpcRequest {
   jsonrpc: "2.0";
@@ -88,6 +90,35 @@ function tools(): unknown[] {
       }
     },
     {
+      name: "sheetx_trace",
+      description: "Trace bounded precedent and dependent cell relationships across worksheets, including named ranges and cycles.",
+      inputSchema: {
+        type: "object",
+        required: ["filePath", "sheet", "address"],
+        properties: {
+          filePath: { type: "string" },
+          sheet: { type: "string" },
+          address: { type: "string" },
+          direction: { type: "string", enum: ["precedents", "dependents", "both"], default: "both" },
+          includeHidden: { type: "boolean", default: true },
+          maxDepth: { type: "number", default: 5, minimum: 0, maximum: 100 },
+          maxNodes: { type: "number", default: 1000, minimum: 1, maximum: 10000 }
+        }
+      }
+    },
+    {
+      name: "sheetx_plan",
+      description: "Return read-only repair candidates for numeric-as-text and dominant-formula-pattern findings without changing the workbook.",
+      inputSchema: {
+        type: "object",
+        required: ["filePath"],
+        properties: {
+          filePath: { type: "string" },
+          includeHidden: { type: "boolean", default: true }
+        }
+      }
+    },
+    {
       name: "sheetx_patch",
       description: "Preview or explicitly apply deterministic worksheet layout, print, and freeze-pane patches without changing cell data, formulas, or styles.",
       inputSchema: {
@@ -150,6 +181,32 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
     return mapSheet(filePath, { includeHidden: argumentsValue.includeHidden !== false });
   }
 
+  if (name === "sheetx_trace") {
+    const filePath = String(argumentsValue.filePath ?? "");
+    const sheet = String(argumentsValue.sheet ?? "");
+    const address = String(argumentsValue.address ?? "");
+    if (!filePath || !sheet || !address) throw new Error("filePath, sheet, and address are required.");
+    const directionValue = String(argumentsValue.direction ?? "both");
+    if (!(["precedents", "dependents", "both"] as string[]).includes(directionValue)) {
+      throw new Error(`Unsupported trace direction: ${directionValue}.`);
+    }
+    return traceSheet(filePath, {
+      sheet,
+      address,
+      direction: directionValue as SheetTraceDirection,
+      includeHidden: argumentsValue.includeHidden !== false,
+      maxDepth: typeof argumentsValue.maxDepth === "number" ? argumentsValue.maxDepth : undefined,
+      maxNodes: typeof argumentsValue.maxNodes === "number" ? argumentsValue.maxNodes : undefined
+    });
+  }
+
+  if (name === "sheetx_plan") {
+    const filePath = String(argumentsValue.filePath ?? "");
+    if (!filePath) throw new Error("filePath is required.");
+    const report = await scanSheet(filePath, { includeHidden: argumentsValue.includeHidden !== false });
+    return planRepairs(filePath, report);
+  }
+
   if (name === "sheetx_patch") {
     const filePath = String(argumentsValue.filePath ?? "");
     if (!filePath) throw new Error("filePath is required.");
@@ -192,7 +249,7 @@ input.on("line", async (line: string) => {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "sheet-xray", version: "0.3.0" }
+          serverInfo: { name: "sheet-xray", version: "0.4.0" }
         }
       });
       return;

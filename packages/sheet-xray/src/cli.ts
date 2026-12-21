@@ -3,7 +3,9 @@ import path from "node:path";
 import { diffScanResults, type ScanResult } from "@ai-in-the-loop/xray-core";
 import { mapSheet } from "./mapper.js";
 import { patchSheet } from "./patcher.js";
+import { planRepairs } from "./planner.js";
 import { scanSheet } from "./scanner.js";
+import { traceSheet, type SheetTraceDirection } from "./tracer.js";
 
 function flagValue(argumentsList: string[], flag: string): string | undefined {
   const index = argumentsList.indexOf(flag);
@@ -15,6 +17,8 @@ function usage(): string {
     "Usage:",
     "  sheet-xray scan <workbook.xlsx|data.csv> [--json <report.json>] [--include-hidden] [--delimiter <value>] [--fail-on-error]",
     "  sheet-xray map <workbook.xlsx|data.csv> [--json <map.json>] [--include-hidden]",
+    "  sheet-xray trace <workbook.xlsx|data.csv> <sheet> <address> [--direction <precedents|dependents|both>] [--max-depth <n>] [--max-nodes <n>] [--include-hidden] [--json <trace.json>]",
+    "  sheet-xray plan <workbook.xlsx|data.csv> [--include-hidden] [--json <plan.json>]",
     "  sheet-xray patch <workbook.xlsx> [--auto-fit-columns] [--fit-page-width] [--freeze-header] [--apply --output <patched.xlsx>]",
     "  sheet-xray diff <before.json> <after.json> [--fail-on-regressed]"
   ].join("\n");
@@ -68,6 +72,55 @@ async function main(): Promise<void> {
     } else {
       process.stdout.write(payload);
     }
+    return;
+  }
+
+  if (command === "trace") {
+    const targetPath = argumentsList[0];
+    const sheet = argumentsList[1];
+    const address = argumentsList[2];
+    if (!targetPath || !sheet || !address) throw new Error("trace requires <workbook.xlsx|data.csv> <sheet> <address>.");
+    const direction = flagValue(argumentsList, "--direction") ?? "both";
+    if (!(["precedents", "dependents", "both"] as string[]).includes(direction)) {
+      throw new Error(`Unsupported trace direction: ${direction}.`);
+    }
+    const maxDepthValue = flagValue(argumentsList, "--max-depth");
+    const maxNodesValue = flagValue(argumentsList, "--max-nodes");
+    const result = await traceSheet(targetPath, {
+      sheet,
+      address,
+      direction: direction as SheetTraceDirection,
+      includeHidden: argumentsList.includes("--include-hidden"),
+      maxDepth: maxDepthValue ? Number(maxDepthValue) : undefined,
+      maxNodes: maxNodesValue ? Number(maxNodesValue) : undefined
+    });
+    const payload = `${JSON.stringify(result, null, 2)}\n`;
+    const outputPath = flagValue(argumentsList, "--json");
+    if (outputPath) {
+      const resolved = path.resolve(outputPath);
+      await mkdir(path.dirname(resolved), { recursive: true });
+      await writeFile(resolved, payload, "utf8");
+    } else {
+      process.stdout.write(payload);
+    }
+    return;
+  }
+
+  if (command === "plan") {
+    const targetPath = argumentsList[0];
+    if (!targetPath) throw new Error("plan requires <workbook.xlsx|data.csv>.");
+    const report = await scanSheet(targetPath, { includeHidden: argumentsList.includes("--include-hidden") });
+    const result = await planRepairs(targetPath, report);
+    const payload = `${JSON.stringify(result, null, 2)}\n`;
+    const outputPath = flagValue(argumentsList, "--json");
+    if (outputPath) {
+      const resolved = path.resolve(outputPath);
+      await mkdir(path.dirname(resolved), { recursive: true });
+      await writeFile(resolved, payload, "utf8");
+    } else {
+      process.stdout.write(payload);
+    }
+    if (result.status === "rejected") process.exitCode = 1;
     return;
   }
 

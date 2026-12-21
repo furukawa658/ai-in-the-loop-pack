@@ -16,6 +16,7 @@ export async function createFixtureXlsx(outputPath: string): Promise<string> {
   files["xl/workbook.xml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
  <sheets><sheet name="Data" sheetId="1" r:id="rId2"/><sheet name="Hidden" sheetId="2" state="hidden" r:id="rId1"/></sheets>
+ <definedNames><definedName name="InputValue">Data!$D$4</definedName><definedName name="InputAlias">InputValue</definedName></definedNames>
 </workbook>`);
   files["xl/_rels/workbook.xml.rels"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -32,14 +33,14 @@ export async function createFixtureXlsx(outputPath: string): Promise<string> {
   <row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><f>B2</f><v>2</v></c><c r="C1" t="e"><f>Missing!A1</f><v>#REF!</v></c></row>
   <row r="2"><c r="B2"><f>B1</f><v>1</v></c><c r="D2" t="s"><v>1</v></c></row>
   <row r="3"><c r="A3" t="s"><v>1</v></c><c r="B3" t="s"><v>1</v></c></row>
-  <row r="4"><c r="A4" t="s"><v>2</v></c><c r="C4"><f>D4*2</f><v>2</v></c><c r="D4"><v>1</v></c><c r="E4"><f>SUM(A4)</f><v>123</v></c></row>
+  <row r="4"><c r="A4" t="s"><v>2</v></c><c r="C4"><f>D4*2</f><v>2</v></c><c r="D4"><v>1</v></c><c r="E4"><f>SUM(InputAlias,A4)</f><v>123</v></c></row>
   <row r="5"><c r="C5"><f>D5*2</f><v>4</v></c><c r="D5"><v>2</v></c></row>
   <row r="6"><c r="B6" t="s"><v>3</v></c><c r="C6"><v>6</v></c></row>
  </sheetData>
  <mergeCells count="1"><mergeCell ref="A3:B3"/></mergeCells>
 </worksheet>`);
   files["xl/worksheets/sheet2.xml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><v>7</v></c></row></sheetData></worksheet>`);
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><v>7</v></c><c r="B1"><f>Data!D4*3</f><v>3</v></c></row></sheetData></worksheet>`);
   const resolved = path.resolve(outputPath);
   await mkdir(path.dirname(resolved), { recursive: true });
   await writeFile(resolved, zipSync(files));

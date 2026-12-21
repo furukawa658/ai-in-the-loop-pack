@@ -18,8 +18,9 @@ A human installs and approves the extension in VS Code. VS Code only hosts the l
 
 1. Install `ShunsukeF.sheet-xray` and approve its MCP server.
 2. Let the active AI agent discover the contributed local stdio server.
-3. Map a workbook before reading cell data, scan after generation, and use `sheetx_patch` only in preview or with an explicit output path.
-4. Rescan the patched artifact and compare reports before accepting the change.
+3. Map a workbook before reading cell data, trace a target cell when changing dependencies, and scan after generation.
+4. Review `sheetx_plan` candidates without mutating the workbook, then use `sheetx_patch` only in preview or with an explicit output path.
+5. Rescan the patched artifact and compare reports before accepting the change.
 
 Example:
 
@@ -40,15 +41,19 @@ The agent receives workbook, sheet, cell, formula, reference, and anomaly identi
 - Return `recommendedColumnWidth` for clipping findings and detect numeric values stored as text.
 - Detect dominant formula-pattern breaks caused by adjacent hardcoded values.
 - Compress an existing workbook into ranges, headers, formula patterns, merged ranges, named ranges, hidden-sheet dependencies, macros, and external-link evidence.
+- Trace bounded precedent, dependent, named-range, cross-sheet, cycle, and unresolved-reference relationships from a target cell.
+- Return read-only repair candidates for numeric text and dominant-formula breaks, with rationale, risks, and verification requirements.
 - Preview or apply deterministic column-width, print-fit, and freeze-header changes to a separate output file.
 - Scan one file or a workspace and compare saved JSON reports without mutating source spreadsheet data.
 
 ## Agent Inputs and Outputs
 
 - Input: `.xlsx`, `.csv`.
-- Tools: `sheetx_scan`, `sheetx_scan_workspace`, `sheetx_map`, `sheetx_patch`, and `sheetx_diff_scans`.
+- Tools: `sheetx_scan`, `sheetx_scan_workspace`, `sheetx_map`, `sheetx_trace`, `sheetx_plan`, `sheetx_patch`, and `sheetx_diff_scans`.
 - Scan output: structured findings with IDs, source locations, severity, structured evidence, and remediation hints.
 - Map output: a token-bounded structural summary, not a full-cell dump.
+- Trace output: bounded precedent/dependent nodes, formula edges, cycles, and unresolved references.
+- Plan output: read-only repair candidates. It never applies cell or formula changes.
 - Patch output: a preview or applied result with target hash, output hash, and exact change list.
 - Verification: save the before report, apply only the allowed action, rescan, and compare the reports.
 
@@ -58,7 +63,9 @@ AI-operated automation can invoke the packaged CLI from a build or extension dir
 
 ```powershell
 node dist/cli.cjs map <target>
+node dist/cli.cjs trace <target> <sheet> <address> --direction both --include-hidden
 node dist/cli.cjs scan <target>
+node dist/cli.cjs plan <target> --include-hidden
 node dist/cli.cjs patch <target> --auto-fit-columns --fit-page-width --freeze-header
 node dist/cli.cjs patch <target> --auto-fit-columns --apply --output <patched.xlsx>
 node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
@@ -71,8 +78,10 @@ CLI subcommands and repair inputs are extension-specific. The MCP tools listed a
 - Mapping, scanning, and patching stay local and do not call external services.
 - `sheetx_patch` is preview-only unless `apply` is explicit and an output path is provided.
 - Patching changes only worksheet column definitions, print-fit settings, and freeze-pane view XML.
+- `sheetx_trace` is bounded by direction, depth, and node count. Excluded hidden sheets and external workbooks are reported as unresolved rather than silently followed.
+- `sheetx_plan` is read-only. It returns reviewable candidates but never changes cell values or formulas.
 - Cell values, formulas, styles, VBA, and workbook relationships are not rewritten by `sheetx_patch`.
-- Stale scan hashes, unsupported structures, ambiguous intent, or missing worksheet parts reject the patch.
+- Stale scan hashes, unsupported structures, ambiguous intent, or missing worksheet parts reject mutation.
 - Regeneration belongs to the source document or generator when structural intent cannot be inferred.
 
 ## License
