@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 - 2026-12-21
+
+- Add `docx_read_slice` to read a Markdown heading subtree or one DOCX block by stable ID with hash locking, reference resolution, Unicode-safe character limits, and block-count limits.
+- Add `docx_handoff` and the CLI `handoff` command to turn ambiguous findings into deterministic human question packets without modifying the source.
+- Expose slice and handoff workflows through MCP and CLI JSON contracts.
+- Fix DOCX visible-text extraction for text nested in `w:r/w:t` nodes, relationship-part reporting, bidirectional relationship checks, external-link handling, and deterministic relationship/numbering anomaly order.
+- Enforce source-byte preflight, XML-depth, expanded-ZIP, MCP hard limits, bounded workspace discovery, and bounded slice/handoff metadata before unbounded data enters memory or JSON output.
+- Resolve DOCX package relationships by OPC base-part rules, preserve external targets, and report malformed parts and reverse-missing relationships.
+- Report malformed internal anchors as findings instead of terminating a scan.
+- Reject stale hashes, empty required CLI values, malformed MCP slice options, and unknown slice arguments instead of silently disabling safety checks.
+- Defer direct DOCX patching and cross-format parity until their ownership, rollback, and structural-comparison contracts are explicit.
+
 ## 0.2.4 - 2026-12-10
 
 - Correlate embedded Mermaid findings with DIAGRAM-X-RAY through a shared target ID, content hash, source range, and heading context.

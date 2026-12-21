@@ -6,6 +6,13 @@ import { scanDocument } from "./scanner.js";
 const diagnostics = new Map<string, ScanResult>();
 let collection: vscode.DiagnosticCollection;
 let nativeWasmPath: string;
+const MAX_CACHED_RESULTS = 100;
+const MAX_CACHE_SHAPES = 100_000;
+const MAX_CACHE_ANOMALIES = 100_000;
+const MAX_WORKSPACE_SHAPES = MAX_CACHE_SHAPES;
+const MAX_WORKSPACE_ANOMALIES = MAX_CACHE_ANOMALIES;
+let cachedShapes = 0;
+let cachedAnomalies = 0;
 
 function severity(value: XrayAnomaly["severity"]): vscode.DiagnosticSeverity {
   return value === "error" ? vscode.DiagnosticSeverity.Error : value === "warning" ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Information;
@@ -13,6 +20,23 @@ function severity(value: XrayAnomaly["severity"]): vscode.DiagnosticSeverity {
 
 function supported(uri: vscode.Uri): boolean {
   return [".md", ".docx"].includes(path.extname(uri.fsPath).toLowerCase());
+}
+
+function resultSizes(result: ScanResult): { shapes: number; anomalies: number } {
+  return {
+    shapes: result.units.reduce((count, unit) => count + unit.shapes.length, 0),
+    anomalies: result.anomalies.length
+  };
+}
+
+function removeCachedResult(filePath: string): void {
+  const cached = diagnostics.get(filePath);
+  if (!cached) return;
+  const sizes = resultSizes(cached);
+  cachedShapes -= sizes.shapes;
+  cachedAnomalies -= sizes.anomalies;
+  collection.delete(vscode.Uri.file(filePath));
+  diagnostics.delete(filePath);
 }
 
 function updateDiagnostics(uri: vscode.Uri, result: ScanResult): void {
@@ -24,7 +48,19 @@ function updateDiagnostics(uri: vscode.Uri, result: ScanResult): void {
     diagnostic.code = anomaly.code;
     return diagnostic;
   }));
+  removeCachedResult(uri.fsPath);
+  const sizes = resultSizes(result);
+  while (
+    diagnostics.size > 0
+    && (diagnostics.size >= MAX_CACHED_RESULTS || cachedShapes + sizes.shapes > MAX_CACHE_SHAPES || cachedAnomalies + sizes.anomalies > MAX_CACHE_ANOMALIES)
+  ) {
+    const oldestPath = diagnostics.keys().next().value;
+    if (oldestPath === undefined) break;
+    removeCachedResult(oldestPath);
+  }
   diagnostics.set(uri.fsPath, result);
+  cachedShapes += sizes.shapes;
+  cachedAnomalies += sizes.anomalies;
 }
 
 async function selectDocument(): Promise<vscode.Uri | undefined> {
@@ -71,9 +107,25 @@ async function scanWorkspace(): Promise<void> {
     void vscode.window.showWarningMessage("Open a workspace before scanning documents.");
     return;
   }
-  const files = await vscode.workspace.findFiles("**/*.{md,docx}", "**/{node_modules,dist,.git}/**", 100);
-  for (const file of files) await scanUri(file, true);
-  void vscode.window.showInformationMessage(`DOC-X-RAY scanned ${files.length} document file(s).`);
+  const files = await vscode.workspace.findFiles("**/*.{md,docx}", "**/{node_modules,dist,.git}/**", 101);
+  let scannedCount = 0;
+  let shapeCount = 0;
+  let anomalyCount = 0;
+  let truncated = files.length > 100;
+  for (const file of files.slice(0, 100)) {
+    const result = await scanUri(file, true);
+    if (!result) continue;
+    const resultShapes = result.units.reduce((count, unit) => count + unit.shapes.length, 0);
+    if (shapeCount + resultShapes > MAX_WORKSPACE_SHAPES || anomalyCount + result.anomalies.length > MAX_WORKSPACE_ANOMALIES) {
+      removeCachedResult(file.fsPath);
+      truncated = true;
+      break;
+    }
+    shapeCount += resultShapes;
+    anomalyCount += result.anomalies.length;
+    scannedCount += 1;
+  }
+  void vscode.window.showInformationMessage(`DOC-X-RAY scanned ${scannedCount} document file(s).${truncated ? " The workspace scan was limited for safety." : ""}`);
 }
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -122,4 +174,6 @@ export function activate(context: vscode.ExtensionContext): void {
 
 export function deactivate(): void {
   diagnostics.clear();
+  cachedShapes = 0;
+  cachedAnomalies = 0;
 }

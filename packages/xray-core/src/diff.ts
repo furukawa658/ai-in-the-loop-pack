@@ -4,8 +4,15 @@ function shapeKey(anomaly: XrayAnomaly): string {
   return JSON.stringify([...anomaly.targetIds].sort());
 }
 
+function evidenceKey(anomaly: XrayAnomaly): string {
+  return JSON.stringify(
+    ["relationshipId", "numberingId", "anchor", "target", "kind", "part"]
+      .flatMap((key) => key in anomaly.evidence ? [[key, anomaly.evidence[key]]] : [])
+  );
+}
+
 function identityKey(anomaly: XrayAnomaly): string {
-  return JSON.stringify([anomaly.unitIndex, anomaly.code, shapeKey(anomaly)]);
+  return JSON.stringify([anomaly.unitIndex, anomaly.code, shapeKey(anomaly), evidenceKey(anomaly)]);
 }
 
 function intersectionOverUnion(left: NormalizedBox | undefined, right: NormalizedBox | undefined): number {
@@ -29,6 +36,7 @@ function intersectionOverUnion(left: NormalizedBox | undefined, right: Normalize
 function spatialMatch(previous: XrayAnomaly, current: XrayAnomaly): boolean {
   return previous.unitIndex === current.unitIndex
     && previous.code === current.code
+    && evidenceKey(previous) === evidenceKey(current)
     && intersectionOverUnion(previous.region, current.region) >= 0.25;
 }
 

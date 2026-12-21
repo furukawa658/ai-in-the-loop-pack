@@ -4,8 +4,10 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { createHumanHandoffPacket } from "../src/handoff.js";
 import { scanDocument, scanMarkdown } from "../src/scanner.js";
-import { createEntityDocx, createFixtureDocx, createFixtureMarkdown, createLimitedZip } from "./fixture.js";
+import { readDocumentSlice } from "../src/slice.js";
+import { createEmptyRelationshipFixture, createEntityDocx, createExpansionLimitedZip, createFixtureDocx, createFixtureMarkdown, createLimitedZip, createMalformedHeaderFixture, createRelationshipAuditFixture } from "./fixture.js";
 
 const hash = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
 
@@ -83,14 +85,194 @@ test("reports actionable Markdown structure defects", async () => {
       "plain text",
       "```",
       "",
-      "[Missing](./missing.md)"
+      "[Missing](./missing.md)",
+      "[Malformed anchor](#bad%ZZ)"
     ].join("\n"), "utf8");
 
     const result = await scanMarkdown(targetPath);
     const codes = new Set(result.anomalies.map((item) => item.code));
-    for (const code of ["EMPTY_HEADING", "CODE_FENCE_LANGUAGE_MISSING", "BROKEN_RELATIVE_LINK"]) {
+    for (const code of ["EMPTY_HEADING", "CODE_FENCE_LANGUAGE_MISSING", "BROKEN_RELATIVE_LINK", "BROKEN_INTERNAL_LINK"]) {
       assert.ok(codes.has(code), code);
     }
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("reads a Markdown heading subtree with resolved references", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-slice-"));
+  try {
+    const targetPath = path.join(temporary, "slice.md");
+    await writeFile(targetPath, [
+      "# Overview",
+      "",
+      "## Alpha {#alpha}",
+      "Inside alpha. See [the shared section](#shared).",
+      "",
+      "### Child",
+      "Inside child.",
+      "",
+      "## Shared {#shared}",
+      "Shared text.",
+      "",
+      "## End"
+    ].join("\n"), "utf8");
+    const before = await readFile(targetPath);
+
+    const slice = await readDocumentSlice(targetPath, "md-l3", { resolveReferences: true });
+
+    assert.equal(slice.sourceRange.startLine, 3);
+    assert.equal(slice.sourceRange.endLine, 8);
+    assert.match(slice.text, /## Alpha/);
+    assert.match(slice.text, /### Child/);
+    assert.doesNotMatch(slice.text, /## Shared/);
+    assert.equal(slice.references.some((block) => block.id === "md-l9"), true);
+    assert.equal(slice.blocks.every((block) => block.text === undefined), true);
+    const truncated = await readDocumentSlice(targetPath, "md-l3", { maxChars: 12 });
+    assert.equal(truncated.text.length, 12);
+    assert.equal(truncated.truncated, true);
+    const blockLimited = await readDocumentSlice(targetPath, "md-l3", { maxBlocks: 1 });
+    assert.equal(blockLimited.blocks.length, 1);
+    assert.equal(blockLimited.truncated, true);
+    const paragraphOnly = await readDocumentSlice(targetPath, "md-l10");
+    assert.match(paragraphOnly.text, /Shared text/);
+    assert.doesNotMatch(paragraphOnly.text, /## End/);
+    assert.equal(hash(await readFile(targetPath)), hash(before));
+    await assert.rejects(readDocumentSlice(targetPath, "md-l3", { expectedTargetHash: "0".repeat(64) }), /CONFLICT/);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("reads a DOCX block without modifying the archive", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-docx-slice-"));
+  try {
+    const targetPath = await createFixtureDocx(path.join(temporary, "fixture.docx"));
+    const before = await readFile(targetPath);
+
+    const slice = await readDocumentSlice(targetPath, "docx-p1", { resolveReferences: true });
+
+    assert.equal(slice.provider, "openxml-docx");
+    assert.equal(slice.text, "First paragraph");
+    assert.equal(slice.blocks[0]?.id, "docx-p1");
+    const headerSlice = await readDocumentSlice(targetPath, "docx-header1");
+    assert.equal(headerSlice.text, "Header");
+    assert.equal(headerSlice.sourceRange.part, "word/header1.xml");
+    assert.equal(hash(await readFile(targetPath)), hash(before));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("creates a human handoff packet for ambiguous findings", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-handoff-"));
+  try {
+    const targetPath = await createFixtureMarkdown(path.join(temporary, "fixture.md"));
+    const before = await readFile(targetPath);
+
+    const packet = await createHumanHandoffPacket(targetPath);
+
+    assert.equal(packet.status, "READY_FOR_HUMAN");
+    assert.ok(packet.items.some((item) => item.code === "HEADING_LEVEL_JUMP"));
+    assert.ok(packet.items.every((item) => item.question.length > 0 && item.choices.length >= 2));
+    assert.ok(packet.items.every((item) => item.choices.every((choice) => choice.agentInstruction.includes("then rescan and diff"))));
+    assert.equal(hash(await readFile(targetPath)), hash(before));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("maps DOCX handoff evidence to affected blocks", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-handoff-docx-"));
+  try {
+    const targetPath = await createFixtureDocx(path.join(temporary, "fixture.docx"));
+    const packet = await createHumanHandoffPacket(targetPath);
+    const brokenRelationship = packet.items.find((item) => item.evidence.relationshipId === "rId9");
+    const invalidNumbering = packet.items.find((item) => item.code === "INVALID_NUMBERING_REFERENCE");
+
+    assert.ok(brokenRelationship?.targetBlocks.some((block) => block.id === "docx-image1"));
+    assert.ok(invalidNumbering?.targetBlocks.some((block) => block.id === "docx-p1"));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("does not correlate separate empty DOCX relationship IDs", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-empty-relationship-"));
+  try {
+    const targetPath = await createEmptyRelationshipFixture(path.join(temporary, "fixture.docx"));
+    const headerSlice = await readDocumentSlice(targetPath, "docx-header1");
+    const packet = await createHumanHandoffPacket(targetPath);
+    const headerFinding = packet.items.find((item) => item.targetBlocks.some((block) => block.id === "docx-header1"));
+
+    assert.equal(headerSlice.sourceRange.part, "word/document.xml");
+    assert.equal(headerSlice.text, "");
+    assert.ok(headerFinding);
+    assert.equal(headerFinding.targetBlocks.some((block) => block.id === "docx-image1"), false);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("truncates Unicode slices without splitting code points", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-unicode-slice-"));
+  try {
+    const targetPath = path.join(temporary, "unicode.md");
+    await writeFile(targetPath, "😀x\nnext", "utf8");
+    const slice = await readDocumentSlice(targetPath, "md-l1", { maxChars: 1 });
+
+    assert.equal(slice.text, "😀");
+    assert.equal(slice.truncated, true);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("audits DOCX relationship direction and external targets", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-relationship-audit-"));
+  try {
+    const targetPath = await createRelationshipAuditFixture(path.join(temporary, "fixture.docx"));
+    const result = await scanDocument(targetPath);
+    const relationshipIds = result.anomalies
+      .filter((item) => item.code === "BROKEN_RELATIONSHIP")
+      .map((item) => item.evidence.relationshipId);
+
+    assert.ok(relationshipIds.includes("rId9"));
+    assert.ok(relationshipIds.includes("rId999"));
+    assert.ok(relationshipIds.includes("rId404"));
+    assert.equal(relationshipIds.includes("rId10"), false);
+    assert.equal(relationshipIds.includes("rId1"), false);
+    const imageSlice = await readDocumentSlice(targetPath, "docx-image1", { maxChars: 1 });
+    assert.equal(String(imageSlice.blocks[0]?.metrics?.target).length, 256);
+    assert.equal(imageSlice.sourceRange.part?.length, 256);
+    assert.equal(imageSlice.truncated, true);
+    const uppercaseHashSlice = await readDocumentSlice(targetPath, "docx-image1", { expectedTargetHash: imageSlice.targetHash.toUpperCase() });
+    assert.equal(uppercaseHashSlice.blockId, "docx-image1");
+    const packet = await createHumanHandoffPacket(targetPath);
+    const longRelationship = packet.items.find((item) => item.evidence.relationshipId === "rId9");
+    assert.equal(String(longRelationship?.evidence.target).length, 256);
+    assert.equal(String(longRelationship?.targetBlocks[0]?.metrics?.target).length, 256);
+    assert.equal(packet.truncated, true);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("rejects DOCX expansion before reading the full payload", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-expanded-limit-"));
+  try {
+    const targetPath = await createExpansionLimitedZip(path.join(temporary, "fixture.docx"));
+    await assert.rejects(scanDocument(targetPath, { maxExpandedBytes: 100 }), /expanded byte limit/i);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("rejects invalid header XML instead of returning empty text", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-invalid-header-"));
+  try {
+    const targetPath = await createMalformedHeaderFixture(path.join(temporary, "fixture.docx"));
+    await assert.rejects(scanDocument(targetPath), /DOCTYPE|entities/i);
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
@@ -130,6 +312,7 @@ test("scans DOCX parts and detects broken relationships and numbering", async ()
     const codes = new Set(result.anomalies.map((anomaly) => anomaly.code));
     assert.ok(codes.has("BROKEN_RELATIONSHIP"));
     assert.ok(codes.has("INVALID_NUMBERING_REFERENCE"));
+    assert.ok(result.anomalies.some((item) => item.evidence.relationshipId === "rId11" && item.evidence.part === "word/header1.xml"));
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
@@ -168,6 +351,18 @@ test("rejects oversized Markdown input without changing it", async () => {
     const before = await readFile(targetPath);
     await assert.rejects(scanMarkdown(targetPath, { maxBytes: 1_000 }), /size limit/i);
     assert.equal(hash(await readFile(targetPath)), hash(before));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test("rejects line-dense Markdown before retaining unbounded blocks", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "doc-xray-block-limit-"));
+  try {
+    const targetPath = path.join(temporary, "dense.md");
+    await writeFile(targetPath, "x\n".repeat(20_001), "utf8");
+
+    await assert.rejects(scanMarkdown(targetPath), /block limit/i);
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }

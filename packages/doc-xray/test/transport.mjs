@@ -44,6 +44,44 @@ try {
     await mcp.request("initialize", {});
     const listed = await mcp.request("tools/list", {});
     assert.ok(listed.result.tools.some((tool) => tool.name === "docx_scan"));
+    assert.ok(listed.result.tools.some((tool) => tool.name === "docx_read_slice"));
+    assert.ok(listed.result.tools.some((tool) => tool.name === "docx_handoff"));
+    const handoffResponse = await mcp.request("tools/call", { name: "docx_handoff", arguments: { filePath: markdownPath } });
+    const handoff = JSON.parse(handoffResponse.result.content[0].text);
+    assert.equal(handoff.status, "READY_FOR_HUMAN");
+    await assert.rejects(execFileAsync(process.execPath, [path.join(packageRoot, "dist", "cli.cjs"), "handoff", markdownPath]), (error) => error.code === 1);
+    const mcpSlice = await mcp.request("tools/call", { name: "docx_read_slice", arguments: { filePath: markdownPath, blockId: "md-l1" } });
+    const remoteSlice = JSON.parse(mcpSlice.result.content[0].text);
+    const cliSlice = JSON.parse((await execFileAsync(process.execPath, [path.join(packageRoot, "dist", "cli.cjs"), "slice", markdownPath, "--block", "md-l1", "--max-blocks", "1"])).stdout);
+    assert.equal(remoteSlice.blockId, "md-l1");
+    assert.equal(cliSlice.blockId, remoteSlice.blockId);
+    assert.match(cliSlice.text, /# Alpha/);
+    assert.equal(cliSlice.blocks.length, 1);
+    const inlineHashSlice = JSON.parse((await execFileAsync(process.execPath, [path.join(packageRoot, "dist", "cli.cjs"), "slice", markdownPath, "--block=md-l1", `--expected-hash=${cliSlice.targetHash}`])).stdout);
+    assert.equal(inlineHashSlice.blockId, "md-l1");
+    await assert.rejects(
+      execFileAsync(process.execPath, [path.join(packageRoot, "dist", "cli.cjs"), "slice", markdownPath, "--block", "md-l1", "--expected-hash"]),
+      (error) => error.code === 2 && /requires a value/.test(error.stderr)
+    );
+    await assert.rejects(
+      execFileAsync(process.execPath, [path.join(packageRoot, "dist", "cli.cjs"), "slice", markdownPath, "--block", "md-l1", "--expected-hsah", cliSlice.targetHash]),
+      (error) => error.code === 2 && /Unknown slice argument/.test(error.stderr)
+    );
+    const invalidHash = await mcp.request("tools/call", { name: "docx_read_slice", arguments: { filePath: markdownPath, blockId: "md-l1", expectedTargetHash: "" } });
+    assert.equal(invalidHash.result.isError, true);
+    const invalidSliceType = await mcp.request("tools/call", { name: "docx_read_slice", arguments: { filePath: markdownPath, blockId: 1, resolveReferences: "false" } });
+    assert.equal(invalidSliceType.result.isError, true);
+    const negativeLimit = await mcp.request("tools/call", { name: "docx_scan", arguments: { filePath: docxPath, maxExpandedBytes: -1 } });
+    assert.equal(negativeLimit.result.isError, true);
+    const excessiveLimit = await mcp.request("tools/call", { name: "docx_scan", arguments: { filePath: docxPath, maxExpandedBytes: 2_147_483_647 } });
+    assert.equal(excessiveLimit.result.isError, true);
+    const fractionalFiles = await mcp.request("tools/call", { name: "docx_scan_workspace", arguments: { workspaceRoot: temporary, maxFiles: 1.5 } });
+    assert.equal(fractionalFiles.result.isError, true);
+    const boundedWorkspace = await mcp.request("tools/call", { name: "docx_scan_workspace", arguments: { workspaceRoot: temporary, maxFiles: 1 } });
+    const workspaceResult = JSON.parse(boundedWorkspace.result.content[0].text);
+    assert.equal(boundedWorkspace.result.isError, undefined, boundedWorkspace.result.content[0].text);
+    assert.equal(workspaceResult.scannedCount, 1);
+    assert.equal(workspaceResult.discoveryTruncated, true);
     for (const targetPath of [markdownPath, mermaidPath, docxPath]) {
       const cli = JSON.parse((await execFileAsync(process.execPath, [path.join(packageRoot, "dist", "cli.cjs"), "scan", targetPath])).stdout);
       const response = await mcp.request("tools/call", { name: "docx_scan", arguments: { filePath: targetPath } });

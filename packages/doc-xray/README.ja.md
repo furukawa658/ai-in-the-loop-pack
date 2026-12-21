@@ -14,11 +14,13 @@ AIエージェントへMarkdown・DOCXの構造、block、relationship、番号�
 
 1. `ShunsukeF.doc-xray`をインストールし、MCP server利用を承認する。
 2. AIエージェントへ登録済みlocal stdio MCP serverを検出させる。
-3. エージェントに対象のscan、reportに従った限定修正、再scanを実行させ、人間承認または元source再生成が必要ならevidence付きで停止させる。
+3. 対象をscanし、`targetHash`と安定block IDを保持する。
+4. `docx_read_slice`で必要なMarkdown見出し配下またはDOCX blockだけを読み取る。
+5. 意図が必要なfindingは`docx_handoff`で人間へ判断を渡し、承認済みsource側の修正後に再scanとdiffを実行する。
 
 指示例:
 
-> 対象を生成または編集した後、対応するDOC-X-RAY MCP scanを実行する。確定的に許可された変更だけを適用し、再scanしてreportを比較する。未解消または自動化できない指摘はevidenceとして返す。
+> 対象をscanし、`docx_read_slice`で選択blockだけを読む。曖昧なfindingは`docx_handoff`の判断票で停止し、未実装のDOCX書換えを主張せず、再scan後のreportを比較する。
 
 - [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray)
 - [English README](README.md)
@@ -35,15 +37,17 @@ AIエージェントはdocument、blockの安定ID、位置、rule evidenceを�
 - local anchor切れ、relative link切れ、GFM table delimiter不正、row column count不一致を検出する。
 - language未指定のcode fenceを検出し、曖昧な修正へreview dispositionを付与する。
 - Markdown内Mermaidへ共有diagram target ID、content hash、source範囲、直前headingを付与し、DIAGRAM-X-RAYの指摘と直接相関させる。
+- 安定IDでMarkdown見出し配下またはDOCX blockだけを読み取り、hash lock、文字数・block数上限、Unicode安全な切詰め、参照解決を適用する。
+- 曖昧なfindingを、人間の判断質問、選択肢、対象block、source側のagent instructionを含むhandoff packetへ変換する。
 - DOCXのrelationship、numbering、header、footer、image、section、table、paragraphを検査する。
 - 信頼済みparse前にsize等の上限超過を拒否し、安定したline・source evidenceを返す。
 
 ## エージェントの入力と出力
 
 - 入力: Markdown, `.docx`。
-- tool: `docx_scan`, `docx_scan_workspace`, and `docx_diff_scans`。
-- 出力: ID、元資料位置、重大度、evidence、修正可否、停止条件を含む構造化finding。
-- 検証: 修正前reportを保存し、許可された操作だけを実行し、再scanしてreportを比較する。
+- tool: `docx_scan`, `docx_scan_workspace`, `docx_read_slice`, `docx_handoff`, `docx_diff_scans`。
+- 出力: 構造化finding、範囲限定slice、人間判断票、検証diff。
+- 検証: 修正前reportを保存し、承認済みsource側の操作後に再scanしてreportを比較する。
 
 ## CLI代替
 
@@ -51,18 +55,21 @@ AIが動かす自動処理では、build済みまたは拡張機能内のCLIも�
 
 ```powershell
 node dist/cli.cjs scan <target>
+node dist/cli.cjs slice <target> --block <block-id> --max-chars 24000 --max-blocks 200 --resolve-references
+node dist/cli.cjs handoff <target>
 node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
 ```
 
-subcommandとrepair入力は拡張ごとに異なる。MCP toolをAIエージェントの正規interfaceとする。
+人間判断が残る場合、`handoff`は終了コード`1`を返す。MCP toolを正規interfaceとし、CLIも同じJSON契約を返す。
 
 ## 安全境界
 
 - scanとstatic analysisはlocalで実行する。
 - read-only scanは元成果物を変更しない。
-- repair対応toolは明示した確定的方針だけを適用する。
+- slice読取は最新の安定block IDを使い、古い`expectedTargetHash`を拒否できる。
+- handoff packetはsource意図を質問するが、documentを変更せず判断も推測しない。
 - 未対応、曖昧、古いreport、範囲外、未検証の変更では停止する。
-- 構造意図を推測できない場合は、元documentまたはgeneratorで再生成する。
+- 構造意図を推測できない場合は、元documentまたはgeneratorで再生成または修正する。
 
 ## ライセンス
 

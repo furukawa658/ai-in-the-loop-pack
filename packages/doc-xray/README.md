@@ -18,11 +18,13 @@ A human installs and approves the extension in VS Code. VS Code only hosts the l
 
 1. Install `ShunsukeF.doc-xray` and approve its MCP server.
 2. Let the active AI agent discover the contributed local stdio server.
-3. Ask the agent to scan the target, follow the report's repair policy, rescan, and stop with evidence when approval or source regeneration is required.
+3. Scan the target and retain its `targetHash` and stable block IDs.
+4. Read only the relevant Markdown heading subtree or DOCX block with `docx_read_slice`.
+5. Use `docx_handoff` when a finding needs human source intent, then rescan and compare the reports after the approved source-side change.
 
 Example:
 
-> Generate or edit the target, run the matching DOC-X-RAY MCP scan, apply only deterministic allowed changes, rescan, compare the reports, and return unresolved or non-automatable findings as evidence.
+> Scan the target, read the selected block with `docx_read_slice`, stop with a `docx_handoff` packet for any ambiguous finding, then rescan and compare the before and after reports without claiming an unsupported DOCX rewrite.
 
 - [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray)
 - [Japanese README](README.ja.md)
@@ -31,7 +33,7 @@ Example:
 
 ## Why This Exists
 
-The agent consumes stable document and block identities, locations, and rule evidence without rewriting text or mutating the DOCX archive. It stops on unsupported formats or configured size and archive limits instead of guessing at document semantics.
+The agent consumes stable document and block identities, locations, and rule evidence without rewriting text or mutating the DOCX archive. It stops on unsupported formats, stale hashes, or configured size and archive limits instead of guessing at document semantics.
 
 ## Agent Capabilities
 
@@ -39,15 +41,17 @@ The agent consumes stable document and block identities, locations, and rule evi
 - Detect broken local anchors and relative links, malformed GFM table delimiters, and row column-count mismatches.
 - Detect code fences without a language and return actionable review disposition for ambiguous fixes.
 - Expose embedded Mermaid blocks with a shared diagram target ID, content hash, source range, and surrounding heading for direct DIAGRAM-X-RAY correlation.
+- Read a Markdown heading subtree or one DOCX block by stable ID with hash-lock, character/block limits, Unicode-safe truncation, and reference-resolution controls.
+- Produce a human handoff packet with deterministic questions, choices, target blocks, and source-side agent instructions for ambiguous findings.
 - Inspect DOCX relationships, invalid numbering references, headers, footers, images, sections, tables, and paragraphs.
 - Reject over-limit inputs before trusted parsing and return stable line and source evidence.
 
 ## Agent Inputs and Outputs
 
 - Input: Markdown, `.docx`.
-- Tools: `docx_scan`, `docx_scan_workspace`, and `docx_diff_scans`.
-- Output: structured findings with IDs, source locations, severity, evidence, repair eligibility, and stop conditions.
-- Verification: save the before report, apply only the allowed action, rescan, and compare the reports.
+- Tools: `docx_scan`, `docx_scan_workspace`, `docx_read_slice`, `docx_handoff`, and `docx_diff_scans`.
+- Output: structured findings, bounded document slices, human question packets, and verification diffs.
+- Verification: save the before report, apply the approved source-side action, rescan, and compare the reports.
 
 ## CLI Fallback
 
@@ -55,18 +59,21 @@ AI-operated automation can invoke the packaged CLI from a build or extension dir
 
 ```powershell
 node dist/cli.cjs scan <target>
+node dist/cli.cjs slice <target> --block <block-id> --max-chars 24000 --max-blocks 200 --resolve-references
+node dist/cli.cjs handoff <target>
 node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
 ```
 
-CLI subcommands and repair inputs are extension-specific. The MCP tools listed above are the authoritative agent interface.
+The `handoff` command exits with code `1` when human decisions remain. MCP tools are the authoritative agent interface; CLI output uses the same JSON contracts.
 
 ## Safety Boundary
 
 - Scanning and static analysis stay local.
 - Read-only scans do not mutate the source artifact.
-- A repair-capable tool applies only its explicit deterministic policy.
+- Slice reads use the latest stable block ID and can reject stale `expectedTargetHash` values.
+- Human handoff packets request source intent but never mutate the document or invent a decision.
 - Unsupported, ambiguous, stale, out-of-range, or unverified changes stop the loop.
-- Regeneration belongs to the source document or generator when structural intent cannot be inferred.
+- Regeneration or correction belongs to the source document or generator when structural intent cannot be inferred.
 
 ## License
 

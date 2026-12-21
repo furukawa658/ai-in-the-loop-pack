@@ -39,3 +39,35 @@ test("diff recommends rollback when an error is replaced by a new error", () => 
   assert.equal(diff.regressed.length, 1);
   assert.equal(diff.rollbackRecommended, true);
 });
+
+test("diff distinguishes targetless anomalies by evidence identity", () => {
+  const before = result([], "before");
+  const after = result([], "after");
+  before.anomalies[0]!.code = "BROKEN_RELATIONSHIP";
+  before.anomalies[0]!.evidence = { relationshipId: "rId9", target: "word/media/old.png" };
+  after.anomalies[0]!.code = "BROKEN_RELATIONSHIP";
+  after.anomalies[0]!.evidence = { relationshipId: "rId10", target: "word/media/new.png" };
+
+  const diff = diffScanResults(before, after);
+
+  assert.equal(diff.persisted.length, 0);
+  assert.equal(diff.resolved.length, 1);
+  assert.equal(diff.regressed.length, 1);
+});
+
+test("spatial fallback does not ignore evidence identity", () => {
+  const before = result(["old-target"], "before");
+  const after = result(["new-target"], "after");
+  before.anomalies[0]!.region = { x: 0.1, y: 0.1, w: 0.4, h: 0.4 };
+  after.anomalies[0]!.region = { x: 0.1, y: 0.1, w: 0.4, h: 0.4 };
+  before.anomalies[0]!.code = "BROKEN_RELATIONSHIP";
+  after.anomalies[0]!.code = "BROKEN_RELATIONSHIP";
+  before.anomalies[0]!.evidence = { relationshipId: "rId9" };
+  after.anomalies[0]!.evidence = { relationshipId: "rId10" };
+
+  const diff = diffScanResults(before, after);
+
+  assert.equal(diff.persisted.length, 0);
+  assert.equal(diff.resolved.length, 1);
+  assert.equal(diff.regressed.length, 1);
+});
