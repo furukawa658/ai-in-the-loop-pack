@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-ts/
 *.vsix
+.ocr-xray/
 .xray/
 .slidex/
 .DS_Store

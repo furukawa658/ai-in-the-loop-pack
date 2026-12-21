@@ -13,7 +13,7 @@ AI-IN-THE-LOOP PACKは、AIエージェント用のMCPツールスイートで�
 ## エージェント向けクイックスタート
 
 1. VS Codeへ`ShunsukeF.ai-in-the-loop-pack`をインストールし、利用を承認する。
-2. 同梱19拡張が登録したローカルstdio MCPサーバーをAIエージェントへ検出させる。
+2. 同梱20拡張が登録したローカルstdio MCPサーバーをAIエージェントへ検出させる。
 3. エージェントへ対象のscan、構造化結果の解釈、許可された修正、再scan、停止条件の判定を指示する。
 
 指示例:
@@ -46,9 +46,10 @@ DOC-X-RAYとDIAGRAM-X-RAYは、Markdown内の同じMermaid blockへ一致するt
 | --- | --- | --- |
 | [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | `.pptx` | `slidex_scan`、`slidex_scan_workspace`、`slidex_apply_patch`、`slidex_heal`、`slidex_diff_scans`、`slidex_rollback` |
 | [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `.xlsx`、`.csv` | `sheetx_scan`、`sheetx_scan_workspace`、`sheetx_diff_scans` |
-| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `.docx`、Markdown | `docx_scan`、`docx_scan_workspace`、`docx_diff_scans` |
+| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `.docx`、Markdown | `docx_scan`、`docx_scan_workspace`、`docx_read_slice`、`docx_handoff`、`docx_diff_scans` |
 | [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | GitHub Actions YAML | `pipex_scan`、`pipex_scan_workspace`、`pipex_diff_scans`、`pipex_explain_rule`、`pipex_trace_dependency` |
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `.pdf` | `pdfx_scan`、`pdfx_repair`、`pdfx_scan_workspace`、`pdfx_diff_scans` |
+| [OCR-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ocr-xray) | 画像・スキャンPDF | `ocrx_read`、`ocrx_scan`、`ocrx_heal`、`ocrx_glossary` |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | Mermaid、draw.io、SVG、Markdown | `diagramx_compose`、`diagramx_scan`、`diagramx_repair`、`diagramx_scan_workspace`、`diagramx_diff_scans` |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `.mdx` | `mdxx_scan`、`mdxx_repair`、`mdxx_scan_workspace`、`mdxx_diff_scans` |
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | Playwright `*.spec.*`、`*.test.*` | `pwx_scan`、`pwx_repair`、`pwx_scan_workspace`、`pwx_diff_scans` |
@@ -87,6 +88,7 @@ packages/
   doc-xray/        # DOCX・Markdown診断
   pipe-xray/       # GitHub Actions解析
   pdf-xray/        # PDF診断と限定修正
+  ocr-xray/        # 画像・スキャンPDFのWindows OCR
   diagram-xray/    # Mermaid・draw.ioの決定論的生成、診断、限定修正
   mdx-xray/        # MDX診断と限定修正
   playwright-xray/ # Playwright test診断と限定修正
@@ -100,7 +102,7 @@ packages/
   ui-xray/         # Windows UIA・ブラウザCDPのscan/action/diff
   mock-xray/       # 確定的fixtureとtest-data chaos
   chaos-forge/     # 確定的HTTP/TCP/state fault injection
-  extension-pack/  # 19拡張をまとめるMarketplace Pack
+  extension-pack/  # 20拡張をまとめるMarketplace Pack
   agent-guard-pack/  # AIエージェントの失敗の繰り返しを止める4拡張のPack（THINK-X-RAY、ContextTrim、Shintoghi、Hyogi）
 ```
 

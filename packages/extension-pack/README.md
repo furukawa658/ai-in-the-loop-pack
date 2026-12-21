@@ -31,13 +31,13 @@ Example:
 
 ## Why This Exists
 
-The pack installs nineteen specialist extensions so the active AI agent can select the right scanner, generator, verifier, or deterministic fault injector for the current task.
+The pack installs twenty specialist extensions so the active AI agent can select the right scanner, generator, verifier, or deterministic fault injector for the current task.
 
 DOC-X-RAY and DIAGRAM-X-RAY now share stable Mermaid target IDs, content hashes, source spans, and heading context. The agent can correlate document-level and diagram-level findings for the exact same block, then distinguish automatic fixes from AI or human review.
 
 ## Agent Capabilities
 
-- Bundles nineteen specialist local MCP servers into one Marketplace install.
+- Bundles twenty specialist local MCP servers into one Marketplace install.
 - Correlates DOC-X-RAY document evidence with DIAGRAM-X-RAY Mermaid evidence through shared block identity.
 - Lets the agent choose the server by artifact type without a separate manual configuration step.
 - Keeps report contracts, review disposition, diff classification, and bounded-repair policy product-specific.
@@ -51,6 +51,7 @@ DOC-X-RAY and DIAGRAM-X-RAY now share stable Mermaid target IDs, content hashes,
 | [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | [![DOC-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.doc-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | [![DOC-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.doc-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | DOCX and Markdown structure diagnostics |
 | [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | [![PIPE-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.pipe-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | [![PIPE-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pipe-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | GitHub Actions static analysis |
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | [![PDF-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.pdf-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | PDF diagnostics and bounded repair |
+| [OCR-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ocr-xray) | `0.1.0` | New at this release | Windows OCR for images and scanned PDFs with glossary grounding and safe redaction copies |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | [![DIAGRAM-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.diagram-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | Deterministic Mermaid/draw.io composition, structural diagnostics, and bounded repair |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | [![MDX-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.mdx-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | MDX diagnostics and bounded repair |
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY version](https://vsmarketplacebadges.dev/version/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | [![PLAYWRIGHT-X-RAY installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.playwright-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | Playwright test diagnostics, bounded repair, and mutation guards |

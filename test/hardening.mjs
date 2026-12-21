@@ -12,6 +12,7 @@ const products = [
   { directory: "pipe-xray", id: "ShunsukeF.pipe-xray", mcp: "pipe-xray.local" },
   { directory: "diagram-xray", id: "ShunsukeF.diagram-xray", mcp: "diagram-xray.local" },
   { directory: "pdf-xray", id: "ShunsukeF.pdf-xray", mcp: "pdf-xray.local" },
+  { directory: "ocr-xray", id: "ShunsukeF.ocr-xray", mcp: "ocr-xray.local" },
   { directory: "mdx-xray", id: "ShunsukeF.mdx-xray", mcp: "mdx-xray.local" },
   { directory: "playwright-xray", id: "ShunsukeF.playwright-xray", mcp: "playwright-xray.local" },
   { directory: "java-xray", id: "ShunsukeF.java-xray", mcp: "java-xray.local" },
@@ -67,7 +68,10 @@ for (const product of products) {
       assert.doesNotMatch(source, /\bfetch\s*\(/, `${relative}: network fetch is forbidden`);
     }
     assert.doesNotMatch(source, /\b(?:axios|WebSocket|XMLHttpRequest)\b/, `${relative}: network clients are forbidden`);
-    if (!(product.directory === "rust-xray" && relative.replaceAll("\\", "/").endsWith("/src/adapter.ts"))) {
+    const isAllowedNativeBridge =
+      (product.directory === "rust-xray" && relative.replaceAll("\\", "/").endsWith("/src/adapter.ts"))
+      || (product.directory === "ocr-xray" && relative.replaceAll("\\", "/").endsWith("/src/runner.ts"));
+    if (!isAllowedNativeBridge) {
       assert.doesNotMatch(source, /from\s+["']node:child_process["']/, `${relative}: child process execution is forbidden`);
     }
     assert.doesNotMatch(source, /https?:\/\//, `${relative}: hard-coded URL is forbidden in runtime source`);
@@ -109,7 +113,7 @@ assert.match(slidePatchSource, /runPatchLifecycle/, "SLIDEX-RAY shared lifecycle
 
 const packRoot = path.join(root, "packages", "extension-pack");
 const pack = JSON.parse(await readFile(path.join(packRoot, "package.json"), "utf8"));
-assert.equal(pack.version, "0.15.1", "Pack version");
+assert.equal(pack.version, "0.16.0", "Pack version");
 assert.deepEqual(pack.extensionPack, [...products.map((product) => product.id), "ShunsukeF.ui-xray", "ShunsukeF.zod-xray", "ShunsukeF.mock-xray", "ShunsukeF.chaos-forge"], "Pack install graph");
 assert.equal(new Set(pack.extensionPack).size, pack.extensionPack.length, "Pack member duplicates");
 assert.ok(existsSync(path.join(packRoot, "test", "package-content.mjs")), "Pack package-content test");

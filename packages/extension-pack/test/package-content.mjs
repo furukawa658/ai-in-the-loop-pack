@@ -58,10 +58,10 @@ const manifestEntry = names.find((name) => name.toLowerCase() === "extension/pac
 const manifest = JSON.parse(strFromU8(files[manifestEntry]));
 assert.equal(manifest.name, "ai-in-the-loop-pack");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.15.1");
-assert.equal(manifest.extensionPack.length, 19);
+assert.equal(manifest.version, "0.16.0");
+assert.equal(manifest.extensionPack.length, 20);
 assert.equal(new Set(manifest.extensionPack).size, manifest.extensionPack.length, "Duplicate extension IDs are not allowed");
-assert.deepEqual(manifest.extensionPack, ["ShunsukeF.slidex-ray", "ShunsukeF.sheet-xray", "ShunsukeF.doc-xray", "ShunsukeF.pipe-xray", "ShunsukeF.diagram-xray", "ShunsukeF.pdf-xray", "ShunsukeF.mdx-xray", "ShunsukeF.playwright-xray", "ShunsukeF.java-xray", "ShunsukeF.csharp-xray-analyzer", "ShunsukeF.blazor-xray", "ShunsukeF.rust-xray", "ShunsukeF.python-xray", "ShunsukeF.openapi-xray", "ShunsukeF.think-xray", "ShunsukeF.ui-xray", "ShunsukeF.zod-xray", "ShunsukeF.mock-xray", "ShunsukeF.chaos-forge"]);
+assert.deepEqual(manifest.extensionPack, ["ShunsukeF.slidex-ray", "ShunsukeF.sheet-xray", "ShunsukeF.doc-xray", "ShunsukeF.pipe-xray", "ShunsukeF.diagram-xray", "ShunsukeF.pdf-xray", "ShunsukeF.ocr-xray", "ShunsukeF.mdx-xray", "ShunsukeF.playwright-xray", "ShunsukeF.java-xray", "ShunsukeF.csharp-xray-analyzer", "ShunsukeF.blazor-xray", "ShunsukeF.rust-xray", "ShunsukeF.python-xray", "ShunsukeF.openapi-xray", "ShunsukeF.think-xray", "ShunsukeF.ui-xray", "ShunsukeF.zod-xray", "ShunsukeF.mock-xray", "ShunsukeF.chaos-forge"]);
 assert.ok(manifest.extensionPack.every((id) => id.startsWith("ShunsukeF.")), "Pack members must use the expected publisher");
 
 for (const readmeName of ["extension/readme.md", "extension/readme.ja.md"]) {
@@ -74,6 +74,7 @@ for (const readmeName of ["extension/readme.md", "extension/readme.ja.md"]) {
     "PIPE-X-RAY",
     "DIAGRAM-X-RAY",
     "PDF-X-RAY",
+    "OCR-X-RAY",
     "MDX-X-RAY",
     "PLAYWRIGHT-X-RAY",
     "JAVA-X-RAY",

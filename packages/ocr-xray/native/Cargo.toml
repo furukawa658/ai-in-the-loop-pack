@@ -1,0 +1,43 @@
+[package]
+name = "ocr-xray"
+version = "0.1.0"
+edition = "2021"
+description = "Deterministic Windows OCR core for OCR-X-RAY"
+license = "Apache-2.0"
+
+[lib]
+name = "ocr_xray"
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1.0"
+blake3 = "1.5"
+clap = { version = "4.5", features = ["derive"] }
+regex = "1.11"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+walkdir = "2.5"
+image = { version = "0.25", default-features = false, features = ["bmp", "jpeg", "png", "webp"] }
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.58"
+features = [
+  "Foundation",
+  "Data_Pdf",
+  "Foundation_Collections",
+  "Globalization",
+  "Graphics_Imaging",
+  "Media_Ocr",
+  "Storage",
+  "Storage_Streams",
+]
+
+[dev-dependencies]
+tempfile = "3.14"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

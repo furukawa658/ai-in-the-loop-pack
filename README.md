@@ -13,7 +13,7 @@ A human installs the extension pack and approves its use. After that, the AI age
 ## Agent Quick Start
 
 1. Install and approve `ShunsukeF.ai-in-the-loop-pack` in VS Code.
-2. Let the agent discover the local stdio MCP servers contributed by the nineteen bundled extensions.
+2. Let the agent discover the local stdio MCP servers contributed by the twenty bundled extensions.
 3. Ask the agent to scan the target, consume the structured report, apply only an allowed correction, and rescan until the stop condition is met.
 
 Example:
@@ -44,9 +44,10 @@ Each report exposes stable IDs, locations, severity, rule-specific evidence, and
 | --- | --- | --- |
 | [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | `.pptx` | `slidex_scan`, `slidex_scan_workspace`, `slidex_apply_patch`, `slidex_heal`, `slidex_diff_scans`, `slidex_rollback` |
 | [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `.xlsx`, `.csv` | `sheetx_scan`, `sheetx_scan_workspace`, `sheetx_diff_scans` |
-| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `.docx`, Markdown | `docx_scan`, `docx_scan_workspace`, `docx_diff_scans` |
+| [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `.docx`, Markdown | `docx_scan`, `docx_scan_workspace`, `docx_read_slice`, `docx_handoff`, `docx_diff_scans` |
 | [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | GitHub Actions YAML | `pipex_scan`, `pipex_scan_workspace`, `pipex_diff_scans`, `pipex_explain_rule`, `pipex_trace_dependency` |
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `.pdf` | `pdfx_scan`, `pdfx_repair`, `pdfx_scan_workspace`, `pdfx_diff_scans` |
+| [OCR-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ocr-xray) | Images and scanned PDFs | `ocrx_read`, `ocrx_scan`, `ocrx_heal`, `ocrx_glossary` |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | Mermaid, draw.io, SVG, Markdown | `diagramx_compose`, `diagramx_scan`, `diagramx_repair`, `diagramx_scan_workspace`, `diagramx_diff_scans` |
 | [MDX-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mdx-xray) | `.mdx` | `mdxx_scan`, `mdxx_repair`, `mdxx_scan_workspace`, `mdxx_diff_scans` |
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | Playwright `*.spec.*`, `*.test.*` | `pwx_scan`, `pwx_repair`, `pwx_scan_workspace`, `pwx_diff_scans` |
@@ -85,6 +86,7 @@ packages/
   doc-xray/        # DOCX and Markdown diagnostics
   pipe-xray/       # GitHub Actions analysis
   pdf-xray/        # PDF diagnostics and bounded repair
+  ocr-xray/        # Windows OCR for images and scanned PDFs
   diagram-xray/    # deterministic Mermaid/draw.io compose, scan, and bounded repair
   mdx-xray/        # MDX diagnostics and bounded repair
   playwright-xray/ # Playwright test diagnostics and bounded repair
@@ -98,7 +100,7 @@ packages/
   ui-xray/         # Windows UIA and browser CDP scan/action/diff
   mock-xray/       # deterministic fixtures and test-data chaos
   chaos-forge/     # deterministic HTTP/TCP/state fault injection
-  extension-pack/  # Marketplace bundle for all nineteen extensions
+  extension-pack/  # Marketplace bundle for all twenty extensions
   agent-guard-pack/  # Marketplace bundle that stops repeated AI agent failures (THINK-X-RAY, ContextTrim, Shintoghi, Hyogi)
 ```
 

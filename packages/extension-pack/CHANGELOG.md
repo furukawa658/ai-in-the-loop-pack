@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.0 - 2026-12-21
+
+- Added OCR-X-RAY 0.1.0 for Windows image and scanned PDF extraction, repository glossary grounding, and safe redaction copies.
+- Updated the bundled tool count, Marketplace README, package verification, and CI packaging to twenty extensions.
+
 ## 0.15.1 - 2026-12-16
 
 - Added THINK-X-RAY 0.1.0 to provide process-level metacognitive diagnostics for AI coding agents.
