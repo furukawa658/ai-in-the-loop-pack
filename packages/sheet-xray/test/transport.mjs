@@ -71,6 +71,26 @@ try {
     xlsxPath
   ])).stdout);
   assert.equal(cliMap.domain, "sheet-xray-map");
+  const cliTrace = JSON.parse((await execFileAsync(process.execPath, [
+    path.join(packageRoot, "dist", "cli.cjs"),
+    "trace",
+    xlsxPath,
+    "Data",
+    "D4",
+    "--direction",
+    "dependents",
+    "--include-hidden"
+  ])).stdout);
+  assert.equal(cliTrace.domain, "sheet-xray-trace");
+  assert.ok(cliTrace.nodes.some((node) => node.key === "Hidden!B1"));
+  const cliPlan = JSON.parse((await execFileAsync(process.execPath, [
+    path.join(packageRoot, "dist", "cli.cjs"),
+    "plan",
+    xlsxPath,
+    "--include-hidden"
+  ])).stdout);
+  assert.equal(cliPlan.domain, "sheet-xray-repair-plan");
+  assert.equal(cliPlan.status, "proposed");
   const cliPatch = JSON.parse((await execFileAsync(process.execPath, [
     path.join(packageRoot, "dist", "cli.cjs"),
     "patch",
@@ -87,7 +107,7 @@ try {
     assert.equal(initialized.result.serverInfo.name, "sheet-xray");
     assert.equal(initialized.result.serverInfo.version, packageVersion);
     const listed = await client.request("tools/list", {});
-    for (const name of ["sheetx_scan", "sheetx_scan_workspace", "sheetx_diff_scans", "sheetx_map", "sheetx_patch"]) {
+    for (const name of ["sheetx_scan", "sheetx_scan_workspace", "sheetx_diff_scans", "sheetx_map", "sheetx_trace", "sheetx_plan", "sheetx_patch"]) {
       assert.ok(listed.result.tools.some((tool) => tool.name === name));
     }
     const mapResponse = await client.request("tools/call", {
@@ -95,6 +115,16 @@ try {
       arguments: { filePath: xlsxPath, includeHidden: true }
     });
     assert.equal(JSON.parse(mapResponse.result.content[0].text).domain, "sheet-xray-map");
+    const traceResponse = await client.request("tools/call", {
+      name: "sheetx_trace",
+      arguments: { filePath: xlsxPath, sheet: "Data", address: "D4", direction: "dependents", includeHidden: true }
+    });
+    assert.ok(JSON.parse(traceResponse.result.content[0].text).nodes.some((node) => node.key === "Hidden!B1"));
+    const planResponse = await client.request("tools/call", {
+      name: "sheetx_plan",
+      arguments: { filePath: xlsxPath, includeHidden: true }
+    });
+    assert.equal(JSON.parse(planResponse.result.content[0].text).status, "proposed");
     const patchResponse = await client.request("tools/call", {
       name: "sheetx_patch",
       arguments: { filePath: xlsxPath, autoFitColumns: true, fitPageWidth: true, freezeHeader: true }
@@ -121,6 +151,7 @@ try {
   assert.equal(hash(await readFile(xlsxPath)), xlsxHash);
   assert.equal(hash(await readFile(csvPath)), csvHash);
   console.log(JSON.stringify({ status: "passed", xlsxAnomalies: cliXlsx.anomalies.length, csvAnomalies: cliCsv.anomalies.length }));
+  process.stdout.write("SHEET-X-RAY v0.4.0 verification passed\n");
 } finally {
   await rm(fixtureDir, { recursive: true, force: true });
 }

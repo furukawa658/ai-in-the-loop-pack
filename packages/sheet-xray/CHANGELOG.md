@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 - 2026-12-21
+
+- Added bounded `sheetx_trace` and CLI `trace` for precedent, dependent, cross-sheet, named-range, cycle, and unresolved-reference analysis.
+- Added read-only `sheetx_plan` and CLI `plan` for numeric-as-text and dominant-formula-pattern repair candidates with risks and verification requirements.
+- Added depth and node limits, explicit hidden-sheet behavior, external-workbook reporting, and no-mutation guarantees for trace and plan operations.
+- Expanded MCP/CLI transport, package-content, and fixture coverage for same-sheet, cross-sheet, named-range, cycle, and repair-plan behavior.
+
 ## 0.3.0 - 2026-12-21
 
 - Added `sheetx_map` and CLI `map` for token-bounded workbook structure and R1C1 formula-pattern summaries.
