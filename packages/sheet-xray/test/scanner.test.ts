@@ -24,9 +24,15 @@ test("scans XLSX with stable sheet and cell identities without modifying it", as
     assert.equal(result.units[0]?.name, "Data");
     assert.equal(result.units[1]?.hidden, true);
     const codes = new Set(result.anomalies.map((anomaly) => anomaly.code));
-    for (const code of ["FORMULA_ERROR", "INVALID_REFERENCE", "CIRCULAR_REFERENCE", "MERGED_CELL_COLLISION", "CELL_TEXT_CLIPPING_ESTIMATED"]) {
+    for (const code of ["FORMULA_ERROR", "INVALID_REFERENCE", "CIRCULAR_REFERENCE", "MERGED_CELL_COLLISION", "CELL_TEXT_CLIPPING_ESTIMATED", "NUMERIC_AS_STRING", "FORMULA_PATTERN_INCONSISTENCY"]) {
       assert.ok(codes.has(code), code);
     }
+    const numericStrings = result.anomalies.filter((anomaly) => anomaly.code === "NUMERIC_AS_STRING");
+    assert.equal(numericStrings.length, 1);
+    assert.equal(numericStrings[0]?.evidence.address, "A4");
+    const clipping = result.anomalies.find((anomaly) => anomaly.code === "CELL_TEXT_CLIPPING_ESTIMATED");
+    assert.equal(clipping?.evidence.recommendedColumnWidth, 58.1);
+    assert.equal(clipping?.remediation?.strategy, "widen_column_without_shrinking");
     const firstCell = result.units[0]?.shapes.find((shape) => shape.metrics?.address === "A1");
     assert.equal(firstCell?.id, "s1-cA1");
   } finally {

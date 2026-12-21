@@ -2,6 +2,8 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
 import { diffScanResults, type ScanResult } from "@ai-in-the-loop/xray-core";
+import { mapSheet } from "./mapper.js";
+import { patchSheet } from "./patcher.js";
 import { scanSheet } from "./scanner.js";
 
 interface JsonRpcRequest {
@@ -72,6 +74,34 @@ function tools(): unknown[] {
           targetReportPath: { type: "string" }
         }
       }
+    },
+    {
+      name: "sheetx_map",
+      description: "Return a token-bounded workbook structure map with ranges, headers, formula patterns, merges, named ranges, and external-link evidence.",
+      inputSchema: {
+        type: "object",
+        required: ["filePath"],
+        properties: {
+          filePath: { type: "string" },
+          includeHidden: { type: "boolean", default: true }
+        }
+      }
+    },
+    {
+      name: "sheetx_patch",
+      description: "Preview or explicitly apply deterministic worksheet layout, print, and freeze-pane patches without changing cell data, formulas, or styles.",
+      inputSchema: {
+        type: "object",
+        required: ["filePath"],
+        properties: {
+          filePath: { type: "string" },
+          autoFitColumns: { type: "boolean", default: true },
+          fitPageWidth: { type: "boolean", default: false },
+          freezeHeader: { type: "boolean", default: false },
+          apply: { type: "boolean", default: false },
+          outputPath: { type: "string" }
+        }
+      }
     }
   ];
 }
@@ -114,6 +144,28 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
     return diffScanResults(await readReport(baseReportPath), await readReport(targetReportPath));
   }
 
+  if (name === "sheetx_map") {
+    const filePath = String(argumentsValue.filePath ?? "");
+    if (!filePath) throw new Error("filePath is required.");
+    return mapSheet(filePath, { includeHidden: argumentsValue.includeHidden !== false });
+  }
+
+  if (name === "sheetx_patch") {
+    const filePath = String(argumentsValue.filePath ?? "");
+    if (!filePath) throw new Error("filePath is required.");
+    const apply = argumentsValue.apply === true;
+    const outputPath = argumentsValue.outputPath ? String(argumentsValue.outputPath) : undefined;
+    if (apply && !outputPath) throw new Error("outputPath is required when apply is true.");
+    const report = await scanSheet(filePath, { includeHidden: true });
+    return patchSheet(filePath, report, {
+      autoFitColumns: argumentsValue.autoFitColumns !== false,
+      fitPageWidth: argumentsValue.fitPageWidth === true,
+      freezeHeader: argumentsValue.freezeHeader === true,
+      apply,
+      outputPath
+    });
+  }
+
   throw new Error(`Unknown tool: ${name}`);
 }
 
@@ -140,7 +192,7 @@ input.on("line", async (line: string) => {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "sheet-xray", version: "0.2.2" }
+          serverInfo: { name: "sheet-xray", version: "0.3.0" }
         }
       });
       return;

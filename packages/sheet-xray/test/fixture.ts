@@ -24,14 +24,17 @@ export async function createFixtureXlsx(outputPath: string): Promise<string> {
  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>
 </Relationships>`);
   files["xl/sharedStrings.xml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
-<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>This text is deliberately wider than the narrow column.</t></si><si><t>merged value</t></si></sst>`);
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>This text is deliberately wider than the narrow column.</t></si><si><t>merged value</t></si><si><t>123</t></si><si><t>00123</t></si></sst>`);
   files["xl/worksheets/sheet1.xml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
- <dimension ref="A1:D3"/><cols><col min="1" max="1" width="8" customWidth="1"/></cols>
+ <sheetPr/><dimension ref="A1:E6"/><sheetViews><sheetView workbookViewId="0"/></sheetViews><cols><col min="1" max="1" width="8" customWidth="1"/></cols>
  <sheetData>
   <row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><f>B2</f><v>2</v></c><c r="C1" t="e"><f>Missing!A1</f><v>#REF!</v></c></row>
   <row r="2"><c r="B2"><f>B1</f><v>1</v></c><c r="D2" t="s"><v>1</v></c></row>
   <row r="3"><c r="A3" t="s"><v>1</v></c><c r="B3" t="s"><v>1</v></c></row>
+  <row r="4"><c r="A4" t="s"><v>2</v></c><c r="C4"><f>D4*2</f><v>2</v></c><c r="D4"><v>1</v></c><c r="E4"><f>SUM(A4)</f><v>123</v></c></row>
+  <row r="5"><c r="C5"><f>D5*2</f><v>4</v></c><c r="D5"><v>2</v></c></row>
+  <row r="6"><c r="B6" t="s"><v>3</v></c><c r="C6"><v>6</v></c></row>
  </sheetData>
  <mergeCells count="1"><mergeCell ref="A3:B3"/></mergeCells>
 </worksheet>`);

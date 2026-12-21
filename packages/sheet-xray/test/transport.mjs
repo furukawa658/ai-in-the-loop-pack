@@ -65,6 +65,21 @@ try {
   ])).stdout);
   const cliXlsx = await cli(xlsxPath, ["--include-hidden"]);
   const cliCsv = await cli(csvPath);
+  const cliMap = JSON.parse((await execFileAsync(process.execPath, [
+    path.join(packageRoot, "dist", "cli.cjs"),
+    "map",
+    xlsxPath
+  ])).stdout);
+  assert.equal(cliMap.domain, "sheet-xray-map");
+  const cliPatch = JSON.parse((await execFileAsync(process.execPath, [
+    path.join(packageRoot, "dist", "cli.cjs"),
+    "patch",
+    xlsxPath,
+    "--auto-fit-columns",
+    "--fit-page-width",
+    "--freeze-header"
+  ])).stdout);
+  assert.equal(cliPatch.status, "preview");
 
   const client = createMcpClient();
   try {
@@ -72,9 +87,20 @@ try {
     assert.equal(initialized.result.serverInfo.name, "sheet-xray");
     assert.equal(initialized.result.serverInfo.version, packageVersion);
     const listed = await client.request("tools/list", {});
-    for (const name of ["sheetx_scan", "sheetx_scan_workspace", "sheetx_diff_scans"]) {
+    for (const name of ["sheetx_scan", "sheetx_scan_workspace", "sheetx_diff_scans", "sheetx_map", "sheetx_patch"]) {
       assert.ok(listed.result.tools.some((tool) => tool.name === name));
     }
+    const mapResponse = await client.request("tools/call", {
+      name: "sheetx_map",
+      arguments: { filePath: xlsxPath, includeHidden: true }
+    });
+    assert.equal(JSON.parse(mapResponse.result.content[0].text).domain, "sheet-xray-map");
+    const patchResponse = await client.request("tools/call", {
+      name: "sheetx_patch",
+      arguments: { filePath: xlsxPath, autoFitColumns: true, fitPageWidth: true, freezeHeader: true }
+    });
+    assert.equal(JSON.parse(patchResponse.result.content[0].text).status, "preview");
+    assert.equal(hash(await readFile(xlsxPath)), xlsxHash);
     for (const [filePath, cliResult] of [[xlsxPath, cliXlsx], [csvPath, cliCsv]]) {
       const response = await client.request("tools/call", {
         name: "sheetx_scan",

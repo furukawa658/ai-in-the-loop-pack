@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
@@ -10,11 +10,14 @@ import { strFromU8, unzipSync } from "fflate";
 import { createFixtureXlsx } from "../dist-ts/test/fixture.js";
 
 const execFileAsync = promisify(execFile);
-const vsixPath = path.resolve(process.argv[2] ?? "");
-if (!process.argv[2]) throw new Error("Usage: node test/vsix-smoke.mjs <file.vsix>");
+const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const packagedFiles = (await readdir(packageRoot)).filter((name) => name.endsWith(".vsix")).sort();
+const vsixPath = process.argv[2]
+  ? path.resolve(process.argv[2])
+  : path.join(packageRoot, packagedFiles.at(-1) ?? "");
+if (!vsixPath.endsWith(".vsix")) throw new Error("No .vsix file found. Run npm run package --workspace sheet-xray first.");
 
 const temporary = await mkdtemp(path.join(os.tmpdir(), "sheet-xray-vsix-"));
-const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function createMcpClient(serverPath) {
   const child = spawn(process.execPath, [serverPath], { cwd: temporary, env: { ...process.env, SHEETXRAY_WASM_PATH: "" }, stdio: ["pipe", "pipe", "pipe"] });
@@ -59,7 +62,7 @@ try {
   const cli = JSON.parse((await execFileAsync(process.execPath, [path.join(temporary, "dist", "cli.cjs"), "scan", workbook, "--include-hidden"], { cwd: temporary })).stdout);
   assert.equal(cli.provider, "openxml-xlsx");
   assert.equal(cli.summary.errorCount, 4);
-  assert.equal(cli.summary.warningCount, 1);
+  assert.equal(cli.summary.warningCount, 3);
 
   const client = createMcpClient(path.join(temporary, "dist", "mcp.cjs"));
   try {
@@ -69,7 +72,7 @@ try {
     const response = await client.request("tools/call", { name: "sheetx_scan", arguments: { filePath: workbook, includeHidden: true } });
     const result = JSON.parse(response.result.content[0].text);
     assert.equal(result.summary.errorCount, 4);
-    assert.equal(result.summary.warningCount, 1);
+    assert.equal(result.summary.warningCount, 3);
   } finally {
     client.close();
   }
