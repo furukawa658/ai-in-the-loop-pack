@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { access, readFile } from "node:fs/promises";
+import { access, open } from "node:fs/promises";
 import path from "node:path";
 import { extractMermaidSourceBlocks, scanMermaidSource } from "@ai-in-the-loop/xray-core";
 import type {
@@ -33,6 +33,33 @@ interface HeadingBlock extends BlockShape {
 }
 
 const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
+const MAX_MARKDOWN_LINES = 100_000;
+const MAX_MARKDOWN_BLOCKS = 20_000;
+const MAX_MARKDOWN_ANOMALIES = 20_000;
+
+export async function readBoundedDocument(filePath: string, maxBytes: number): Promise<Buffer> {
+  if (!Number.isInteger(maxBytes) || maxBytes <= 0) throw new Error("maxBytes must be a positive integer.");
+  const handle = await open(filePath, "r");
+  try {
+    const initialSize = (await handle.stat()).size;
+    if (initialSize > maxBytes) {
+      throw new Error(`Document size ${initialSize} exceeds the ${maxBytes}-byte size limit.`);
+    }
+    const buffer = Buffer.allocUnsafe(initialSize + 1);
+    let offset = 0;
+    while (offset < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, offset, buffer.length - offset, offset);
+      if (bytesRead === 0) break;
+      offset += bytesRead;
+    }
+    if (offset !== initialSize) {
+      throw new Error(`Document changed while reading and crossed the ${maxBytes}-byte size limit.`);
+    }
+    return buffer.subarray(0, offset);
+  } finally {
+    await handle.close();
+  }
+}
 
 function slug(text: string): string {
   return text
@@ -85,6 +112,9 @@ function anomaly(
   evidence: Record<string, EvidenceValue>
 ): XrayAnomaly {
   sequence.value += 1;
+  if (sequence.value > MAX_MARKDOWN_ANOMALIES) {
+    throw new Error(`Markdown anomaly limit exceeded: ${sequence.value} > ${MAX_MARKDOWN_ANOMALIES}.`);
+  }
   return {
     id: `md-anomaly-${sequence.value}`,
     code,
@@ -102,9 +132,8 @@ function anomaly(
 
 export async function scanDocx(targetPath: string, options: DocxScanOptions = {}): Promise<ScanResult> {
   const resolvedPath = path.resolve(targetPath);
-  const bytes = await readFile(resolvedPath);
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
-  if (bytes.byteLength > maxBytes) throw new Error(`DOCX size ${bytes.byteLength} exceeds the ${maxBytes}-byte size limit.`);
+  const bytes = await readBoundedDocument(resolvedPath, maxBytes);
   const native = await scanDocxNative(bytes, {
     maxArchiveEntries: options.maxArchiveEntries ?? 2_000,
     maxExpandedBytes: options.maxExpandedBytes ?? 50 * 1024 * 1024,
@@ -134,16 +163,28 @@ export async function scanDocument(targetPath: string, options: DocxScanOptions 
 
 export async function scanMarkdown(targetPath: string, options: MarkdownScanOptions = {}): Promise<ScanResult> {
   const resolvedPath = path.resolve(targetPath);
-  const bytes = await readFile(resolvedPath);
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
-  if (bytes.byteLength > maxBytes) {
-    throw new Error(`Markdown size ${bytes.byteLength} exceeds the ${maxBytes}-byte size limit.`);
-  }
+  const bytes = await readBoundedDocument(resolvedPath, maxBytes);
   const content = bytes.toString("utf8");
   const lines = content.replace(/^\uFEFF/, "").split(/\r?\n/);
+  if (lines.length > MAX_MARKDOWN_LINES) {
+    throw new Error(`Markdown line limit exceeded: ${lines.length} > ${MAX_MARKDOWN_LINES}.`);
+  }
   const blocks: BlockShape[] = [];
+  const appendBlock = (block: BlockShape): void => {
+    if (blocks.length >= MAX_MARKDOWN_BLOCKS) {
+      throw new Error(`Markdown block limit exceeded: ${blocks.length + 1} > ${MAX_MARKDOWN_BLOCKS}.`);
+    }
+    blocks.push(block);
+  };
   const headings: HeadingBlock[] = [];
   const anomalies: XrayAnomaly[] = [];
+  const appendAnomaly = (finding: XrayAnomaly): void => {
+    if (anomalies.length >= MAX_MARKDOWN_ANOMALIES) {
+      throw new Error(`Markdown anomaly limit exceeded: ${anomalies.length + 1} > ${MAX_MARKDOWN_ANOMALIES}.`);
+    }
+    anomalies.push(finding);
+  };
   const sequence = { value: 0 };
   const headingIds = new Map<string, HeadingBlock>();
   let previousHeadingLevel = 0;
@@ -157,7 +198,7 @@ export async function scanMarkdown(targetPath: string, options: MarkdownScanOpti
         fence = { marker: fenceMatch[1][0]!, length: fenceMatch[1].length };
         const blockId = `md-l${index + 1}`;
         const language = line.slice(fenceMatch[0].length).trim().split(/\s+/, 1)[0] ?? "";
-        blocks.push({ id: blockId, name: `Code block ${index + 1}`, kind: "other", unitIndex: 1, box: { x: 0, y: 0, w: 0, h: 0 }, text: line, line: index + 1, endLine: index + 1, metrics: { line: index + 1, type: "fence", language } });
+        appendBlock({ id: blockId, name: `Code block ${index + 1}`, kind: "other", unitIndex: 1, box: { x: 0, y: 0, w: 0, h: 0 }, text: line, line: index + 1, endLine: index + 1, metrics: { line: index + 1, type: "fence", language } });
         if (!language) {
           anomalies.push(anomaly(
             sequence,
@@ -194,7 +235,7 @@ export async function scanMarkdown(targetPath: string, options: MarkdownScanOpti
         headingId: `empty-${index + 1}`,
         metrics: { line: index + 1, headingLevel: level, type: "heading" }
       };
-      blocks.push(block);
+      appendBlock(block);
       anomalies.push(anomaly(sequence, "EMPTY_HEADING", "error", [blockId], "Heading does not contain a title.", { line: index + 1, level }));
       previousHeadingLevel = level;
       continue;
@@ -218,7 +259,7 @@ export async function scanMarkdown(targetPath: string, options: MarkdownScanOpti
         headingId: id,
         metrics: { line: index + 1, headingLevel: level, headingId: id }
       };
-      blocks.push(block);
+      appendBlock(block);
       headings.push(block);
       if (previousHeadingLevel > 0 && level > previousHeadingLevel + 1) {
         anomalies.push(anomaly(
@@ -251,7 +292,7 @@ export async function scanMarkdown(targetPath: string, options: MarkdownScanOpti
       const headerCells = cells(line);
       const delimiterCells = cells(lines[index + 1] ?? "");
       const tableId = `md-l${index + 1}`;
-      blocks.push({ id: tableId, name: `Table ${index + 1}`, kind: "other", unitIndex: 1, box: { x: 0, y: 0, w: 0, h: 0 }, text: line, line: index + 1, endLine: index + 2, metrics: { line: index + 1, columns: headerCells.length, type: "table" } });
+      appendBlock({ id: tableId, name: `Table ${index + 1}`, kind: "other", unitIndex: 1, box: { x: 0, y: 0, w: 0, h: 0 }, text: line, line: index + 1, endLine: index + 2, metrics: { line: index + 1, columns: headerCells.length, type: "table" } });
       let row = index + 2;
       while (row < lines.length && (lines[row] ?? "").trim().includes("|") && !(lines[row] ?? "").trim().startsWith("#")) {
         const rowCells = cells(lines[row] ?? "");
@@ -282,7 +323,7 @@ export async function scanMarkdown(targetPath: string, options: MarkdownScanOpti
     }
 
     if (line.trim()) {
-      blocks.push({ id: `md-l${index + 1}`, name: `Line ${index + 1}`, kind: "text", unitIndex: 1, box: { x: 0, y: 0, w: 0, h: 0 }, text: line, line: index + 1, endLine: index + 1, metrics: { line: index + 1, type: "paragraph" } });
+      appendBlock({ id: `md-l${index + 1}`, name: `Line ${index + 1}`, kind: "text", unitIndex: 1, box: { x: 0, y: 0, w: 0, h: 0 }, text: line, line: index + 1, endLine: index + 1, metrics: { line: index + 1, type: "paragraph" } });
     }
   }
 
@@ -302,7 +343,12 @@ export async function scanMarkdown(targetPath: string, options: MarkdownScanOpti
       continue;
     }
     for (const match of line.matchAll(/\[[^\]]+\]\(#([^)\s]+)\)/g)) {
-      const anchor = decodeURIComponent(match[1] ?? "");
+      let anchor = match[1] ?? "";
+      try {
+        anchor = decodeURIComponent(anchor);
+      } catch {
+        // Preserve malformed percent escapes so they are reported as broken anchors.
+      }
       if (!headingIds.has(anchor)) {
         const target = blocks.find((block) => block.line === index + 1)?.id ?? `md-l${index + 1}`;
         anomalies.push(anomaly(
@@ -364,7 +410,7 @@ export async function scanMarkdown(targetPath: string, options: MarkdownScanOpti
     const findings = scanMermaidSource(block.content, blockIndex);
     if (!block.closed) {
       sequence.value += 1;
-      anomalies.push({
+      appendAnomaly({
         id: `md-anomaly-${sequence.value}`,
         code: "DIAG-007",
         severity: "error",
@@ -380,7 +426,7 @@ export async function scanMarkdown(targetPath: string, options: MarkdownScanOpti
       sequence.value += 1;
       const relativeLine = finding.location?.line ?? 1;
       const sourceLine = block.contentStartLine + relativeLine - 1;
-      anomalies.push({
+      appendAnomaly({
         ...finding,
         id: `md-anomaly-${sequence.value}`,
         unitIndex: 1,

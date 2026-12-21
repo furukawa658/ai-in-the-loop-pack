@@ -147,7 +147,52 @@ fn parse_attributes(source: &str, cursor: &mut usize) -> Result<HashMap<String, 
         *cursor = end + 1;
     }
 }
-fn parse_element(source: &str, cursor: &mut usize) -> Result<XmlNode, String> {
+const MAX_XML_DEPTH: usize = 256;
+const MAX_XML_NODES: usize = 20_000;
+const MAX_DOCX_SHAPES: usize = 20_000;
+const MAX_DOCX_ANOMALIES: usize = 20_000;
+
+fn consume_xml_misc(source: &str, cursor: &mut usize, allow_cdata: bool) -> Result<Option<String>, String> {
+    let remaining = &source[*cursor..];
+    if remaining.starts_with("<!--") {
+        let end = remaining[4..]
+            .find("-->")
+            .ok_or("Unclosed XML comment")?
+            + *cursor
+            + 4;
+        *cursor = end + 3;
+        return Ok(Some(String::new()));
+    }
+    if remaining.starts_with("<?") {
+        let end = remaining[2..]
+            .find("?>")
+            .ok_or("Unclosed XML processing instruction")?
+            + *cursor
+            + 2;
+        *cursor = end + 2;
+        return Ok(Some(String::new()));
+    }
+    if allow_cdata && remaining.starts_with("<![CDATA[") {
+        let end = remaining[9..]
+            .find("]]>")
+            .ok_or("Unclosed XML CDATA section")?
+            + *cursor
+            + 9;
+        let content = &source[*cursor + 9..end];
+        *cursor = end + 3;
+        return Ok(Some(content.to_string()));
+    }
+    Ok(None)
+}
+
+fn parse_element(source: &str, cursor: &mut usize, depth: usize, node_count: &mut usize) -> Result<XmlNode, String> {
+    *node_count += 1;
+    if *node_count > MAX_XML_NODES {
+        return Err(format!("DOCX XML node limit exceeded: {node_count} > {MAX_XML_NODES}"));
+    }
+    if depth > MAX_XML_DEPTH {
+        return Err(format!("DOCX XML nesting limit exceeded: {depth} > {MAX_XML_DEPTH}"));
+    }
     if source.as_bytes().get(*cursor) != Some(&b'<') {
         return Err("Expected '<'".into());
     }
@@ -180,6 +225,10 @@ fn parse_element(source: &str, cursor: &mut usize) -> Result<XmlNode, String> {
             node.text.push_str(&decode_entities(&source[*cursor..next]));
         }
         *cursor = next;
+        if let Some(misc_text) = consume_xml_misc(source, cursor, true)? {
+            node.text.push_str(&misc_text);
+            continue;
+        }
         if source.as_bytes().get(*cursor + 1) == Some(&b'/') {
             *cursor += 2;
             let closing = parse_name(source, cursor)?;
@@ -193,7 +242,7 @@ fn parse_element(source: &str, cursor: &mut usize) -> Result<XmlNode, String> {
             *cursor += 1;
             return Ok(node);
         }
-        node.children.push(parse_element(source, cursor)?);
+        node.children.push(parse_element(source, cursor, depth + 1, node_count)?);
     }
 }
 fn parse_xml(source: &str) -> Result<XmlNode, String> {
@@ -201,26 +250,43 @@ fn parse_xml(source: &str) -> Result<XmlNode, String> {
     let source = source.trim_start_matches('\u{feff}');
     loop {
         skip_space(source, &mut cursor);
-        if source.as_bytes().get(cursor) == Some(&b'<')
-            && (source.as_bytes().get(cursor + 1) == Some(&b'?')
-                || source.as_bytes().get(cursor + 1) == Some(&b'!'))
-        {
-            let end = source[cursor..]
-                .find('>')
-                .ok_or("Unclosed XML declaration")?
-                + cursor;
-            cursor = end + 1;
-            continue;
+        if consume_xml_misc(source, &mut cursor, false)?.is_none() {
+            break;
         }
-        break;
     }
-    parse_element(source, &mut cursor)
+    let mut node_count = 0;
+    let root = parse_element(source, &mut cursor, 0, &mut node_count)?;
+    loop {
+        skip_space(source, &mut cursor);
+        if consume_xml_misc(source, &mut cursor, false)?.is_none() {
+            break;
+        }
+    }
+    if cursor != source.len() {
+        return Err("Unexpected data after the XML root element".into());
+    }
+    Ok(root)
 }
+#[cfg(test)]
 fn xml_text(node: &XmlNode) -> String {
     let mut output = node.text.clone();
     for child in &node.children {
         output.push_str(&xml_text(child));
     }
+    output
+}
+
+fn visible_text(node: &XmlNode) -> String {
+    fn visit(node: &XmlNode, output: &mut String) {
+        if local_name(&node.name) == "t" {
+            output.push_str(&node.text);
+        }
+        for child in &node.children {
+            visit(child, output);
+        }
+    }
+    let mut output = String::new();
+    visit(node, &mut output);
     output
 }
 
@@ -288,11 +354,18 @@ fn unzip_entries(
         let decoded = match method {
             0 => compressed.to_vec(),
             8 => {
-                let mut decoder = DeflateDecoder::new(compressed);
+                let remaining = max_expanded_bytes.saturating_sub(expanded);
+                let mut decoder = DeflateDecoder::new(compressed).take((remaining as u64) + 1);
                 let mut value = Vec::new();
                 decoder
                     .read_to_end(&mut value)
                     .map_err(|error| format!("Deflate {name}: {error}"))?;
+                if value.len() > remaining {
+                    return Err(format!(
+                        "DOCX expanded byte limit exceeded: {} > {max_expanded_bytes}",
+                        expanded + value.len()
+                    ));
+                }
                 value
             }
             value => return Err(format!("Unsupported ZIP method {value} for {name}")),
@@ -328,11 +401,10 @@ fn normalize_path(path: &str) -> String {
     parts.join("/")
 }
 fn resolve_part(base: &str, target: &str) -> String {
-    let cleaned = target.trim_start_matches('/');
-    if cleaned.starts_with("word/") {
-        normalize_path(cleaned)
+    if target.starts_with('/') {
+        normalize_path(target.trim_start_matches('/'))
     } else {
-        normalize_path(&format!("{}/{}", parent_path(base), cleaned))
+        normalize_path(&format!("{}/{}", parent_path(base), target))
     }
 }
 fn parent_path(path: &str) -> &str {
@@ -356,26 +428,9 @@ fn parse_docx_xml(source: &str, max_entities: usize) -> Result<XmlNode, String> 
     parse_xml(source)
 }
 
-fn legacy_xml_text(source: &str, max_entities: usize) -> Option<String> {
-    let root = parse_docx_xml(source, max_entities).ok()?;
-    let version = source
-        .strip_prefix("<?xml")
-        .and_then(|declaration| {
-            declaration
-                .find("?>")
-                .map(|end| declaration[..end].to_string())
-        })
-        .and_then(|declaration| {
-            declaration.find("version=\"").and_then(|start| {
-                let value = &declaration[start + "version=\"".len()..];
-                value
-                    .split_once('"')
-                    .map(|(version, _)| version.to_string())
-            })
-        })
-        .unwrap_or_default();
-    let attributes = root.attributes.values().cloned().collect::<String>();
-    Some(format!("{version}{}{attributes}", xml_text(&root)))
+fn legacy_xml_text(source: &str, max_entities: usize) -> Result<String, String> {
+    let root = parse_docx_xml(source, max_entities)?;
+    Ok(visible_text(&root))
 }
 
 #[derive(Debug, Serialize)]
@@ -419,15 +474,27 @@ struct ScanOutput {
     anomalies: Vec<Anomaly>,
 }
 
+fn relationship_path(part_path: &str) -> String {
+    let (directory, filename) = part_path
+        .rsplit_once('/')
+        .unwrap_or(("", part_path));
+    if directory.is_empty() {
+        format!("_rels/{filename}.rels")
+    } else {
+        format!("{directory}/_rels/{filename}.rels")
+    }
+}
+
 fn relationship_map(
     entries: &HashMap<String, Vec<u8>>,
     max_entities: usize,
-) -> Result<HashMap<String, (String, String)>, String> {
-    let path = "word/_rels/document.xml.rels";
-    let Some(_) = entries.get(path) else {
+    part_path: &str,
+) -> Result<HashMap<String, (String, String, bool)>, String> {
+    let rels_path = relationship_path(part_path);
+    let Some(_) = entries.get(&rels_path) else {
         return Ok(HashMap::new());
     };
-    let root = parse_docx_xml(&read_entry(entries, path)?, max_entities)?;
+    let root = parse_docx_xml(&read_entry(entries, &rels_path)?, max_entities)?;
     Ok(root
         .descendants("Relationship")
         .into_iter()
@@ -435,11 +502,14 @@ fn relationship_map(
             let id = node.attr("Id");
             let target = node.attr("Target");
             let relation_type = node.attr("Type");
+            let is_external = node.attr("TargetMode").eq_ignore_ascii_case("External");
             (!id.is_empty() && !target.is_empty()).then(|| {
-                (
-                    id,
-                    (resolve_part("word/document.xml", &target), relation_type),
-                )
+                let resolved_target = if is_external {
+                    target
+                } else {
+                    resolve_part(part_path, &target)
+                };
+                (id, (resolved_target, relation_type, is_external))
             })
         })
         .collect())
@@ -449,14 +519,19 @@ fn collect_paragraphs(root: &XmlNode, shapes: &mut Vec<Shape>) {
     fn visit(node: &XmlNode, paragraph: &mut usize, shapes: &mut Vec<Shape>) {
         for element in node.children("p") {
             *paragraph += 1;
+            let numbering_id = element
+                .descendants("numId")
+                .first()
+                .map(|node| node.attr("val"))
+                .unwrap_or_default();
             shapes.push(Shape {
                 id: format!("docx-p{}", paragraph),
                 name: format!("Paragraph {}", paragraph),
                 kind: "text".into(),
                 unit_index: 1,
                 bounds: serde_json::json!({"x":0,"y":0,"w":0,"h":0}),
-                text: Some(element.children("t").into_iter().map(xml_text).collect::<String>()),
-                metrics: serde_json::json!({"part":"docx","paragraph":paragraph,"type":"paragraph"}),
+                text: Some(visible_text(element)),
+                metrics: serde_json::json!({"part":"docx","paragraph":paragraph,"type":"paragraph","numberingId":numbering_id}),
             });
         }
         for child in &node.children {
@@ -480,18 +555,108 @@ fn collect_tables(root: &XmlNode, shapes: &mut Vec<Shape>) {
             kind: "other".into(),
             unit_index: 1,
             bounds: serde_json::json!({"x":0,"y":0,"w":0,"h":0}),
-            text: Some(xml_text(table)),
+            text: Some(visible_text(table)),
             metrics: serde_json::json!({"table":index + 1,"rows":table.descendants("tr").len(),"type":"table"}),
         });
     }
 }
+fn relationship_attribute_value(root: &XmlNode, target: &XmlNode, attribute_name: &str) -> Option<String> {
+    const RELATIONSHIP_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    fn visit(
+        node: &XmlNode,
+        target: &XmlNode,
+        attribute_name: &str,
+        inherited: &HashMap<String, String>,
+    ) -> Option<String> {
+        let mut namespaces = inherited.clone();
+        for (key, value) in &node.attributes {
+            if let Some(prefix) = key.strip_prefix("xmlns:") {
+                namespaces.insert(prefix.to_string(), value.clone());
+            }
+        }
+        if std::ptr::eq(node, target) {
+            for (key, value) in &node.attributes {
+                let Some((prefix, name)) = key.split_once(':') else { continue };
+                if name == attribute_name
+                    && namespaces.get(prefix).is_some_and(|namespace| namespace == RELATIONSHIP_NS)
+                {
+                    return Some(value.clone());
+                }
+            }
+            return None;
+        }
+        for child in &node.children {
+            if let Some(value) = visit(child, target, attribute_name, &namespaces) {
+                return Some(value);
+            }
+        }
+        None
+    }
+    visit(root, target, attribute_name, &HashMap::new())
+}
+
+fn referenced_relationship_ids(root: &XmlNode) -> HashSet<String> {
+    const RELATIONSHIP_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    fn visit(node: &XmlNode, inherited: &HashMap<String, String>, output: &mut HashSet<String>) {
+        let mut namespaces = inherited.clone();
+        for (key, value) in &node.attributes {
+            if let Some(prefix) = key.strip_prefix("xmlns:") {
+                namespaces.insert(prefix.to_string(), value.clone());
+            }
+        }
+        for (key, value) in &node.attributes {
+            let Some((prefix, attribute_name)) = key.split_once(':') else { continue };
+            if matches!(attribute_name, "id" | "embed" | "link")
+                && namespaces.get(prefix).is_some_and(|namespace| namespace == RELATIONSHIP_NS)
+                && !value.is_empty()
+            {
+                output.insert(value.clone());
+            }
+        }
+        for child in &node.children {
+            visit(child, &namespaces, output);
+        }
+    }
+    let mut output = HashSet::new();
+    visit(root, &HashMap::new(), &mut output);
+    output
+}
+
+fn image_relationship_ids(root: &XmlNode) -> Vec<String> {
+    const RELATIONSHIP_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    fn visit(node: &XmlNode, inherited: &HashMap<String, String>, output: &mut Vec<String>) {
+        let mut namespaces = inherited.clone();
+        for (key, value) in &node.attributes {
+            if let Some(prefix) = key.strip_prefix("xmlns:") {
+                namespaces.insert(prefix.to_string(), value.clone());
+            }
+        }
+        if local_name(&node.name) == "blip" {
+            for (key, value) in &node.attributes {
+                let Some((prefix, attribute_name)) = key.split_once(':') else { continue };
+                if attribute_name == "embed"
+                    && namespaces.get(prefix).is_some_and(|namespace| namespace == RELATIONSHIP_NS)
+                    && !value.is_empty()
+                {
+                    output.push(value.clone());
+                }
+            }
+        }
+        for child in &node.children {
+            visit(child, &namespaces, output);
+        }
+    }
+    let mut output = Vec::new();
+    visit(root, &HashMap::new(), &mut output);
+    output
+}
+
 fn collect_images(
     root: &XmlNode,
-    relationships: &HashMap<String, (String, String)>,
+    relationships: &HashMap<String, (String, String, bool)>,
     shapes: &mut Vec<Shape>,
 ) {
-    for blip in root.descendants("blip") {
-        let relationship_id = blip.attr("embed");
+    for relationship_id in image_relationship_ids(root) {
         let index = shapes
             .iter()
             .filter(|shape| {
@@ -506,7 +671,7 @@ fn collect_images(
             unit_index: 1,
             bounds: serde_json::json!({"x":0,"y":0,"w":0,"h":0}),
             text: None,
-            metrics: serde_json::json!({"relationshipId":relationship_id,"target":relationships.get(&relationship_id).map(|(target, _)| target).cloned().unwrap_or_default(),"type":"image"}),
+            metrics: serde_json::json!({"relationshipId":relationship_id,"target":relationships.get(&relationship_id).map(|(target, _, _)| target).cloned().unwrap_or_default(),"type":"image"}),
         });
     }
 }
@@ -516,7 +681,13 @@ fn add_anomaly(
     targets: Vec<String>,
     message: String,
     evidence: serde_json::Value,
-) {
+) -> Result<(), String> {
+    if anomalies.len() >= MAX_DOCX_ANOMALIES {
+        return Err(format!(
+            "DOCX anomaly limit exceeded: {} > {MAX_DOCX_ANOMALIES}",
+            anomalies.len() + 1
+        ));
+    }
     anomalies.push(Anomaly {
         id: format!("docx-{}-{}", code.to_ascii_lowercase(), anomalies.len() + 1),
         code: code.into(),
@@ -526,7 +697,58 @@ fn add_anomaly(
         message,
         evidence,
     });
+    Ok(())
 }
+
+fn audit_part_relationships(
+    part_path: &str,
+    entries: &HashMap<String, Vec<u8>>,
+    max_entities: usize,
+    anomalies: &mut Vec<Anomaly>,
+) -> Result<(), String> {
+    let root = parse_docx_xml(&read_entry(entries, part_path)?, max_entities)?;
+    let relationships = relationship_map(entries, max_entities, part_path)?;
+    let mut relationship_ids = relationships.keys().cloned().collect::<Vec<_>>();
+    relationship_ids.sort();
+    for id in relationship_ids {
+        let (target, relation_type, is_external) = relationships.get(&id).expect("relationship ID exists");
+        if !is_external && !entries.contains_key(target) {
+            add_anomaly(
+                anomalies,
+                "BROKEN_RELATIONSHIP",
+                vec![],
+                format!("Relationship {id} points to missing part {target}."),
+                serde_json::json!({"relationshipId":id,"target":target,"relationshipType":relation_type,"part":part_path}),
+            )?;
+        }
+    }
+    let mut references = referenced_relationship_ids(&root).into_iter().collect::<Vec<_>>();
+    references.sort();
+    for relationship_id in references {
+        if relationships.contains_key(&relationship_id) {
+            continue;
+        }
+        add_anomaly(
+            anomalies,
+            "BROKEN_RELATIONSHIP",
+            vec![],
+            format!("Relationship {relationship_id} is referenced by {part_path} but is not defined in {}.", relationship_path(part_path)),
+            serde_json::json!({"relationshipId":relationship_id,"target":"","kind":"reference","part":part_path}),
+        )?;
+    }
+    Ok(())
+}
+
+fn ensure_shape_limit(shapes: &[Shape]) -> Result<(), String> {
+    if shapes.len() > MAX_DOCX_SHAPES {
+        return Err(format!(
+            "DOCX shape limit exceeded: {} > {MAX_DOCX_SHAPES}",
+            shapes.len()
+        ));
+    }
+    Ok(())
+}
+
 fn scan_docx(
     bytes: &[u8],
     max_entries: usize,
@@ -536,7 +758,7 @@ fn scan_docx(
     let entries = unzip_entries(bytes, max_entries, max_expanded_bytes)?;
     let document_text = read_entry(&entries, "word/document.xml")?;
     let document = parse_docx_xml(&document_text, max_entities)?;
-    let relationships = relationship_map(&entries, max_entities)?;
+    let relationships = relationship_map(&entries, max_entities, "word/document.xml")?;
     let valid_numbering = if let Some(bytes) = entries.get("word/numbering.xml") {
         let numbering = parse_docx_xml(&String::from_utf8_lossy(bytes), max_entities)?;
         numbering
@@ -554,20 +776,44 @@ fn scan_docx(
     if let Some(body) = body {
         collect_paragraphs(body, &mut shapes);
     }
+    ensure_shape_limit(&shapes)?;
     collect_tables(&document, &mut shapes);
+    ensure_shape_limit(&shapes)?;
     collect_images(&document, &relationships, &mut shapes);
-    for (id, (target, relation_type)) in &relationships {
-        if !entries.contains_key(target) {
+    ensure_shape_limit(&shapes)?;
+    for image in shapes.iter().filter(|shape| {
+        shape.metrics.get("type").and_then(|value| value.as_str()) == Some("image")
+    }) {
+        let relationship_id = image.metrics
+            .get("relationshipId")
+            .and_then(|value| value.as_str())
+            .unwrap_or_default();
+        if !relationship_id.is_empty() && !relationships.contains_key(relationship_id) {
+            add_anomaly(
+                &mut anomalies,
+                "BROKEN_RELATIONSHIP",
+                vec![image.id.clone()],
+                format!("Image relationship {relationship_id} is not defined in word/_rels/document.xml.rels."),
+                serde_json::json!({"relationshipId":relationship_id,"target":"","kind":"image"}),
+            )?;
+        }
+    }
+    let mut relationship_ids = relationships.keys().cloned().collect::<Vec<_>>();
+    relationship_ids.sort();
+    for id in relationship_ids {
+        let (target, relation_type, is_external) = relationships.get(&id).expect("relationship ID exists");
+        if !is_external && !entries.contains_key(target) {
             add_anomaly(
                 &mut anomalies,
                 "BROKEN_RELATIONSHIP",
                 vec![],
                 format!("Relationship {id} points to missing part {target}."),
                 serde_json::json!({"relationshipId":id,"target":target,"relationshipType":relation_type}),
-            );
+            )?;
         }
     }
     let mut referenced_ids = HashSet::new();
+    let mut audited_parts = HashSet::new();
     if let Some(body) = body {
         for id_node in body.descendants("numId") {
             let id = id_node.attr("val");
@@ -576,13 +822,14 @@ fn scan_docx(
             }
         }
         for reference in body.descendants("headerReference") {
-            let relation_id = reference.attr("r:id");
+            let relation_id = relationship_attribute_value(&document, reference, "id").unwrap_or_default();
             let identity = format!("header{}", reference.attr("type"));
-            let target = relationships
-                .get(&relation_id)
-                .map(|(target, _)| target)
+            let relationship = relationships.get(&relation_id);
+            let target = relationship
+                .map(|(target, _, _)| target)
                 .cloned()
                 .unwrap_or_default();
+            let is_external = relationship.is_some_and(|(_, _, external)| *external);
             let index = shapes
                 .iter()
                 .filter(|shape| {
@@ -592,9 +839,14 @@ fn scan_docx(
                 + 1;
             let text = entries
                 .get(&target)
-                .and_then(|bytes| legacy_xml_text(&String::from_utf8_lossy(bytes), max_entities));
+                .map(|bytes| legacy_xml_text(&String::from_utf8_lossy(bytes), max_entities))
+                .transpose()?;
+            if !is_external && entries.contains_key(&target) && audited_parts.insert(target.clone()) {
+                audit_part_relationships(&target, &entries, max_entities, &mut anomalies)?;
+            }
             shapes.push(Shape { id: format!("docx-header{index}"), name: format!("header {index}"), kind: "other".into(), unit_index: 1, bounds: serde_json::json!({"x":0,"y":0,"w":0,"h":0}), text, metrics: serde_json::json!({"type":"header","identity":identity,"relationshipId":relation_id,"target":target}) });
-            if relation_id.is_empty() || target.is_empty() || !entries.contains_key(&target) {
+            ensure_shape_limit(&shapes)?;
+            if relation_id.is_empty() || target.is_empty() || (!is_external && !entries.contains_key(&target)) {
                 add_anomaly(
                     &mut anomalies,
                     "BROKEN_RELATIONSHIP",
@@ -608,17 +860,18 @@ fn scan_docx(
                         }
                     ),
                     serde_json::json!({"relationshipId":relation_id,"target":target,"kind":"header"}),
-                );
+                )?;
             }
         }
         for reference in body.descendants("footerReference") {
-            let relation_id = reference.attr("r:id");
+            let relation_id = relationship_attribute_value(&document, reference, "id").unwrap_or_default();
             let identity = format!("footer{}", reference.attr("type"));
-            let target = relationships
-                .get(&relation_id)
-                .map(|(target, _)| target)
+            let relationship = relationships.get(&relation_id);
+            let target = relationship
+                .map(|(target, _, _)| target)
                 .cloned()
                 .unwrap_or_default();
+            let is_external = relationship.is_some_and(|(_, _, external)| *external);
             let index = shapes
                 .iter()
                 .filter(|shape| {
@@ -628,9 +881,14 @@ fn scan_docx(
                 + 1;
             let text = entries
                 .get(&target)
-                .and_then(|bytes| legacy_xml_text(&String::from_utf8_lossy(bytes), max_entities));
+                .map(|bytes| legacy_xml_text(&String::from_utf8_lossy(bytes), max_entities))
+                .transpose()?;
+            if !is_external && entries.contains_key(&target) && audited_parts.insert(target.clone()) {
+                audit_part_relationships(&target, &entries, max_entities, &mut anomalies)?;
+            }
             shapes.push(Shape { id: format!("docx-footer{index}"), name: format!("footer {index}"), kind: "other".into(), unit_index: 1, bounds: serde_json::json!({"x":0,"y":0,"w":0,"h":0}), text, metrics: serde_json::json!({"type":"footer","identity":identity,"relationshipId":relation_id,"target":target}) });
-            if relation_id.is_empty() || target.is_empty() || !entries.contains_key(&target) {
+            ensure_shape_limit(&shapes)?;
+            if relation_id.is_empty() || target.is_empty() || (!is_external && !entries.contains_key(&target)) {
                 add_anomaly(
                     &mut anomalies,
                     "BROKEN_RELATIONSHIP",
@@ -644,10 +902,36 @@ fn scan_docx(
                         }
                     ),
                     serde_json::json!({"relationshipId":relation_id,"target":target,"kind":"footer"}),
-                );
+                )?;
             }
         }
     }
+    if body.is_some() {
+        let mut referenced_relationships = referenced_relationship_ids(&document).into_iter().collect::<Vec<_>>();
+        referenced_relationships.sort();
+        for relationship_id in referenced_relationships {
+            if relationships.contains_key(&relationship_id) {
+                continue;
+            }
+            let already_reported = anomalies.iter().any(|anomaly| {
+                anomaly.evidence
+                    .get("relationshipId")
+                    .and_then(|value| value.as_str())
+                    == Some(relationship_id.as_str())
+            });
+            if !already_reported {
+                add_anomaly(
+                    &mut anomalies,
+                    "BROKEN_RELATIONSHIP",
+                    vec![],
+                    format!("Relationship {relationship_id} is referenced by the document but is not defined in word/_rels/document.xml.rels."),
+                    serde_json::json!({"relationshipId":relationship_id,"target":"","kind":"reference"}),
+                )?;
+            }
+        }
+    }
+    let mut referenced_ids = referenced_ids.into_iter().collect::<Vec<_>>();
+    referenced_ids.sort();
     for id in referenced_ids {
         if !valid_numbering.contains(&id) {
             add_anomaly(
@@ -656,7 +940,7 @@ fn scan_docx(
                 vec![],
                 format!("Numbering ID {id} is not defined in word/numbering.xml."),
                 serde_json::json!({"numberingId":id}),
-            );
+            )?;
         }
     }
     if let Some(body) = body
@@ -675,6 +959,7 @@ fn scan_docx(
             text: None,
             metrics: serde_json::json!({"type":"section","pageStart":page_start}),
         });
+        ensure_shape_limit(&shapes)?;
     }
     Ok(ScanOutput {
         provider: "openxml-docx".into(),
@@ -759,5 +1044,46 @@ mod tests {
             normalize_path("word/parts/../media/x.png"),
             "word/media/x.png"
         );
+        assert_eq!(
+            resolve_part("word/document.xml", "word/header.xml"),
+            "word/word/header.xml"
+        );
+        assert_eq!(
+            resolve_part("word/document.xml", "/word/header.xml"),
+            "word/header.xml"
+        );
+    }
+    #[test]
+    fn rejects_excessive_xml_nesting() {
+        let depth = MAX_XML_DEPTH + 2;
+        let source = format!("{}x{}", "<a>".repeat(depth), "</a>".repeat(depth));
+        assert!(parse_xml(&source).is_err_and(|error| error.contains("nesting limit")));
+    }
+    #[test]
+    fn rejects_trailing_xml_data() {
+        assert!(parse_xml("<a/>not-xml").is_err_and(|error| error.contains("after the XML root")));
+    }
+    #[test]
+    fn parses_valid_xml_miscellaneous_content() {
+        let root = parse_xml("<?xml version=\"1.0\"?><a><!-- note --><![CDATA[x<y]]><?target value?></a><!-- after -->").unwrap();
+        assert_eq!(xml_text(&root), "x<y");
+    }
+    #[test]
+    fn resolves_relationship_attributes_by_namespace_uri() {
+        let root = parse_xml("<a xmlns:o=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><b o:id=\"rId404\"/></a>").unwrap();
+        assert!(referenced_relationship_ids(&root).contains("rId404"));
+    }
+    #[test]
+    fn rejects_excessive_xml_nodes() {
+        let source = format!("<a>{}</a>", "<b/>".repeat(MAX_XML_NODES + 1));
+        assert!(parse_xml(&source).is_err_and(|error| error.contains("node limit")));
+    }
+    #[test]
+    fn rejects_excessive_docx_anomalies() {
+        let mut anomalies = Vec::new();
+        for index in 0..MAX_DOCX_ANOMALIES {
+            add_anomaly(&mut anomalies, "TEST", vec![], format!("item {index}"), serde_json::json!({})).unwrap();
+        }
+        assert!(add_anomaly(&mut anomalies, "TEST", vec![], "overflow".into(), serde_json::json!({})).is_err());
     }
 }

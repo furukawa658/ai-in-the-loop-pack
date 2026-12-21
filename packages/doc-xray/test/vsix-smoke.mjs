@@ -37,16 +37,18 @@ function runMcp(serverPath, env, filePath) {
         if (line.trim()) responses.push(JSON.parse(line));
         newline = buffer.indexOf("\n");
       }
-      if (responses.length === 2) child.stdin.end();
+      if (responses.length === 4) child.stdin.end();
     });
     child.on("error", reject);
     child.on("exit", (code) => {
       clearTimeout(timer);
       if (code !== 0) return reject(new Error(stderr || `MCP exit code ${code}`));
-      resolve(responses);
+      resolve(responses.sort((left, right) => left.id - right.id));
     });
     child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} })}\n`);
-    child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "docx_scan", arguments: { filePath } } })}\n`);
+    child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} })}\n`);
+    child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "docx_read_slice", arguments: { filePath, blockId: "docx-p1" } } })}\n`);
+    child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "docx_handoff", arguments: { filePath } } })}\n`);
   });
 }
 
@@ -73,12 +75,19 @@ try {
   const cliResult = JSON.parse(cli.stdout);
   assert.equal(cliResult.provider, "openxml-docx");
   assert.ok(cliResult.units[0].shapes.length > 0);
+  const cliSlice = JSON.parse((await runNode([path.join(extensionRoot, "dist", "cli.cjs"), "slice", fixturePath, "--block", "docx-p1"], { env })).stdout);
+  assert.equal(cliSlice.text, "Packaged smoke");
+  const cliHandoff = JSON.parse((await runNode([path.join(extensionRoot, "dist", "cli.cjs"), "handoff", fixturePath], { env })).stdout);
+  assert.equal(cliHandoff.status, "NO_ACTION_REQUIRED");
 
   const responses = await runMcp(path.join(extensionRoot, "dist", "mcp.cjs"), env, fixturePath);
-  assert.equal(responses[0].result.serverInfo.version, "0.2.4");
-  const mcpResult = JSON.parse(responses[1].result.content[0].text);
-  assert.equal(mcpResult.provider, "openxml-docx");
-  assert.equal(mcpResult.units[0].shapes.length, cliResult.units[0].shapes.length);
+  assert.equal(responses[0].result.serverInfo.version, "0.3.0");
+  assert.ok(responses[1].result.tools.some((tool) => tool.name === "docx_read_slice"));
+  assert.ok(responses[1].result.tools.some((tool) => tool.name === "docx_handoff"));
+  const mcpSlice = JSON.parse(responses[2].result.content[0].text);
+  const mcpHandoff = JSON.parse(responses[3].result.content[0].text);
+  assert.equal(mcpSlice.text, cliSlice.text);
+  assert.equal(mcpHandoff.status, cliHandoff.status);
   console.log(JSON.stringify({ status: "passed", provider: cliResult.provider, version: responses[0].result.serverInfo.version }));
 } finally {
   await rm(temporary, { recursive: true, force: true });
