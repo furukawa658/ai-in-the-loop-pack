@@ -24,6 +24,8 @@ AI-IN-THE-LOOP PACKは、AIエージェント用のMCPツールスイートで�
 - [English README](README.md)
 - [ソースとIssue](https://github.com/furukawa658/ai-in-the-loop-pack)
 
+AGENT GUARD PACKは廃止した。構造ガード、ContextTrim、THINK-X-RAY、Hyogiは、既存の[`ShunsukeF.shintoghi`](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi)拡張機能から一括導入する。
+
 ## エージェントループ
 
 ```text
@@ -103,7 +105,6 @@ packages/
   mock-xray/       # 確定的fixtureとtest-data chaos
   chaos-forge/     # 確定的HTTP/TCP/state fault injection
   extension-pack/  # 20拡張をまとめるMarketplace Pack
-  agent-guard-pack/  # AIエージェントの失敗の繰り返しを止める4拡張のPack（THINK-X-RAY、ContextTrim、Shintoghi、Hyogi）
 ```
 
 ## 開発コマンド
