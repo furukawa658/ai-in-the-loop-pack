@@ -62,7 +62,7 @@ async function handleLine(line: string): Promise<void> {
   if (request.id === undefined || request.id === null) return;
   try {
     if (request.method === "initialize") {
-      send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "think-xray", version: "0.1.2" } } });
+      send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "think-xray", version: "0.1.3" } } });
       return;
     }
     if (request.method === "tools/list") {

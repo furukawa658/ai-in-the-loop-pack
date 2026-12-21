@@ -3,6 +3,8 @@
 
 # THINK-X-RAY
 
+> **New installations:** install `ShunsukeF.shintoghi`. It bundles THINK-X-RAY, Shintoghi, ContextTrim, and Hyogi in one extension. This standalone extension remains a compatibility release for existing users. The five MCP tool names and local `.xray` trace contract are unchanged.
+
 **For AI coding agents that need to notice when their reasoning and edit loop is drifting.**
 
 THINK-X-RAY records a local cognitive trace for task anchors, falsifiable hypotheses, file saves, terminal failures, and checkpoints. It converts that trace into deterministic `THINK-001` through `THINK-006` findings and exposes the same state through VS Code diagnostics and MCP tools.
