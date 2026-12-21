@@ -148,7 +148,7 @@ fn parse_attributes(source: &str, cursor: &mut usize) -> Result<HashMap<String, 
     }
 }
 const MAX_XML_DEPTH: usize = 256;
-const MAX_XML_NODES: usize = 20_000;
+const MAX_XML_NODES: usize = 50_000;
 const MAX_DOCX_SHAPES: usize = 20_000;
 const MAX_DOCX_ANOMALIES: usize = 20_000;
 
