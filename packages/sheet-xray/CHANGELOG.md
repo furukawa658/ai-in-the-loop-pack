@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 - 2026-12-21
+
+- Added `sheetx_map` and CLI `map` for token-bounded workbook structure and R1C1 formula-pattern summaries.
+- Added preview-first `sheetx_patch` and CLI `patch` for deterministic column-width, page-fit, and header-freeze changes.
+- Added clipping evidence with `recommendedColumnWidth` and a non-shrinking remediation hint.
+- Added numeric-as-string and adjacent formula-pattern inconsistency findings.
+- Added stale-hash rejection and tests proving patch operations preserve `sheetData`, formulas, and unrelated ZIP entries.
+- Added MCP, CLI, English, and Japanese guidance for generated-spreadsheet quality gates and legacy workbook analysis.
+
 ## 0.2.2 - 2026-12-07
 
 - Added a feature spotlight GIF to the Marketplace README first view.

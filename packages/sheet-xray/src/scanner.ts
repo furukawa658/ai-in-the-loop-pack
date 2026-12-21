@@ -9,6 +9,7 @@ import type {
   ScanResult,
   XrayAnomaly
 } from "@ai-in-the-loop/xray-core";
+import { normalizeFormulaToR1C1 } from "./formula.js";
 import { scanXlsxNative } from "./native.js";
 
 interface InternalCell extends ArtifactShape {
@@ -18,6 +19,7 @@ interface InternalCell extends ArtifactShape {
   columnWidth: number;
   formula: string;
   value: string;
+  valueType: string;
 }
 
 export interface SheetScanOptions {
@@ -77,6 +79,20 @@ function displayTextLength(value: string): number {
   return units;
 }
 
+function recommendedColumnWidth(value: string): number {
+  const units = [...value].reduce((total, char) => {
+    const code = char.codePointAt(0) ?? 0;
+    const wide = code >= 0x1100 && code <= 0x11ff
+      || code >= 0x2e80 && code <= 0xa4cf
+      || code >= 0xac00 && code <= 0xd7a3
+      || code >= 0xf900 && code <= 0xfaff
+      || code >= 0xff00 && code <= 0xffef;
+    return total + (wide ? 2.05 : 1.02);
+  }, 0);
+  const rounded = Math.ceil((units + 2 - 1e-9) * 10) / 10;
+  return Math.min(255, rounded);
+}
+
 function cellEvidence(cell: InternalCell): Record<string, EvidenceValue> {
   return {
     address: cell.address,
@@ -87,7 +103,8 @@ function cellEvidence(cell: InternalCell): Record<string, EvidenceValue> {
     formula: cell.formula,
     hasFormula: cell.formula.length > 0,
     columnWidth: cell.columnWidth,
-    characterEstimate: displayTextLength(cell.value)
+    characterEstimate: displayTextLength(cell.value),
+    valueType: cell.valueType
   };
 }
 
@@ -125,6 +142,33 @@ function mergeRange(ref: string): { top: number; left: number; bottom: number; r
   };
 }
 
+function aggregateReferenceAddresses(cells: InternalCell[]): Set<string> {
+  const output = new Set<string>();
+  for (const cell of cells) {
+    for (const aggregate of cell.formula.matchAll(/\b(?:SUM|AVERAGE|MIN|MAX|COUNT)\s*\(([^)]*)\)/gi)) {
+      const argumentsText = aggregate[1] ?? "";
+      for (const rangeMatch of argumentsText.matchAll(/\$?([A-Z]{1,3})\$?(\d+):\$?([A-Z]{1,3})\$?(\d+)/gi)) {
+        const range = mergeRange(`${rangeMatch[1]}${rangeMatch[2]}:${rangeMatch[3]}${rangeMatch[4]}`);
+        if (!range) continue;
+        for (const candidate of cells) {
+          if (candidate.row >= range.top && candidate.row <= range.bottom
+            && candidate.column >= range.left && candidate.column <= range.right) {
+            output.add(candidate.address);
+          }
+        }
+      }
+      const singleReferences = argumentsText.replace(
+        /\$?([A-Z]{1,3})\$?(\d+):\$?([A-Z]{1,3})\$?(\d+)/gi,
+        ""
+      );
+      for (const reference of singleReferences.matchAll(/\$?([A-Z]{1,3})\$?(\d+)/gi)) {
+        output.add(`${reference[1]}${reference[2]}`.toUpperCase());
+      }
+    }
+  }
+  return output;
+}
+
 function analyzeCells(
   sheetIndex: number,
   sheetName: string,
@@ -140,8 +184,8 @@ function analyzeCells(
     targetIds: string[],
     message: string,
     evidence: Record<string, EvidenceValue>
-  ): void => {
-    anomalies.push({
+  ): XrayAnomaly => {
+    const anomaly: XrayAnomaly = {
       id: `${sheetIndex}-${code.toLowerCase()}-${++sequence}`,
       code,
       severity,
@@ -149,9 +193,12 @@ function analyzeCells(
       targetIds,
       message,
       evidence
-    });
+    };
+    anomalies.push(anomaly);
+    return anomaly;
   };
   const byAddress = new Map(cells.map((cell) => [cell.address, cell]));
+  const aggregateTargets = aggregateReferenceAddresses(cells);
 
   for (const cell of cells) {
     for (const errorCode of FORMULA_ERROR_CODES) {
@@ -179,13 +226,74 @@ function analyzeCells(
     const clipping = !cell.formula
       && Boolean(cell.value)
       && displayTextLength(cell.value) > Math.max(1, cell.columnWidth - 1);
-    if (clipping) {
+    const numericString = aggregateTargets.has(cell.address)
+      && ["s", "str", "inlineStr"].includes(cell.valueType)
+      && /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(cell.value.trim());
+    if (numericString) {
       add(
+        "NUMERIC_AS_STRING",
+        "warning",
+        [cell.id],
+        `${sheetName}!${cell.address} stores a numeric value as text.`,
+        { ...cellEvidence(cell), parsedNumber: Number(cell.value), repairEligibility: "regenerate_source" }
+      );
+    }
+    if (clipping) {
+      const recommendedWidth = recommendedColumnWidth(cell.value);
+      const anomaly = add(
         "CELL_TEXT_CLIPPING_ESTIMATED",
         "warning",
         [cell.id],
         `${sheetName}!${cell.address} may clip in its configured column width.`,
-        cellEvidence(cell)
+        {
+          ...cellEvidence(cell),
+          recommendedColumnWidth: recommendedWidth,
+          repairEligibility: "deterministic_patch"
+        }
+      );
+      anomaly.remediation = {
+        strategy: "widen_column_without_shrinking",
+        targetField: "columnWidth",
+        exampleSnippet: `Math.max(currentWidth, ${recommendedWidth})`
+      };
+    }
+  }
+
+  const columns = new Map<number, InternalCell[]>();
+  for (const cell of cells) {
+    const members = columns.get(cell.column) ?? [];
+    members.push(cell);
+    columns.set(cell.column, members);
+  }
+  for (const columnCells of columns.values()) {
+    const formulas = columnCells.filter((cell) => cell.formula);
+    if (formulas.length < 2) continue;
+    const patternCounts = new Map<string, InternalCell[]>();
+    for (const cell of formulas) {
+      const pattern = normalizeFormulaToR1C1(cell.formula, cell.column, cell.row);
+      const members = patternCounts.get(pattern) ?? [];
+      members.push(cell);
+      patternCounts.set(pattern, members);
+    }
+    const dominant = [...patternCounts.entries()].sort((left, right) => right[1].length - left[1].length)[0];
+    if (!dominant || dominant[1].length < 2) continue;
+    const [pattern, members] = dominant;
+    const minimumRow = Math.min(...members.map((cell) => cell.row));
+    const maximumRow = Math.max(...members.map((cell) => cell.row));
+    for (const cell of columnCells) {
+      if (cell.formula || cell.row < minimumRow || cell.row > maximumRow + 1) continue;
+      if (!cell.value || !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(cell.value.trim())) continue;
+      add(
+        "FORMULA_PATTERN_INCONSISTENCY",
+        "warning",
+        [...members.map((item) => item.id), cell.id],
+        `${sheetName}!${cell.address} breaks the dominant ${pattern} formula pattern in this column.`,
+        {
+          ...cellEvidence(cell),
+          dominantPattern: pattern,
+          formulaExampleCount: members.length,
+          repairEligibility: "regenerate_source"
+        }
       );
     }
   }
@@ -269,7 +377,7 @@ function publicUnit(index: number, name: string, hidden: boolean, sourcePath: st
     name,
     hidden,
     sourcePath,
-    shapes: cells.map(({ address: _address, row: _row, column: _column, columnWidth: _width, formula: _formula, value: _value, ...cell }) => cell as ArtifactShape)
+    shapes: cells.map(({ address: _address, row: _row, column: _column, columnWidth: _width, formula: _formula, value: _value, valueType: _valueType, ...cell }) => cell as ArtifactShape)
   };
 }
 
@@ -306,7 +414,8 @@ async function scanXlsx(targetPath: string, options: SheetScanOptions): Promise<
       column: shape.metrics.column,
       columnWidth: shape.columnWidth,
       formula: shape.formula,
-      value: shape.text
+      value: shape.text,
+      valueType: shape.metrics.valueType
     }));
     units.push(publicUnit(unitIndex, nativeUnit.name, nativeUnit.hidden, nativeUnit.sourcePath, cells));
     anomalies.push(...analyzeCells(unitIndex, nativeUnit.name, sheetNames, cells, nativeUnit.mergeRanges));
@@ -394,7 +503,8 @@ async function scanCsv(targetPath: string, options: SheetScanOptions): Promise<S
         column: columnIndex + 1,
         columnWidth: defaultWidth,
         formula: value.startsWith("=") ? value.slice(1) : "",
-        value
+        value,
+        valueType: value.startsWith("=") ? "formula" : "str"
       });
     }
   }

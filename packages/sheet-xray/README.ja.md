@@ -4,9 +4,9 @@
 
 # SHEET-X-RAY
 
-**AIエージェント向け。**
+**AIによるExcel生成と既存ブック解析向け。**
 
-AIエージェントへ`.xlsx`・`.csv`の数式、参照、結合範囲、表示状態、文字見切れの確定的evidenceを返すMCP scannerである。
+AIエージェント向けに、`.xlsx`・`.csv`の確定的な品質検査、トークン消費を抑えた構造マップ、明示指定した場合だけ動くレイアウト修復を提供するMCP toolである。
 
 人間が行うのはVS Codeへの拡張インストールと利用承認である。VS Codeはlocal MCP serverを登録するhostにすぎず、主な操作者はmachine-readable reportを消費するAIエージェントである。
 
@@ -14,11 +14,13 @@ AIエージェントへ`.xlsx`・`.csv`の数式、参照、結合範囲、表�
 
 1. `ShunsukeF.sheet-xray`をインストールし、MCP server利用を承認する。
 2. AIエージェントへ登録済みlocal stdio MCP serverを検出させる。
-3. エージェントに対象のscan、reportに従った限定修正、再scanを実行させ、人間承認または元source再生成が必要ならevidence付きで停止させる。
+3. 大規模な既存ブックはcellを読む前に`sheetx_map`で構造を確認する。
+4. 生成・編集後は`sheetx_scan`を実行し、`sheetx_patch`のpreviewを確認してから別ファイルへ明示適用する。
+5. 出力ファイルを再scanし、reportを比較して回帰がないことを確認する。
 
 指示例:
 
-> 対象を生成または編集した後、対応するSHEET-X-RAY MCP scanを実行する。確定的に許可された変更だけを適用し、再scanしてreportを比較する。未解消または自動化できない指摘はevidenceとして返す。
+> workbookの構造を先にmapし、対象を生成・編集したらscanする。patchはpreviewを確認し、明示した出力先だけへ適用する。その後に再scanしてreport差分が悪化していないことを確認する。
 
 - [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray)
 - [English README](README.md)
@@ -31,16 +33,20 @@ AIエージェントはworkbook、sheet、cell、formula、reference、anomaly I
 
 ## AIエージェント向け機能
 
-- formula error token、存在しないsheet reference、静的に検出できるcircular referenceを検出する。
-- 結合範囲内のdata衝突と、列metadataから推定した文字見切れを検出する。
-- 非表示worksheetの指定読取とCSV delimiter上書きを扱う。
+- formula error、存在しないsheet reference、circular reference、結合範囲内のdata衝突、文字見切れを検出する。
+- 文字見切れfindingにAIが直接使える`recommendedColumnWidth`を出力する。
+- 文字列として保存された数値と、同一列の支配的formula patternを崩す隣接hardcodeを検出する。
+- 既存workbookを、範囲、見出し、R1C1式pattern、結合範囲、名前付き範囲、非表示sheet依存、macro、external linkのevidenceへ圧縮する。
+- 列幅、印刷時の横1page fit、先頭行固定を別ファイルへ確定的に適用する。
 - 1fileまたはworkspaceをscanし、元表計算を変更せず保存済みJSON reportを比較する。
 
 ## エージェントの入力と出力
 
 - 入力: `.xlsx`, `.csv`。
-- tool: `sheetx_scan`, `sheetx_scan_workspace`, and `sheetx_diff_scans`。
-- 出力: ID、元資料位置、重大度、evidence、修正可否、停止条件を含む構造化finding。
+- tool: `sheetx_scan`, `sheetx_scan_workspace`, `sheetx_map`, `sheetx_patch`, `sheetx_diff_scans`。
+- scan出力: ID、元資料位置、重大度、構造化evidence、修復hintを含むfinding。
+- map出力: 全cellを展開しない、tokenを抑えた構造summary。
+- patch出力: previewまたは適用結果、target hash、output hash、変更一覧。
 - 検証: 修正前reportを保存し、許可された操作だけを実行し、再scanしてreportを比較する。
 
 ## CLI代替
@@ -48,7 +54,10 @@ AIエージェントはworkbook、sheet、cell、formula、reference、anomaly I
 AIが動かす自動処理では、build済みまたは拡張機能内のCLIも利用できる。machine-readable JSONを、scan、修正、再scan、diffの同じloopへ渡す。
 
 ```powershell
+node dist/cli.cjs map <target>
 node dist/cli.cjs scan <target>
+node dist/cli.cjs patch <target> --auto-fit-columns --fit-page-width --freeze-header
+node dist/cli.cjs patch <target> --auto-fit-columns --apply --output <patched.xlsx>
 node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
 ```
 
@@ -56,10 +65,11 @@ subcommandとrepair入力は拡張ごとに異なる。MCP toolをAIエージェ
 
 ## 安全境界
 
-- scanとstatic analysisはlocalで実行する。
-- read-only scanは元成果物を変更しない。
-- repair対応toolは明示した確定的方針だけを適用する。
-- 未対応、曖昧、古いreport、範囲外、未検証の変更では停止する。
+- map、scan、patchはlocalで完結し、外部serviceを呼ばない。
+- `sheetx_patch`は`apply`と出力先を明示しない限りpreviewだけを返す。
+- patchが変更するのはworksheetの列定義、印刷設定、freeze-pane view XMLだけである。
+- cell値、formula、style、VBA、workbook relationshipは`sheetx_patch`で書き換えない。
+- scan hashが古い場合、対象partがない場合、未対応構造ではpatchを拒否する。
 - 構造意図を推測できない場合は、元documentまたはgeneratorで再生成する。
 
 ## ライセンス

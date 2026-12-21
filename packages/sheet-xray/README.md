@@ -4,13 +4,13 @@
 
 ![SHEET-X-RAY feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/sheet-xray/media/readme/sheet-xray-demo.gif)
 
-SHEET-X-RAY exposes spreadsheet references, formulas, merges, and layout risks.
+SHEET-X-RAY scans, maps, and safely patches spreadsheet artifacts for AI agents.
 
 # SHEET-X-RAY
 
-**For AI agents.**
+**For AI-generated spreadsheets and legacy workbook analysis.**
 
-An AI-agent MCP scanner for deterministic `.xlsx` and `.csv` formula, reference, merge, visibility, and clipping evidence.
+An AI-agent MCP tool for deterministic `.xlsx` and `.csv` quality checks, token-bounded workbook maps, and explicit layout patches.
 
 A human installs and approves the extension in VS Code. VS Code only hosts the local MCP server; the AI agent is the primary operator and consumes the machine-readable report.
 
@@ -18,11 +18,12 @@ A human installs and approves the extension in VS Code. VS Code only hosts the l
 
 1. Install `ShunsukeF.sheet-xray` and approve its MCP server.
 2. Let the active AI agent discover the contributed local stdio server.
-3. Ask the agent to scan the target, follow the report's repair policy, rescan, and stop with evidence when approval or source regeneration is required.
+3. Map a workbook before reading cell data, scan after generation, and use `sheetx_patch` only in preview or with an explicit output path.
+4. Rescan the patched artifact and compare reports before accepting the change.
 
 Example:
 
-> Generate or edit the target, run the matching SHEET-X-RAY MCP scan, apply only deterministic allowed changes, rescan, compare the reports, and return unresolved or non-automatable findings as evidence.
+> Map the workbook structure first. Generate or edit the target, run `sheetx_scan`, preview `sheetx_patch`, apply only to a new output file, rescan, and stop if the reports regress.
 
 - [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray)
 - [Japanese README](README.ja.md)
@@ -35,16 +36,20 @@ The agent receives workbook, sheet, cell, formula, reference, and anomaly identi
 
 ## Agent Capabilities
 
-- Detect formula error tokens, missing sheet references, and statically detectable circular references.
-- Detect collisions in merged ranges and estimated clipping from column metadata.
-- Optionally include hidden worksheets and support CSV delimiter overrides.
-- Scan one file or a workspace and compare saved JSON reports without mutating spreadsheet data.
+- Detect formula errors, missing references, circular references, merge collisions, and estimated clipping.
+- Return `recommendedColumnWidth` for clipping findings and detect numeric values stored as text.
+- Detect dominant formula-pattern breaks caused by adjacent hardcoded values.
+- Compress an existing workbook into ranges, headers, formula patterns, merged ranges, named ranges, hidden-sheet dependencies, macros, and external-link evidence.
+- Preview or apply deterministic column-width, print-fit, and freeze-header changes to a separate output file.
+- Scan one file or a workspace and compare saved JSON reports without mutating source spreadsheet data.
 
 ## Agent Inputs and Outputs
 
 - Input: `.xlsx`, `.csv`.
-- Tools: `sheetx_scan`, `sheetx_scan_workspace`, and `sheetx_diff_scans`.
-- Output: structured findings with IDs, source locations, severity, evidence, repair eligibility, and stop conditions.
+- Tools: `sheetx_scan`, `sheetx_scan_workspace`, `sheetx_map`, `sheetx_patch`, and `sheetx_diff_scans`.
+- Scan output: structured findings with IDs, source locations, severity, structured evidence, and remediation hints.
+- Map output: a token-bounded structural summary, not a full-cell dump.
+- Patch output: a preview or applied result with target hash, output hash, and exact change list.
 - Verification: save the before report, apply only the allowed action, rescan, and compare the reports.
 
 ## CLI Fallback
@@ -52,7 +57,10 @@ The agent receives workbook, sheet, cell, formula, reference, and anomaly identi
 AI-operated automation can invoke the packaged CLI from a build or extension directory. Use the machine-readable JSON output as input to the same scan, correction, rescan, and diff loop.
 
 ```powershell
+node dist/cli.cjs map <target>
 node dist/cli.cjs scan <target>
+node dist/cli.cjs patch <target> --auto-fit-columns --fit-page-width --freeze-header
+node dist/cli.cjs patch <target> --auto-fit-columns --apply --output <patched.xlsx>
 node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
 ```
 
@@ -60,10 +68,11 @@ CLI subcommands and repair inputs are extension-specific. The MCP tools listed a
 
 ## Safety Boundary
 
-- Scanning and static analysis stay local.
-- Read-only scans do not mutate the source artifact.
-- A repair-capable tool applies only its explicit deterministic policy.
-- Unsupported, ambiguous, stale, out-of-range, or unverified changes stop the loop.
+- Mapping, scanning, and patching stay local and do not call external services.
+- `sheetx_patch` is preview-only unless `apply` is explicit and an output path is provided.
+- Patching changes only worksheet column definitions, print-fit settings, and freeze-pane view XML.
+- Cell values, formulas, styles, VBA, and workbook relationships are not rewritten by `sheetx_patch`.
+- Stale scan hashes, unsupported structures, ambiguous intent, or missing worksheet parts reject the patch.
 - Regeneration belongs to the source document or generator when structural intent cannot be inferred.
 
 ## License

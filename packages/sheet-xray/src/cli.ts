@@ -1,6 +1,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { diffScanResults, type ScanResult } from "@ai-in-the-loop/xray-core";
+import { mapSheet } from "./mapper.js";
+import { patchSheet } from "./patcher.js";
 import { scanSheet } from "./scanner.js";
 
 function flagValue(argumentsList: string[], flag: string): string | undefined {
@@ -12,6 +14,8 @@ function usage(): string {
   return [
     "Usage:",
     "  sheet-xray scan <workbook.xlsx|data.csv> [--json <report.json>] [--include-hidden] [--delimiter <value>] [--fail-on-error]",
+    "  sheet-xray map <workbook.xlsx|data.csv> [--json <map.json>] [--include-hidden]",
+    "  sheet-xray patch <workbook.xlsx> [--auto-fit-columns] [--fit-page-width] [--freeze-header] [--apply --output <patched.xlsx>]",
     "  sheet-xray diff <before.json> <after.json> [--fail-on-regressed]"
   ].join("\n");
 }
@@ -48,6 +52,41 @@ async function main(): Promise<void> {
     if (argumentsList.includes("--fail-on-error") && result.summary.errorCount > 0) {
       process.exitCode = 1;
     }
+    return;
+  }
+
+  if (command === "map") {
+    const targetPath = argumentsList[0];
+    if (!targetPath) throw new Error("map requires <workbook.xlsx|data.csv>.");
+    const result = await mapSheet(targetPath, { includeHidden: argumentsList.includes("--include-hidden") });
+    const payload = `${JSON.stringify(result, null, 2)}\n`;
+    const outputPath = flagValue(argumentsList, "--json");
+    if (outputPath) {
+      const resolved = path.resolve(outputPath);
+      await mkdir(path.dirname(resolved), { recursive: true });
+      await writeFile(resolved, payload, "utf8");
+    } else {
+      process.stdout.write(payload);
+    }
+    return;
+  }
+
+  if (command === "patch") {
+    const targetPath = argumentsList[0];
+    if (!targetPath) throw new Error("patch requires <workbook.xlsx>.");
+    const apply = argumentsList.includes("--apply");
+    const outputPath = flagValue(argumentsList, "--output");
+    if (apply && !outputPath) throw new Error("patch --apply requires --output <patched.xlsx>.");
+    const report = await scanSheet(targetPath, { includeHidden: true });
+    const result = await patchSheet(targetPath, report, {
+      autoFitColumns: argumentsList.includes("--auto-fit-columns"),
+      fitPageWidth: argumentsList.includes("--fit-page-width"),
+      freezeHeader: argumentsList.includes("--freeze-header"),
+      apply,
+      outputPath
+    });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    if (result.status === "rejected") process.exitCode = 1;
     return;
   }
 
