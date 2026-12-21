@@ -77,6 +77,13 @@ jobs:
         run: |
           VSIX_FILE=$(find packages/pdf-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/pdf-xray/test/package-content.mjs "$VSIX_FILE"
+      - name: Package OCR-X-RAY
+        run: npm run package --workspace ocr-xray
+      - name: Verify OCR-X-RAY VSIX contents
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/ocr-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/ocr-xray/test/package-content.mjs "$VSIX_FILE"
       - name: Package MDX-X-RAY
         run: npm run package --workspace mdx-xray
       - name: Verify MDX-X-RAY VSIX contents

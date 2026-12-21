@@ -1,0 +1,115 @@
+{
+  "name": "ocr-xray",
+  "displayName": "OCR-X-RAY",
+  "description": "AI-agent OCR gate for images and scanned PDFs with repository glossary grounding, table reconstruction, and safe redaction copies.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack/tree/main/packages/ocr-xray#readme",
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": ["AI", "Testing", "Linters"],
+  "keywords": ["ocr", "scanned-pdf", "screenshot", "mcp", "copilot", "ai-agent", "glossary", "table", "pii", "xray"],
+  "icon": "media/ocr-xray.png",
+  "main": "./dist/extension.cjs",
+  "bin": {
+    "ocr-xray": "./dist/cli.cjs"
+  },
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": ["onStartupFinished", "onMcpServerDefinitionProvider:ocr-xray.local"],
+  "contributes": {
+    "commands": [
+      { "command": "ocrXray.scanActive", "title": "OCR-X-RAY: Scan Active Image or PDF" },
+      { "command": "ocrXray.scanWorkspace", "title": "OCR-X-RAY: Scan Workspace Visual Assets" },
+      { "command": "ocrXray.rebuildGlossary", "title": "OCR-X-RAY: Rebuild Repository Glossary" },
+      { "command": "ocrXray.healActive", "title": "OCR-X-RAY: Create Sidecar and Safe Redaction Copy" },
+      { "command": "ocrXray.copyAiReport", "title": "OCR-X-RAY: Copy AI Report" },
+      { "command": "ocrXray.saveAiReport", "title": "OCR-X-RAY: Save AI Report" }
+    ],
+    "menus": {
+      "explorer/context": [
+        { "command": "ocrXray.scanActive", "when": "resourceExtname =~ /\\.(png|jpg|jpeg|webp|bmp|pdf)$/i", "group": "ocr-xray@1" },
+        { "command": "ocrXray.healActive", "when": "resourceExtname =~ /\\.(png|jpg|jpeg|webp|bmp|pdf)$/i", "group": "ocr-xray@2" }
+      ]
+    },
+    "mcpServerDefinitionProviders": [
+      { "id": "ocr-xray.local", "label": "OCR-X-RAY local visual and scanned PDF gate" }
+    ],
+    "languageModelTools": [
+      {
+        "name": "ocrx_read",
+        "tags": ["ocr", "image", "pdf", "mcp", "ai-agent"],
+        "toolReferenceName": "ocrx_read",
+        "displayName": "OCR-X-RAY: Read Image or Scanned PDF",
+        "modelDescription": "Extract glossary-corrected Markdown, tables, and repository context from an image or scanned PDF without guessing text from pixels.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "required": ["path"], "properties": { "path": { "type": "string" }, "pages": { "type": "string" } } }
+      },
+      {
+        "name": "ocrx_scan",
+        "tags": ["ocr", "lint", "pdf", "mcp", "ai-agent"],
+        "toolReferenceName": "ocrx_scan",
+        "displayName": "OCR-X-RAY: Scan Visual Assets",
+        "modelDescription": "Run OCR-001 through OCR-007 against images or scanned PDFs and verify expected rendered text.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "required": ["paths"], "properties": { "paths": { "type": "array", "items": { "type": "string" } }, "pages": { "type": "string" }, "expectTexts": { "type": "array", "items": { "type": "string" } } } }
+      },
+      {
+        "name": "ocrx_heal",
+        "tags": ["ocr", "redaction", "sidecar", "mcp", "ai-agent"],
+        "toolReferenceName": "ocrx_heal",
+        "displayName": "OCR-X-RAY: Create Sidecar and Safe Redaction Copy",
+        "modelDescription": "Create glossary-corrected sidecars and, for raster images only, a separate redacted copy without changing the original asset.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "required": ["paths"], "properties": { "paths": { "type": "array", "items": { "type": "string" } }, "redactPii": { "type": "boolean", "default": true }, "sidecar": { "type": "boolean", "default": true } } }
+      },
+      {
+        "name": "ocrx_glossary",
+        "tags": ["ocr", "glossary", "mcp", "ai-agent"],
+        "toolReferenceName": "ocrx_glossary",
+        "displayName": "OCR-X-RAY: Rebuild Repository Glossary",
+        "modelDescription": "Build or update the local repository glossary used to correct domain-specific OCR errors and attach file and line evidence.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": { "type": "object", "properties": { "action": { "type": "string", "enum": ["build"], "default": "build" } } }
+      }
+    ],
+    "configuration": {
+      "title": "OCR-X-RAY",
+      "properties": {
+        "ocrXray.binaryPath": { "type": "string", "default": "", "scope": "machine-overridable", "description": "Optional path to the ocr-xray.exe native binary." },
+        "ocrXray.autoScanOnSave": { "type": "boolean", "default": false, "scope": "resource", "description": "Scan images and PDFs automatically after they are created or changed." },
+        "ocrXray.maxPdfPagesOnSave": { "type": "integer", "default": 10, "minimum": 1, "maximum": 50, "scope": "resource", "description": "Maximum PDF pages scanned automatically on save." }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node test/transport.mjs",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@ai-in-the-loop/xray-core": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
+}
