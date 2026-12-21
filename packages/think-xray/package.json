@@ -2,7 +2,7 @@
   "name": "think-xray",
   "displayName": "THINK-X-RAY: Metacognitive Guardrails for AI Agents",
   "description": "Local metacognitive diagnostics for AI coding agents: detect edit loops, repeated failures, scope drift, blind edits, context amnesia, and premature abstraction.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
