@@ -24,6 +24,8 @@ Example:
 - [Japanese README](README.ja.md)
 - [Source and issues](https://github.com/furukawa658/ai-in-the-loop-pack)
 
+AGENT GUARD PACK has been retired. Structural guarding, ContextTrim, THINK-X-RAY, and Hyogi are now installed together through the existing [`ShunsukeF.shintoghi`](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) extension.
+
 ## Agent Loop
 
 ```text
@@ -101,7 +103,6 @@ packages/
   mock-xray/       # deterministic fixtures and test-data chaos
   chaos-forge/     # deterministic HTTP/TCP/state fault injection
   extension-pack/  # Marketplace bundle for all twenty extensions
-  agent-guard-pack/  # Marketplace bundle that stops repeated AI agent failures (THINK-X-RAY, ContextTrim, Shintoghi, Hyogi)
 ```
 
 ## Development
