@@ -75,6 +75,7 @@ DOC-X-RAYとDIAGRAM-X-RAYは、Markdown内の同じMermaid blockへ一致するt
 | [BLAZOR-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.blazor-xray) | `.razor`、`.razor.cs`、`.razor.css`、`Program.cs` | `blazorx_scan`、`blazorx_heal`、`blazorx_map`、`blazorx_impact`、`blazorx_scaffold` |
 | [RUST-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | `.rs`、`Cargo.toml` | `rust_scan`、`rust_heal` |
 | [PYTHON-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | `.py` | `pythonx_map`、`pythonx_impact`、`pythonx_scaffold`、`pythonx_scan`、`pythonx_heal` |
+| [TYPESCRIPT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.typescript-xray) | `.ts`、`.tsx`、`.mts`、`.cts` | `typescriptx_map`、`typescriptx_impact`、`typescriptx_scan`、`typescriptx_heal`、`typescriptx_diff_scans` |
 | [OPENAPI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | OpenAPI 3.1 YAML・JSON | `openapi_scan`、`openapi_heal`、`openapi_scan_project`、`openapi_check_drift`、`openapi_probe`、`openapi_slice` |
 | [UI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | Windows UI Automation・CDPブラウザUI | `ui_scan`、`ui_act` |
 | [ZOD-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | TypeScript Zod schema | `zod_scan`、`zod_heal`、`zod_preview`、`zod_fuzz`、`zod_compile_llm_schema`、`zod_slice` |

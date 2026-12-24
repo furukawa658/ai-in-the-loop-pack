@@ -109,6 +109,22 @@ assert.ok(uiManifest.contributes?.mcpServerDefinitionProviders?.some((provider) 
 assert.ok(existsSync(path.join(uiRoot, "bin", "win32-x64", "ui-xray.exe")), "ui-xray: Windows binary");
 assert.ok(existsSync(path.join(uiRoot, "test", "transport.mjs")), "ui-xray: transport test");
 
+const typescriptRoot = path.join(root, "packages", "typescript-xray");
+const typescriptManifest = JSON.parse(await readFile(path.join(typescriptRoot, "package.json"), "utf8"));
+assert.equal(typescriptManifest.publisher, "ShunsukeF", "typescript-xray: publisher");
+assert.equal(typescriptManifest.extensionKind?.[0], "workspace", "typescript-xray: extension kind");
+assert.equal(typescriptManifest.capabilities?.untrustedWorkspaces?.supported, false, "typescript-xray: untrusted workspace boundary");
+assert.ok(typescriptManifest.contributes?.mcpServerDefinitionProviders?.some((provider) => provider.id === "typescript-xray.local"), "typescript-xray: MCP provider");
+for (const file of await sourceFiles(path.join(typescriptRoot, "src"))) {
+  const source = await readFile(file, "utf8");
+  const relative = path.relative(root, file);
+  assert.doesNotMatch(source, /from\s+["']node:(?:child_process|https?|net|vm)["']/, `${relative}: process, network, and code execution modules are forbidden`);
+  assert.doesNotMatch(source, /\b(?:fetch\s*\(|new WebSocket|axios|XMLHttpRequest)|https?:\/\//, `${relative}: network access is forbidden`);
+}
+const typescriptMcp = await readFile(path.join(typescriptRoot, "src", "mcp.ts"), "utf8");
+assert.match(typescriptMcp, new RegExp(`version: "${typescriptManifest.version.replaceAll(".", "\\.")}"`), "typescript-xray: MCP version");
+assert.match(typescriptMcp, /TSX_BOUNDARY/, "typescript-xray: workspace boundary");
+
 const lifecycleSource = await readFile(path.join(root, "packages", "xray-core", "src", "lifecycle.ts"), "utf8");
 const slidePatchSource = await readFile(path.join(root, "packages", "slidex-ray", "src", "patch.ts"), "utf8");
 assert.match(lifecycleSource, /runPatchLifecycle/, "shared patch lifecycle export");
