@@ -21,6 +21,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run build --workspace @ai-in-the-loop/xray-core
       - run: npm run check --workspace zod-xray
       - run: npm test --workspace zod-xray
       - name: Package and verify ZOD-X-RAY VSIX
