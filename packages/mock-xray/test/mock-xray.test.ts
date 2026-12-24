@@ -142,6 +142,10 @@ describe('Mock-X-RAY Core Suite', () => {
           amount: z.number().int().min(0).max(5000000),
           taxRate: z.number().nonnegative(),
           issuedAt: z.string().datetime(),
+          contact: z.string().email(),
+          requestId: z.string().uuid(),
+          code: z.string().length(8),
+          score: z.coerce.number().positive(),
           memo: z.string().max(200).nullish(),
           items: z.array(z.string()).min(1).max(5),
         });
@@ -160,6 +164,27 @@ describe('Mock-X-RAY Core Suite', () => {
       const memo = model.fields.find((f) => f.name === 'memo')!;
       expect(memo.nullable).toBe(true);
       expect(memo.required).toBe(false);
+
+      expect(model.fields.find((f) => f.name === 'issuedAt')).toMatchObject({
+        type: 'datetime',
+        constraints: { format: 'date-time' },
+      });
+      expect(model.fields.find((f) => f.name === 'contact')).toMatchObject({
+        type: 'string',
+        constraints: { format: 'email' },
+      });
+      expect(model.fields.find((f) => f.name === 'requestId')).toMatchObject({
+        type: 'uuid',
+        constraints: { format: 'uuid' },
+      });
+      expect(model.fields.find((f) => f.name === 'code')!.constraints).toMatchObject({
+        minLength: 8,
+        maxLength: 8,
+      });
+      expect(model.fields.find((f) => f.name === 'score')).toMatchObject({
+        type: 'number',
+        constraints: { min: 0, exclusiveMin: true },
+      });
 
       const items = model.fields.find((f) => f.name === 'items')!;
       expect(items.isArray).toBe(true);
@@ -440,46 +465,6 @@ describe('Mock-X-RAY Core Suite', () => {
       expect(String(singleItem.CustomerName)).toContain('𠮷野家');
     });
 
-    it('X-Mock-Latency ヘッダで指定した遅延時間（ms）を注入できる', async () => {
-      const ir = parseCSharpToIR(sampleDto);
-      server = await startEdgeMockServer(ir, { port: 0, defaultProfile: 'happy' });
-
-      const targetDelayMs = 120;
-      const start = performance.now();
-      const res = await fetch(`${server.url}/api/orders?__mode=single`, {
-        headers: { 'X-Mock-Latency': String(targetDelayMs) },
-      });
-      const elapsed = performance.now() - start;
-
-      expect(res.status).toBe(200);
-      // タイマー誤差を考慮し -15ms の許容幅で遅延発生を検証
-      expect(elapsed).toBeGreaterThanOrEqual(targetDelayMs - 15);
-    });
-
-    it('X-Mock-Flaky ヘッダで決定論的シーケンス通りに 503 / 429 エラーを注入できる', async () => {
-      const ir = parseCSharpToIR(sampleDto);
-      server = await startEdgeMockServer(ir, { port: 0, defaultProfile: 'happy' });
-
-      // flaky = 0.5 の場合、Bresenham方式により偶数番目（2, 4, 6回目）のリクエストが必ず失敗し、
-      // エラー回数の奇数回目は 503、偶数回目は 429 (Retry-After: 1) になる
-      const statuses: number[] = [];
-      let retryAfterHeader: string | null = null;
-
-      for (let i = 1; i <= 4; i++) {
-        const res = await fetch(`${server.url}/api/orders?__mode=single`, {
-          headers: { 'X-Mock-Flaky': '0.5' },
-        });
-        statuses.push(res.status);
-        if (res.status === 429) {
-          retryAfterHeader = res.headers.get('retry-after');
-        }
-      }
-
-      expect(statuses).toEqual([200, 503, 200, 429]);
-      expect(retryAfterHeader).toBe('1');
-      expect(server.getStats()).toEqual({ totalRequests: 4, injectedErrors: 2 });
-    });
-
     it('POST /api/orders?__validate=strict でスキーマ制約違反（必須null・文字数超過・範囲外）を 422 で弾く', async () => {
       const ir = parseCSharpToIR(sampleDto);
       server = await startEdgeMockServer(ir, { port: 0, defaultProfile: 'happy' });
@@ -619,18 +604,15 @@ describe('Mock-X-RAY Core Suite', () => {
       server = await startEdgeMockServer(ir, {
         port: 0,
         defaultProfile: 'happy',
-        defaultLatencyMs: 80,
       });
 
-      const seed = await fetch(`${server.url}/api/orders?__mode=single`, {
-        headers: { 'X-Mock-Latency': '0' },
-      });
+      const seed = await fetch(`${server.url}/api/orders?__mode=single`);
       await seed.arrayBuffer();
       const trace = server.getTrace();
 
       const replayPromise = server.replayTrace(trace);
       const concurrent = await fetch(`${server.url}/api/orders?__mode=single`, {
-        headers: { 'X-Mock-Latency': '0', 'X-Mock-Case': 'OrderDto__CustomerName__surrogate_pair_kanji' },
+        headers: { 'X-Mock-Case': 'OrderDto__CustomerName__surrogate_pair_kanji' },
       });
       await concurrent.arrayBuffer();
       await replayPromise;
@@ -639,7 +621,7 @@ describe('Mock-X-RAY Core Suite', () => {
 
       await fetch(`${server.url}/api/orders`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Mock-Latency': '0' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ CustomerName: '再生対象外', Amount: 10 }),
       });
       const unsupported = await server.replayTrace(server.getTrace().slice(-1));

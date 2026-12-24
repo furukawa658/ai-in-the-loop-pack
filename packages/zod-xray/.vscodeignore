@@ -1,0 +1,6 @@
+**/*.map
+**/*.ts
+dist-ts/**
+test/**
+build.mjs
+tsconfig.json

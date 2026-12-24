@@ -7,7 +7,7 @@
 日本語: [README.ja.md](README.ja.md)
 
 **Stop AI-generated happy-path test data.**
-Deterministically generate boundary, surrogate-pair, CP932 legacy character, timezone rollover, and null-storm **JSON / SQLite fixtures** and a **local chaos mock server** directly from **OpenAPI 3.x**, **Zod**, and **C# DTOs**, with zero LLM calls and zero randomness.
+Deterministically generate boundary, surrogate-pair, CP932 legacy character, timezone rollover, and null-storm **JSON / SQLite fixtures** and a **local contract-aware fixture server** directly from **OpenAPI 3.x**, **Zod**, and **C# DTOs**, with zero LLM calls and zero randomness.
 
 Part of the [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack).
 
@@ -29,12 +29,11 @@ MOCK-X-RAY parses your schemas statically and expands a deterministic, diff-frie
 2. **Deterministic edge vector matrix (`MOCK-001` to `MOCK-010`).** Reproducible `happy`, `boundary`, `evil`, and `null-storm` profiles with no random seed.
 3. **`node:sqlite` real-table export.** Creates `.sqlite` databases with `NOT NULL` enforced, records DB-rejected rows in `_mock_xray_cases`, and seeds valid edge rows for EF Core and integration tests.
 4. **Happy-path bias scanner and self-healer (`scan` / `heal`).** Audits `*.fixtures.json` with `MOCK-AUDIT-001` to `008`, computes an **edge coverage score (0 to 100)**, and non-destructively appends missing edge cases.
-5. **Deterministic chaos mock HTTP server (`serve`).** Per-request headers:
+5. **Deterministic contract-aware fixture server (`serve`).** Per-request selectors:
    - `X-Mock-Profile: happy | boundary | evil | null-storm | all`
    - `X-Mock-Case: surrogate_pair_kanji`
-   - `X-Mock-Latency: 1500`
-   - `X-Mock-Flaky: 0.25` (deterministic `503` / `429 Retry-After` injection)
    - `?__mode=single`, `?__case=<id>`, and `?__validate=strict` (returns `422` on constraint violations)
+   - Use [ChaosForge](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chaos-forge) in front of this server for deterministic latency and fault injection.
 6. **Metadata-only contract traces and replay.** Retains request method, path, status, MOCK-X-RAY selectors, body hashes, and OpenAPI response violations, then replays GET traces to compare status and body hash. Request and response bodies are not retained; POST payload replay is intentionally unavailable.
 
 ## VS Code extension
@@ -80,8 +79,9 @@ mock-xray heal ./tests/fixtures/OrderDto.fixtures.json --schema ./src/Dtos
 # Compare against a snapshot
 mock-xray diff --schema ./src/Dtos --snapshot ./.mock-xray-snapshot.json --fail-on-regressed
 
-# Start the chaos mock server for Playwright or frontend E2E
-mock-xray serve --schema ./src/Dtos --port 4010 --profile boundary --flaky 0.2
+# Start the fixture server for Playwright or frontend E2E
+mock-xray serve --schema ./src/Dtos --port 4010 --profile boundary
+# Add deterministic failures by placing ChaosForge in front of this server
 
 # Export and replay metadata-only traces
 curl http://127.0.0.1:4010/__mock__/trace

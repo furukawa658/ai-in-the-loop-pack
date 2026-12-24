@@ -1,0 +1,71 @@
+{
+  "name": "zod-xray",
+  "displayName": "ZOD-X-RAY - Zod Schema Scanner & AI Guardrails",
+  "description": "Scan and repair TypeScript Zod schemas, expose strict LLM schema previews, deterministic fuzz inputs, dependency slices, and local MCP tools for AI agents.",
+  "version": "0.1.2",
+  "publisher": "ShunsukeF",
+  "type": "module",
+  "license": "MIT",
+  "main": "./dist/extension.cjs",
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "engines": { "vscode": "^1.105.0" },
+  "categories": ["AI", "Linters", "Other"],
+  "keywords": ["zod", "zod-v4", "typescript", "json-schema", "structured-outputs", "openai", "anthropic", "gemini", "fuzzing", "mcp", "ai-in-the-loop", "self-healing", "copilot"],
+  "repository": { "type": "git", "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git" },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack/tree/main/packages/zod-xray#readme",
+  "bugs": { "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues" },
+  "icon": "icon.png",
+  "activationEvents": [
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact",
+    "onMcpServerDefinitionProvider:shunsukef.zod-xray-mcp",
+    "onCommand:zod-xray.copyMcpConfig"
+  ],
+  "contributes": {
+    "commands": [
+      { "command": "zod-xray.scanDocument", "title": "ZOD-X-RAY: Scan Active Document" },
+      { "command": "zod-xray.scanWorkspace", "title": "ZOD-X-RAY: Scan Workspace" },
+      { "command": "zod-xray.healDocument", "title": "ZOD-X-RAY: Apply Deterministic Repairs" },
+      { "command": "zod-xray.copyMcpConfig", "title": "ZOD-X-RAY: Copy MCP Configuration" }
+    ],
+    "mcpServerDefinitionProviders": [{ "id": "shunsukef.zod-xray-mcp", "label": "ZOD-X-RAY MCP" }],
+    "languageModelTools": [
+      { "name": "zod_scan", "displayName": "Scan Zod schemas", "modelDescription": "Scan a TypeScript file for deterministic ZOD-001 through ZOD-011 defects.", "userDescription": "Scan Zod schemas", "canBeReferencedInPrompt": true, "toolReferenceName": "zod_scan", "inputSchema": { "type": "object", "properties": { "filePath": { "type": "string", "description": "Workspace-relative TypeScript path" } }, "required": ["filePath"] } },
+      { "name": "zod_heal", "displayName": "Preview Zod repairs", "modelDescription": "Return deterministic source repairs without silently changing business semantics.", "userDescription": "Preview Zod repairs", "canBeReferencedInPrompt": true, "toolReferenceName": "zod_heal", "inputSchema": { "type": "object", "properties": { "filePath": { "type": "string" } }, "required": ["filePath"] } },
+      { "name": "zod_preview", "displayName": "Preview Zod JSON Schema", "modelDescription": "Resolve a Zod object composition into JSON Schema metadata.", "userDescription": "Preview Zod JSON Schema", "canBeReferencedInPrompt": true, "toolReferenceName": "zod_preview", "inputSchema": { "type": "object", "properties": { "filePath": { "type": "string" }, "schemaName": { "type": "string" } }, "required": ["filePath"] } },
+      { "name": "zod_fuzz", "displayName": "Generate Zod boundary cases", "modelDescription": "Generate deterministic boundary, null, undefined, and shape payload candidates.", "userDescription": "Generate Zod boundary cases", "canBeReferencedInPrompt": true, "toolReferenceName": "zod_fuzz", "inputSchema": { "type": "object", "properties": { "filePath": { "type": "string" }, "schemaName": { "type": "string" } }, "required": ["filePath"] } },
+      { "name": "zod_compile_llm_schema", "displayName": "Compile Zod for LLM providers", "modelDescription": "Compile a resolved Zod schema to strict JSON Schema for OpenAI, Anthropic, Gemini, or universal consumers.", "userDescription": "Compile a Zod LLM schema", "canBeReferencedInPrompt": true, "toolReferenceName": "zod_compile_llm_schema", "inputSchema": { "type": "object", "properties": { "filePath": { "type": "string" }, "schemaName": { "type": "string" }, "provider": { "type": "string", "enum": ["openai", "anthropic", "gemini", "universal"] } }, "required": ["filePath", "schemaName"] } },
+      { "name": "zod_slice", "displayName": "Slice Zod dependencies", "modelDescription": "Return the declaration slice and dependency names for one composed Zod schema.", "userDescription": "Slice Zod schema dependencies", "canBeReferencedInPrompt": true, "toolReferenceName": "zod_slice", "inputSchema": { "type": "object", "properties": { "filePath": { "type": "string" }, "schemaName": { "type": "string" } }, "required": ["filePath", "schemaName"] } }
+    ],
+    "configuration": {
+      "title": "ZOD-X-RAY",
+      "properties": {
+        "zod-xray.enabled": { "type": "boolean", "default": true, "description": "Enable local Zod diagnostics." }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && npm run build && vitest run",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@ai-in-the-loop/xray-core": "0.1.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.105.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "vitest": "^3.2.0"
+  }
+}

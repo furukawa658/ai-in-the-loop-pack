@@ -169,21 +169,18 @@ async function runCli(argv: string[]): Promise<void> {
         process.exit(1);
       }
       const port = typeof args.flags.port === 'string' ? Number(args.flags.port) : 4010;
-      const latency = typeof args.flags.latency === 'string' ? Number(args.flags.latency) : 0;
-      const flaky = typeof args.flags.flaky === 'string' ? Number(args.flags.flaky) : 0;
 
       const ir = adapter.loadUnifiedSchema();
       const running = await startEdgeMockServer(ir, {
         port,
         defaultProfile: profile,
-        defaultLatencyMs: latency,
-        defaultFlakyRate: flaky,
         openApiSpec: loadFirstOpenApiSpec(schemaPaths),
       });
 
       console.log(`Mock-X-RAY server listening on ${running.url}`);
       console.log(`Models: ${ir.models.map((m) => m.name).join(', ')}`);
-      console.log(`Headers: X-Mock-Profile (happy|boundary|evil|null-storm|all), X-Mock-Latency (ms), X-Mock-Flaky (0.0-1.0)`);
+      console.log('Headers: X-Mock-Profile (happy|boundary|evil|null-storm|all), X-Mock-Case (<case id>)');
+      console.log('Use ChaosForge for deterministic latency and fault injection.');
 
       const shutdown = async () => {
         await running.close();
@@ -195,13 +192,13 @@ async function runCli(argv: string[]): Promise<void> {
     }
 
     default: {
-      console.log(`Mock-X-RAY v0.1.0 - Deterministic Edge-Case Fixture & Chaos Mock Generator
+      console.log(`Mock-X-RAY v0.2.0 - Deterministic Edge-Case Fixture & Contract Mock Generator
 Usage:
   mock-xray generate --schema <paths> [--out <dir>] [--sqlite <dbPath>] [--profile all|boundary|evil|null-storm]
   mock-xray scan <fixtureDirOrFile> [--schema <paths>] [--fail-on-warning]
   mock-xray heal <fixtureFile.json> --schema <paths> [--dry-run]
   mock-xray diff --schema <paths> [--snapshot <file>] [--update-snapshot] [--fail-on-regressed]
-  mock-xray serve --schema <paths> [--port 4010] [--profile all] [--latency 0] [--flaky 0.0]
+  mock-xray serve --schema <paths> [--port 4010] [--profile all]
   mock-xray --mcp`);
       break;
     }
@@ -261,15 +258,13 @@ async function runMcpStdioServer(): Promise<void> {
     {
       name: 'start_edge_mock_server',
       description:
-        'Start a local deterministic chaos mock HTTP server supporting X-Mock-Profile, X-Mock-Latency, and X-Mock-Flaky headers.',
+        'Start a local schema-derived fixture HTTP server supporting X-Mock-Profile and X-Mock-Case. Use ChaosForge for fault injection.',
       inputSchema: {
         type: 'object',
         properties: {
           schemaPaths: { type: 'array', items: { type: 'string' } },
           port: { type: 'number', default: 4010 },
           defaultProfile: { type: 'string', enum: ['happy', 'boundary', 'evil', 'null-storm', 'all'] },
-          defaultLatencyMs: { type: 'number', default: 0 },
-          defaultFlakyRate: { type: 'number', default: 0 },
         },
         required: ['schemaPaths'],
       },
@@ -446,8 +441,6 @@ async function runMcpStdioServer(): Promise<void> {
           activeMockServer = await startEdgeMockServer(ir, {
             port: typeof toolArgs.port === 'number' ? toolArgs.port : 4010,
             defaultProfile: (toolArgs.defaultProfile as MockProfile) ?? 'all',
-            defaultLatencyMs: typeof toolArgs.defaultLatencyMs === 'number' ? toolArgs.defaultLatencyMs : 0,
-            defaultFlakyRate: typeof toolArgs.defaultFlakyRate === 'number' ? toolArgs.defaultFlakyRate : 0,
             openApiSpec: loadFirstOpenApiSpec(schemaPaths),
           });
 

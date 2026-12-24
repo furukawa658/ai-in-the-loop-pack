@@ -13,8 +13,6 @@ export interface MockServerOptions {
   port?: number;
   host?: string;
   defaultProfile?: MockProfile;
-  defaultLatencyMs?: number;
-  defaultFlakyRate?: number;
   openApiSpec?: Record<string, unknown>;
   maxTraceEntries?: number;
 }
@@ -60,7 +58,7 @@ export interface RunningMockServer {
   url: string;
   port: number;
   close: () => Promise<void>;
-  getStats: () => { totalRequests: number; injectedErrors: number };
+  getStats: () => { totalRequests: number };
   getTrace: () => MockTraceEntry[];
   clearTrace: () => void;
   replayTrace: (entries?: readonly MockTraceEntry[]) => Promise<MockTraceReplayResult[]>;
@@ -73,8 +71,6 @@ export async function startEdgeMockServer(
   const port = options.port ?? 4010;
   const host = options.host ?? '127.0.0.1';
   const defaultProfile: MockProfile = options.defaultProfile ?? 'all';
-  const defaultLatencyMs = options.defaultLatencyMs ?? 0;
-  const defaultFlakyRate = options.defaultFlakyRate ?? 0;
   const maxTraceEntries = Math.max(1, options.maxTraceEntries ?? 1000);
   const trace: MockTraceEntry[] = [];
   const replayToken = crypto.randomBytes(24).toString('hex');
@@ -88,7 +84,6 @@ export async function startEdgeMockServer(
   }
 
   let totalRequests = 0;
-  let injectedErrors = 0;
   let runningServer: RunningMockServer | null = null;
 
   const server = http.createServer(async (req, res) => {
@@ -128,7 +123,7 @@ export async function startEdgeMockServer(
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Content-Type, Authorization, X-Mock-Profile, X-Mock-Latency, X-Mock-Flaky, X-Mock-Case'
+      'Content-Type, Authorization, X-Mock-Profile, X-Mock-Case'
     );
     res.setHeader(
       'Access-Control-Expose-Headers',
@@ -150,7 +145,7 @@ export async function startEdgeMockServer(
           endpoint: `/api/${toPluralRoute(m.name)}`,
           totalCases: fullMatrix[m.name]?.length ?? 0,
         })),
-        stats: { totalRequests, injectedErrors },
+        stats: { totalRequests },
       });
       return;
     }
@@ -191,40 +186,7 @@ export async function startEdgeMockServer(
       return;
     }
 
-    // 1. X-Mock-Latency 遅延注入
-    const latencyHeader = req.headers['x-mock-latency'] ?? parsedUrl.searchParams.get('__latency');
-    const latencyMs = clampNumber(
-      latencyHeader !== null && latencyHeader !== undefined ? Number(latencyHeader) : defaultLatencyMs,
-      0,
-      30000
-    );
-    if (latencyMs > 0) {
-      await sleep(latencyMs);
-    }
-
-    // 2. X-Mock-Flaky 決定論的障害注入（Bresenham方式で一定間隔エラー再現）
-    const flakyHeader = req.headers['x-mock-flaky'] ?? parsedUrl.searchParams.get('__flaky');
-    const flakyRate = clampNumber(
-      flakyHeader !== null && flakyHeader !== undefined ? Number(flakyHeader) : defaultFlakyRate,
-      0,
-      1
-    );
-    if (shouldInjectDeterministicFault(reqSeq, flakyRate)) {
-      injectedErrors++;
-      const isRateLimit = injectedErrors % 2 === 0;
-      const statusCode = isRateLimit ? 429 : 503;
-      if (isRateLimit) res.setHeader('Retry-After', '1');
-      res.setHeader('X-Mock-Xray-Seq', String(reqSeq));
-      sendJson(statusCode, {
-        error: isRateLimit ? 'Too Many Requests (Injected by Mock-X-RAY)' : 'Service Unavailable (Injected by Mock-X-RAY)',
-        code: isRateLimit ? 'MOCK_FLAKY_429' : 'MOCK_FLAKY_503',
-        requestSeq: reqSeq,
-        flakyRate,
-      });
-      return;
-    }
-
-    // 3. プロファイル & ケース指定の解決
+    // プロファイル & ケース指定の解決
     const rawProfile = String(
       req.headers['x-mock-profile'] ?? parsedUrl.searchParams.get('__profile') ?? defaultProfile
     ).toLowerCase() as MockProfile;
@@ -344,7 +306,7 @@ export async function startEdgeMockServer(
       new Promise<void>((resolve, reject) => {
         server.close((err) => (err ? reject(err) : resolve()));
       }),
-    getStats: () => ({ totalRequests, injectedErrors }),
+    getStats: () => ({ totalRequests }),
     getTrace: () => trace.map((entry) => ({ ...entry, contractViolations: entry.contractViolations.map((violation) => ({ ...violation })) })),
     clearTrace: () => {
       trace.length = 0;
@@ -476,12 +438,6 @@ function validateAgainstModel(
     }
   }
   return errors;
-}
-
-function shouldInjectDeterministicFault(seq: number, rate: number): boolean {
-  if (rate <= 0) return false;
-  if (rate >= 1) return true;
-  return Math.floor(seq * rate) > Math.floor((seq - 1) * rate);
 }
 
 function setTraceHeaders(
@@ -670,13 +626,4 @@ function readRequestBody(req: http.IncomingMessage): Promise<string> {
 function toPluralRoute(modelName: string): string {
   const clean = modelName.replace(/(?:Dto|Schema|Request|Response|Model)$/i, '').toLowerCase();
   return clean.endsWith('s') ? clean : `${clean}s`;
-}
-
-function clampNumber(val: number, min: number, max: number): number {
-  if (Number.isNaN(val)) return min;
-  return Math.max(min, Math.min(max, val));
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

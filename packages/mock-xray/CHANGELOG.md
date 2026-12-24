@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Share the TypeScript AST Zod contract parser with ZOD-X-RAY through `@ai-in-the-loop/xray-core`.
+- Remove latency and flaky fault injection from the fixture server; ChaosForge owns deterministic fault injection.
+- Keep profile selection, contract validation, trace export, and GET replay in MOCK-X-RAY.
+
 ## 0.1.0
 
 - Add deterministic edge-case fixture generation (`MOCK-001` through `MOCK-010`) from OpenAPI 3.x, Zod, and C# DTO schemas.

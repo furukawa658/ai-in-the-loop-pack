@@ -24,7 +24,7 @@ AI-IN-THE-LOOP PACKは、AIエージェント用のMCPツールスイートで�
 - [English README](README.md)
 - [ソースとIssue](https://github.com/furukawa658/ai-in-the-loop-pack)
 
-AGENT GUARD PACKは廃止した。構造ガード、ContextTrim、THINK-X-RAY、Hyogiは、既存の[`ShunsukeF.shintoghi`](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi)拡張機能から一括導入する。
+AGENT GUARD PACKは廃止した。構造ガード、ContextTrim、Hyogiは、既存の[`ShunsukeF.shintoghi`](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi)拡張機能から導入する。
 
 ## エージェントループ
 
@@ -61,7 +61,6 @@ DOC-X-RAYとDIAGRAM-X-RAYは、Markdown内の同じMermaid blockへ一致するt
 | [RUST-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | `.rs`、`Cargo.toml` | `rust_scan`、`rust_heal` |
 | [PYTHON-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | `.py` | `pythonx_map`、`pythonx_impact`、`pythonx_scaffold`、`pythonx_scan`、`pythonx_heal` |
 | [OPENAPI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | OpenAPI 3.1 YAML・JSON | `openapi_scan`、`openapi_heal`、`openapi_scan_project`、`openapi_check_drift`、`openapi_probe`、`openapi_slice` |
-| [THINK-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.think-xray) | AI推論・編集トレース | `thinkx_anchor`、`thinkx_hypothesize`、`thinkx_record_event`、`thinkx_scan`、`thinkx_checkpoint` |
 | [UI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | Windows UI Automation・CDPブラウザUI | `ui_scan`、`ui_act` |
 | [ZOD-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | TypeScript Zod schema | `zod_scan`、`zod_heal`、`zod_preview`、`zod_fuzz`、`zod_compile_llm_schema`、`zod_slice` |
 | [MOCK-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mock-xray) | OpenAPI・Zod・C# DTO schemaと`*.fixtures.json` | `generate_edge_fixtures`、`audit_test_data`、`heal_test_fixtures`、`start_edge_mock_server`、`stop_edge_mock_server` |
@@ -100,11 +99,11 @@ packages/
   rust-xray/       # Rust AST診断と限定修正
   python-xray/     # Python構造map・影響・scan・限定修正
   openapi-xray/    # OpenAPI 3.1・契約drift・限定修正
-  think-xray/      # AI推論ループ・編集トレース・checkpoint診断
+  zod-xray/        # TypeScript Zod診断・確定的schema tool
   ui-xray/         # Windows UIA・ブラウザCDPのscan/action/diff
   mock-xray/       # 確定的fixtureとtest-data chaos
   chaos-forge/     # 確定的HTTP/TCP/state fault injection
-  extension-pack/  # 20拡張をまとめるMarketplace Pack
+  extension-pack/  # 19拡張をまとめるMarketplace Pack
 ```
 
 ## 開発コマンド

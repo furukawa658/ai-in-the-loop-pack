@@ -140,13 +140,14 @@ jobs:
         run: |
           VSIX_FILE=$(find packages/openapi-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/openapi-xray/test/package-content.mjs "$VSIX_FILE"
-      - name: Package THINK-X-RAY
-        run: npm run package --workspace think-xray
-      - name: Verify THINK-X-RAY VSIX contents
+      - name: Package ZOD-X-RAY
+        run: npm run package --workspace zod-xray
+      - name: Verify ZOD-X-RAY VSIX contents
         shell: bash
         run: |
-          VSIX_FILE=$(find packages/think-xray -maxdepth 1 -name '*.vsix' -print -quit)
-          node packages/think-xray/test/package-content.mjs "$VSIX_FILE"
+          VSIX_FILE=$(find packages/zod-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          test -n "$VSIX_FILE"
+          unzip -l "$VSIX_FILE" | grep -q 'extension/dist/mcp.cjs'
       - name: Package MOCK-X-RAY
         run: npm run package --workspace mock-xray
       - name: Verify MOCK-X-RAY VSIX contents
@@ -195,7 +196,7 @@ jobs:
             packages/blazor-xray/*.vsix
             packages/rust-xray/*.vsix
             packages/python-xray/*.vsix
-            packages/think-xray/*.vsix
+            packages/zod-xray/*.vsix
             packages/ui-xray/*.vsix
             packages/extension-pack/*.vsix
           if-no-files-found: error
