@@ -3,7 +3,7 @@ import ts from "typescript";
 import { apiSurface } from "./api.js";
 import { frameworkFindings } from "./frameworks.js";
 import { collectImports, findCycles, hasDecorators, type ImportEdge } from "./graph.js";
-import { exportTargets, loadProject, packageFor, sha256, type Project } from "./project.js";
+import { exportTargetCount, exportTargets, importTargetCount, loadProject, packageFor, sha256, type Project } from "./project.js";
 import type { TextEdit, TypescriptReport } from "./types.js";
 
 interface Finding {
@@ -46,8 +46,9 @@ function inert(project: Project, imports: Map<string, ImportEdge[]>, start: stri
     const file = queue.pop() as string;
     if (!project.program.getSourceFile(file)?.statements.every(inertStatement)) return false;
     for (const edge of imports.get(file) ?? []) {
-      if (!edge.runtime) continue;
-      if (!edge.to) return false;
+      const syntacticValueImport = ts.isImportDeclaration(edge.node) && edge.node.importClause !== undefined && !edge.node.importClause.isTypeOnly;
+      if (!edge.runtime && !syntacticValueImport) continue;
+      if (hasMultipleImportTargets(project, edge) || !edge.to) return false;
       if (!seen.has(edge.to)) {
         seen.add(edge.to);
         queue.push(edge.to);
@@ -55,6 +56,17 @@ function inert(project: Project, imports: Map<string, ImportEdge[]>, start: stri
     }
   }
   return true;
+}
+
+function hasMultipleImportTargets(project: Project, edge: ImportEdge): boolean {
+  if (edge.specifier.startsWith("#")) {
+    const owner = project.packageScopes
+      .filter((item) => edge.from.startsWith(`${item.dir}/`))
+      .sort((left, right) => right.dir.length - left.dir.length)[0];
+    return owner ? importTargetCount(owner.manifest, edge.specifier) > 1 : false;
+  }
+  const match = packageFor(project.packages, edge.specifier);
+  return match ? exportTargetCount(match.info.manifest, match.subpath) > 1 : false;
 }
 
 /** Only `import { A } from` / `import A from` can take a statement-level `type` without changing meaning. */
@@ -68,7 +80,7 @@ function typeOnlyEdit(project: Project, imports: Map<string, ImportEdge[]>, edge
   if (clause.namedBindings && ts.isNamedImports(clause.namedBindings) && clause.namedBindings.elements.some((element) => element.isTypeOnly)) return undefined;
   const source = node.getSourceFile();
   const start = node.getStart(source);
-  if (!source.text.startsWith("import", start) || !edge.to || !inert(project, imports, edge.to)) return undefined;
+  if (!source.text.startsWith("import", start) || !edge.to || hasMultipleImportTargets(project, edge) || !inert(project, imports, edge.to)) return undefined;
   return edit(project, edge.from, start + "import".length, start + "import".length, " type");
 }
 
