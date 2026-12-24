@@ -4,9 +4,9 @@
 
 # X-RAY Web and API Testing Pack
 
-**API契約、TypeScriptスキーマ、ブラウザーテスト、モックデータ、UI状態を検証するAI agent向け。**
+**TypeScript project、accessibility、API契約、ブラウザーテスト、モックデータ、UI状態を検証するAI agent向け。**
 
-関連する5つのX-RAY拡張を1回で導入する。契約を検査し、境界値のテストデータを作り、モックまたはUIを確認し、Playwrightテストを診断し、限定修復後に再検査する循環を構成する。
+関連する7つのX-RAY拡張を1回で導入する。TypeScriptの影響範囲を確認し、accessibilityと契約を検査し、境界値のテストデータを作る。モックまたはUIを確認し、Playwrightテストを診断し、限定修復後に再検査する循環を構成する。
 
 ## クイックスタート
 
@@ -15,14 +15,16 @@
 3. AI agentへ対象に合うX-RAYツールで変更を検証するよう依頼する。
 
 ```text
-OpenAPIとZod契約を検査し、境界fixtureを生成し、PlaywrightテストとUIを確認する。
-失敗は追跡可能な証跡として返す。
+TypeScriptの影響範囲を確認し、accessibility、OpenAPI、Zodを検査する。
+境界fixtureを生成し、PlaywrightテストとUIを確認して、失敗を証跡付きで返す。
 ```
 
 ## 収録拡張
 
 | 拡張 | 入力 | AI agentの主用途 |
 | --- | --- | --- |
+| [TYPESCRIPT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.typescript-xray) | `.ts`、`.tsx`、`.mts`、`.cts` | project map、symbol impact、検査、限定修復、report diff |
+| [A11Y-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.a11y-xray) | HTML、local browser page | axe-core static/CDP scan、確定的修復、report diff |
 | [OPENAPI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | OpenAPI 3.1 YAML / JSON | 検査、修復、契約差分、実行確認、文脈抽出 |
 | [ZOD-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | TypeScript Zodスキーマ | 検査、修復、プレビュー、Fuzz、LLM JSON Schema |
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | `*.spec.*`, `*.test.*` | テスト検査、修復、ミューテーションガード |

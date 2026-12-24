@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0 - 2026-12-24
+
+- Added A11Y-X-RAY 0.1.0 and TYPESCRIPT-X-RAY 0.1.1 to the Complete Pack install graph.
+- Updated the Web and API Testing Pack to seven extensions and the Complete Pack to twenty-one extensions.
+- Synchronized Marketplace metadata, bilingual README coverage, package verification, and release-version assertions.
+
 ## 0.18.0 - 2026-12-24
 
 - Added purpose-based Marketplace packs for Office, documentation, .NET, Web/API testing, and CI resilience.
