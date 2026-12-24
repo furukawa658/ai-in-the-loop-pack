@@ -1,0 +1,121 @@
+name: Publish X-RAY Purpose Packs
+
+on:
+  workflow_dispatch:
+    inputs:
+      pack:
+        description: Purpose Pack to publish
+        required: true
+        type: choice
+        options:
+          - xray-office-pack
+          - xray-docs-pack
+          - xray-dotnet-pack
+          - xray-web-api-pack
+          - xray-ci-resilience-pack
+  push:
+    tags:
+      - xray-office-pack-v*
+      - xray-docs-pack-v*
+      - xray-dotnet-pack-v*
+      - xray-web-api-pack-v*
+      - xray-ci-resilience-pack-v*
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - name: Resolve purpose pack
+        id: pack
+        shell: bash
+        env:
+          INPUT_PACK: ${{ inputs.pack }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            if [[ ! "$GITHUB_REF_NAME" =~ ^(xray-office-pack|xray-docs-pack|xray-dotnet-pack|xray-web-api-pack|xray-ci-resilience-pack)-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "Unsupported purpose pack tag: $GITHUB_REF_NAME" >&2
+              exit 1
+            fi
+            PACK_NAME="${GITHUB_REF_NAME%-v*}"
+            EXPECTED_TAG="${PACK_NAME}-v$(node -p "require('./packages/${PACK_NAME}/package.json').version")"
+            if [[ "$GITHUB_REF_NAME" != "$EXPECTED_TAG" ]]; then
+              echo "Tag $GITHUB_REF_NAME does not match package version $EXPECTED_TAG" >&2
+              exit 1
+            fi
+          else
+            PACK_NAME="$INPUT_PACK"
+          fi
+          case "$PACK_NAME" in
+            xray-office-pack|xray-docs-pack|xray-dotnet-pack|xray-web-api-pack|xray-ci-resilience-pack) ;;
+            *) echo "Unsupported purpose pack: $PACK_NAME" >&2; exit 1 ;;
+          esac
+          echo "name=$PACK_NAME" >> "$GITHUB_OUTPUT"
+      - name: Package and verify Purpose Pack VSIX
+        env:
+          PACK_NAME: ${{ steps.pack.outputs.name }}
+        shell: bash
+        run: |
+          npm run package --workspace "$PACK_NAME"
+          VERSION=$(node -p "require('./packages/${PACK_NAME}/package.json').version")
+          VSIX_FILE="packages/$PACK_NAME/${PACK_NAME}-${VERSION}.vsix"
+          if [[ ! -f "$VSIX_FILE" ]]; then
+            echo "Expected Purpose Pack VSIX was not created: $VSIX_FILE" >&2
+            exit 1
+          fi
+          node test/purpose-pack-content.mjs "$VSIX_FILE" "$PACK_NAME"
+      - name: Resolve release tag
+        id: version
+        env:
+          PACK_NAME: ${{ steps.pack.outputs.name }}
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./packages/$PACK_NAME/package.json').version")
+          echo "value=${PACK_NAME}-v${VERSION}" >> "$GITHUB_OUTPUT"
+      - name: Publish Purpose Pack to Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          PACK_NAME: ${{ steps.pack.outputs.name }}
+        shell: bash
+        run: |
+          if [[ -z "$VSCE_PAT" ]]; then
+            echo "VSCE_PAT is not configured" >&2
+            exit 1
+          fi
+          VERSION=$(node -p "require('./packages/${PACK_NAME}/package.json').version")
+          VSIX_FILE="packages/$PACK_NAME/${PACK_NAME}-${VERSION}.vsix"
+          if [[ ! -f "$VSIX_FILE" ]]; then
+            echo "Expected Purpose Pack VSIX was not created: $VSIX_FILE" >&2
+            exit 1
+          fi
+          npx @vscode/vsce publish --packagePath "$VSIX_FILE"
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACK_NAME: ${{ steps.pack.outputs.name }}
+          RELEASE_VERSION: ${{ steps.version.outputs.value }}
+        shell: bash
+        run: |
+          VERSION=${RELEASE_VERSION##*-v}
+          VSIX_FILE="packages/$PACK_NAME/${PACK_NAME}-${VERSION}.vsix"
+          if gh release view "$RELEASE_VERSION" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_VERSION" "$VSIX_FILE" --clobber
+          else
+            gh release create "$RELEASE_VERSION" "$VSIX_FILE" --title "$PACK_NAME v${VERSION}" --generate-notes --target "$GITHUB_SHA"
+          fi

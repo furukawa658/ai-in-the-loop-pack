@@ -1,0 +1,21 @@
+{
+  "name": "xray-ci-resilience-pack",
+  "displayName": "X-RAY CI and Resilience Pack",
+  "description": "Install AI-agent tools for GitHub Actions, deterministic mock data, and local fault injection in one VS Code extension pack.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack#x-ray-purpose-packs",
+  "bugs": { "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues" },
+  "engines": { "vscode": "^1.102.0" },
+  "categories": ["Extension Packs", "Testing"],
+  "keywords": ["x-ray", "github-actions", "ci-cd", "chaos-engineering", "fault-injection", "mock-server", "resilience", "pipeline", "mcp", "ai-agent", "test-data", "workflow-analysis"],
+  "icon": "media/xray-ci-resilience-pack.jpg",
+  "extensionPack": ["ShunsukeF.pipe-xray", "ShunsukeF.mock-xray", "ShunsukeF.chaos-forge"],
+  "scripts": { "package": "vsce package --no-dependencies" },
+  "devDependencies": { "@vscode/vsce": "^3.6.0" }
+}

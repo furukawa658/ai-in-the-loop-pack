@@ -6,11 +6,11 @@
 
 One install gives AI agents format-specific scanners for generated artifacts and source.
 
-# AI-IN-THE-LOOP PACK
+# AI-IN-THE-LOOP Complete X-RAY Pack
 
-**For AI agents.**
+**For AI agents that need every X-RAY family in one VS Code install.**
 
-An AI-agent MCP extension pack that installs deterministic X-ray tools for generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, OpenAPI contracts, TypeScript Zod schemas, Java, C#, Rust, Python, Windows/browser UI workflows, and GitHub Actions workflows.
+The complete AI-agent MCP extension pack installs deterministic X-RAY tools for generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, OpenAPI contracts, TypeScript Zod schemas, Java, C#, Blazor, Rust, Python, Windows/browser UI workflows, GitHub Actions, mock data, and local resilience testing.
 
 A human installs and approves the extension in VS Code. VS Code only hosts the local MCP server; the AI agent is the primary operator and consumes the machine-readable report.
 
@@ -29,15 +29,29 @@ Example:
 - [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 - [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
 
+## Choose an X-RAY Purpose Pack
+
+Install the complete pack only when one agent handles the full X-RAY portfolio. For a narrower workflow, start with the matching purpose pack:
+
+| Purpose | Marketplace Pack | Included families |
+| --- | --- | --- |
+| Office artifacts | [X-RAY Office Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-office-pack) | PowerPoint, Excel, Word, PDF, OCR |
+| Documentation | [X-RAY Docs Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-docs-pack) | DOCX, Markdown, MDX, Mermaid, draw.io, SVG |
+| .NET | [X-RAY .NET Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-dotnet-pack) | C#, ASP.NET Core, EF Core, Blazor |
+| Web and API testing | [X-RAY Web and API Testing Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-web-api-pack) | OpenAPI, Zod, Playwright, mock data, UI |
+| CI and resilience | [X-RAY CI and Resilience Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-ci-resilience-pack) | GitHub Actions, mock server, fault injection |
+
+[Java](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray), [Python](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray), and [Rust](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) remain standalone because they serve distinct language toolchains and installation workflows.
+
 ## Why This Exists
 
-The pack installs twenty specialist extensions so the active AI agent can select the right scanner, generator, verifier, or deterministic fault injector for the current task.
+The complete pack installs nineteen specialist extensions so the active AI agent can select the right scanner, generator, verifier, or deterministic fault injector for the current task.
 
 DOC-X-RAY and DIAGRAM-X-RAY now share stable Mermaid target IDs, content hashes, source spans, and heading context. The agent can correlate document-level and diagram-level findings for the exact same block, then distinguish automatic fixes from AI or human review.
 
 ## Agent Capabilities
 
-- Bundles twenty specialist local MCP servers into one Marketplace install.
+- Bundles nineteen specialist local MCP servers into one Marketplace install.
 - Correlates DOC-X-RAY document evidence with DIAGRAM-X-RAY Mermaid evidence through shared block identity.
 - Lets the agent choose the server by artifact type without a separate manual configuration step.
 - Keeps report contracts, review disposition, diff classification, and bounded-repair policy product-specific.

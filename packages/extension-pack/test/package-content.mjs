@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { strFromU8, unzipSync } from "fflate";
 
+const sourceManifest = JSON.parse(await readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8"));
 const vsixPath = process.argv[2];
 if (!vsixPath) {
   throw new Error("Usage: node test/package-content.mjs <file.vsix>");
@@ -58,7 +60,7 @@ const manifestEntry = names.find((name) => name.toLowerCase() === "extension/pac
 const manifest = JSON.parse(strFromU8(files[manifestEntry]));
 assert.equal(manifest.name, "ai-in-the-loop-pack");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.17.0");
+assert.equal(manifest.version, sourceManifest.version);
 assert.equal(manifest.extensionPack.length, 19);
 assert.equal(new Set(manifest.extensionPack).size, manifest.extensionPack.length, "Duplicate extension IDs are not allowed");
 assert.deepEqual(manifest.extensionPack, ["ShunsukeF.slidex-ray", "ShunsukeF.sheet-xray", "ShunsukeF.doc-xray", "ShunsukeF.pipe-xray", "ShunsukeF.diagram-xray", "ShunsukeF.pdf-xray", "ShunsukeF.ocr-xray", "ShunsukeF.mdx-xray", "ShunsukeF.playwright-xray", "ShunsukeF.java-xray", "ShunsukeF.csharp-xray-analyzer", "ShunsukeF.blazor-xray", "ShunsukeF.rust-xray", "ShunsukeF.python-xray", "ShunsukeF.openapi-xray", "ShunsukeF.ui-xray", "ShunsukeF.zod-xray", "ShunsukeF.mock-xray", "ShunsukeF.chaos-forge"]);
