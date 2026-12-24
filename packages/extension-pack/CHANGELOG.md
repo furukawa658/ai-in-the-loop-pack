@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0 - 2026-12-24
+
+- Added purpose-based Marketplace packs for Office, documentation, .NET, Web/API testing, and CI resilience.
+- Reframed the existing bundle as the AI-IN-THE-LOOP Complete X-RAY Pack while retaining its extension ID and install graph.
+- Added SEO-oriented Marketplace metadata, bilingual README coverage, category icons, purpose-pack verification, and tag-driven publication.
+
 ## 0.17.0 - 2026-12-24
 
 - Removed the retired THINK-X-RAY package from the Extension Pack and source repository.

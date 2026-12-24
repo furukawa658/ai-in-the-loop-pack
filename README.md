@@ -2,9 +2,9 @@
 [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
-# AI-IN-THE-LOOP PACK
+# AI-IN-THE-LOOP Complete X-RAY Pack
 
-**For AI agents that generate, edit, and verify code and non-code artifacts in VS Code.**
+**For AI agents that generate, edit, and verify code and non-code artifacts in VS Code with the complete X-RAY portfolio.**
 
 AI-IN-THE-LOOP PACK is an MCP tool suite for AI agents. It converts generated presentations, spreadsheets, documents, PDFs, diagrams, MDX, Playwright tests, OpenAPI contracts, TypeScript Zod schemas, Java, C#, Blazor, Rust, Python source, Windows/browser UI state, and GitHub Actions workflows into deterministic, machine-readable evidence. ChaosForge then generates reproducible local HTTP, stream, state, protocol, and resource failures so the agent can expose missing resilience and verify a repair under the same request sequence.
 
@@ -13,7 +13,7 @@ A human installs the extension pack and approves its use. After that, the AI age
 ## Agent Quick Start
 
 1. Install and approve `ShunsukeF.ai-in-the-loop-pack` in VS Code.
-2. Let the agent discover the local stdio MCP servers contributed by the twenty bundled extensions.
+2. Let the agent discover the local stdio MCP servers contributed by the nineteen bundled extensions.
 3. Ask the agent to scan the target, consume the structured report, apply only an allowed correction, and rescan until the stop condition is met.
 
 Example:
@@ -25,6 +25,21 @@ Example:
 - [Source and issues](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 AGENT GUARD PACK has been retired. Structural guarding, ContextTrim, and Hyogi are available through the existing [`ShunsukeF.shintoghi`](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) extension.
+
+## X-RAY Purpose Packs
+
+Choose an installation unit by repeated workflow, then install individual language extensions only when that toolchain is present:
+
+| Workflow | Install |
+| --- | --- |
+| Office artifacts | [X-RAY Office Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-office-pack) |
+| Documentation and diagrams | [X-RAY Docs Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-docs-pack) |
+| .NET and Blazor | [X-RAY .NET Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-dotnet-pack) |
+| Web and API testing | [X-RAY Web and API Testing Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-web-api-pack) |
+| CI and resilience | [X-RAY CI and Resilience Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-ci-resilience-pack) |
+| Every X-RAY family | [AI-IN-THE-LOOP Complete X-RAY Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) |
+
+Java-X-RAY, Python-X-RAY, and Rust-X-RAY stay available as standalone language extensions.
 
 ## Agent Loop
 

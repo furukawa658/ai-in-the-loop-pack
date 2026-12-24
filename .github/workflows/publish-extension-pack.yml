@@ -30,7 +30,12 @@ jobs:
         shell: bash
         run: |
           npm run package --workspace ai-in-the-loop-pack
-          VSIX_FILE=$(find packages/extension-pack -maxdepth 1 -name '*.vsix' -print -quit)
+          VERSION=$(node -p 'require("./packages/extension-pack/package.json").version')
+          VSIX_FILE="packages/extension-pack/ai-in-the-loop-pack-${VERSION}.vsix"
+          if [[ ! -f "$VSIX_FILE" ]]; then
+            echo "Expected Complete Pack VSIX was not created: $VSIX_FILE" >&2
+            exit 1
+          fi
           node packages/extension-pack/test/package-content.mjs "$VSIX_FILE"
       - name: Resolve version
         id: version
@@ -38,21 +43,32 @@ jobs:
         run: |
           VERSION=$(node -p 'require("./packages/extension-pack/package.json").version')
           echo "value=pack-v${VERSION}" >> "$GITHUB_OUTPUT"
+      - name: Publish Extension Pack to Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        shell: bash
+        run: |
+          if [[ -z "$VSCE_PAT" ]]; then
+            echo "VSCE_PAT is not configured" >&2
+            exit 1
+          fi
+          VERSION=$(node -p 'require("./packages/extension-pack/package.json").version')
+          VSIX_FILE="packages/extension-pack/ai-in-the-loop-pack-${VERSION}.vsix"
+          if [[ ! -f "$VSIX_FILE" ]]; then
+            echo "Expected Complete Pack VSIX was not created: $VSIX_FILE" >&2
+            exit 1
+          fi
+          npx @vscode/vsce publish --packagePath "$VSIX_FILE"
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.version.outputs.value }}
         shell: bash
         run: |
+          VERSION=${RELEASE_VERSION#pack-v}
+          VSIX_FILE="packages/extension-pack/ai-in-the-loop-pack-${VERSION}.vsix"
           if gh release view "$RELEASE_VERSION" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_VERSION" packages/extension-pack/*.vsix --clobber
+            gh release upload "$RELEASE_VERSION" "$VSIX_FILE" --clobber
           else
-            gh release create "$RELEASE_VERSION" packages/extension-pack/*.vsix --title "AI-IN-THE-LOOP PACK v${RELEASE_VERSION#pack-v}" --generate-notes --target "$GITHUB_SHA"
+            gh release create "$RELEASE_VERSION" "$VSIX_FILE" --title "AI-IN-THE-LOOP Complete X-RAY Pack v${VERSION}" --generate-notes --target "$GITHUB_SHA"
           fi
-      - name: Publish Extension Pack to Marketplace
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        shell: bash
-        run: |
-          VSIX_FILE=$(find packages/extension-pack -maxdepth 1 -name '*.vsix' -print -quit)
-          npx @vscode/vsce publish --packagePath "$VSIX_FILE"

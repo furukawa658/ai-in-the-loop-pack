@@ -2,9 +2,9 @@
 [![インストール数](https://vsmarketplacebadges.dev/installs/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
-# AI-IN-THE-LOOP PACK
+# AI-IN-THE-LOOP Complete X-RAY Pack
 
-**VS Code上でコードと非コード成果物を生成・編集・検証するAIエージェント向けのMCPツール群である。**
+**VS Code上で全X-RAY系列を使い、コードと非コード成果物を生成・編集・検証するAIエージェント向け。**
 
 AI-IN-THE-LOOP PACKは、AIエージェント用のMCPツールスイートである。生成したプレゼンテーション、表計算、文書、PDF、図、MDX、Playwrightテスト、OpenAPI contract、TypeScript Zod schema、Java source、C# source、Blazor source、Rust source、Python source、Windows/ブラウザUI、GitHub Actions workflowを、描画結果や手作業へ依存しない確定的で機械可読な根拠へ変換する。ChaosForgeは、HTTP、stream、state、protocol、resource境界の再現可能なlocal障害を加え、agentが同じrequest sequenceで修正を検証できるようにする。
 
@@ -13,7 +13,7 @@ AI-IN-THE-LOOP PACKは、AIエージェント用のMCPツールスイートで�
 ## エージェント向けクイックスタート
 
 1. VS Codeへ`ShunsukeF.ai-in-the-loop-pack`をインストールし、利用を承認する。
-2. 同梱20拡張が登録したローカルstdio MCPサーバーをAIエージェントへ検出させる。
+2. 同梱19拡張が登録したローカルstdio MCPサーバーをAIエージェントへ検出させる。
 3. エージェントへ対象のscan、構造化結果の解釈、許可された修正、再scan、停止条件の判定を指示する。
 
 指示例:
@@ -25,6 +25,21 @@ AI-IN-THE-LOOP PACKは、AIエージェント用のMCPツールスイートで�
 - [ソースとIssue](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 AGENT GUARD PACKは廃止した。構造ガード、ContextTrim、Hyogiは、既存の[`ShunsukeF.shintoghi`](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi)拡張機能から導入する。
+
+## 用途別X-RAY Pack
+
+繰り返す作業単位で導入対象を選ぶ。言語別X-RAYは、その言語のtoolchainを使う場合だけ個別導入する。
+
+| 作業単位 | 導入するPack |
+| --- | --- |
+| Office成果物 | [X-RAY Office Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-office-pack) |
+| 文書・図表 | [X-RAY Docs Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-docs-pack) |
+| .NET・Blazor | [X-RAY .NET Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-dotnet-pack) |
+| Web・APIテスト | [X-RAY Web and API Testing Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-web-api-pack) |
+| CI・レジリエンス | [X-RAY CI and Resilience Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-ci-resilience-pack) |
+| 全X-RAY系列 | [AI-IN-THE-LOOP Complete X-RAY Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) |
+
+Java-X-RAY、Python-X-RAY、Rust-X-RAYは単独拡張として利用できる。
 
 ## エージェントループ
 

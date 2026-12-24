@@ -2,11 +2,11 @@
 [![インストール数](https://vsmarketplacebadges.dev/installs/ShunsukeF.ai-in-the-loop-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
-# AI-IN-THE-LOOP PACK
+# AI-IN-THE-LOOP Complete X-RAY Pack
 
-**AIエージェント向け。**
+**すべてのX-RAY系列を1回で導入するAIエージェント向け。**
 
-AIエージェントが生成したプレゼンテーション、表計算、文書、PDF、図、MDX、Playwrightテスト、OpenAPI contract、TypeScript Zod schema、Java source、C# source、Rust source、Python source、Windows/ブラウザUI、GitHub Actions workflowを確定的に検証するMCP拡張パックである。
+AIエージェントが生成したプレゼンテーション、表計算、文書、PDF、図、MDX、Playwrightテスト、OpenAPI contract、TypeScript Zod schema、Java、C#、Blazor、Rust、Python、Windows/ブラウザUI、GitHub Actions、モックデータ、ローカル障害試験を確定的に検証する完全MCP拡張パックである。
 
 人間が行うのはVS Codeへの拡張インストールと利用承認である。VS Codeはlocal MCP serverを登録するhostにすぎず、主な操作者はmachine-readable reportを消費するAIエージェントである。
 
@@ -25,15 +25,29 @@ AIエージェントが生成したプレゼンテーション、表計算、文
 - [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 - [ソース](https://github.com/furukawa658/ai-in-the-loop-pack)
 
+## 用途別X-RAY Packを選ぶ
+
+AIエージェントが全系列を使う場合だけComplete Packを導入する。作業が限定される場合は、次の用途別Packから始める。
+
+| 用途 | Marketplace Pack | 収録系列 |
+| --- | --- | --- |
+| Office成果物 | [X-RAY Office Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-office-pack) | PowerPoint、Excel、Word、PDF、OCR |
+| ドキュメント | [X-RAY Docs Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-docs-pack) | DOCX、Markdown、MDX、Mermaid、draw.io、SVG |
+| .NET | [X-RAY .NET Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-dotnet-pack) | C#、ASP.NET Core、EF Core、Blazor |
+| Web・APIテスト | [X-RAY Web and API Testing Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-web-api-pack) | OpenAPI、Zod、Playwright、mock data、UI |
+| CI・レジリエンス | [X-RAY CI and Resilience Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-ci-resilience-pack) | GitHub Actions、mock server、fault injection |
+
+[Java](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray)、[Python](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray)、[Rust](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray)は、言語toolchainと導入作業が異なるため単独拡張のままとする。
+
 ## AI向けである理由
 
-Packは、対象作業に合うscanner、generator、verifier、決定論的fault injectorをAIエージェントが選べるよう、20の専門拡張をまとめてインストールする。
+Packは、対象作業に合うscanner、generator、verifier、決定論的fault injectorをAIエージェントが選べるよう、19の専門拡張をまとめてインストールする。
 
 DOC-X-RAYとDIAGRAM-X-RAYは、安定したMermaid target ID、content hash、source範囲、heading contextを共有する。AIエージェントは完全に同じblockへ対応する文書指摘と図指摘を相関し、自動修正とAI・人間のreviewを区別できる。
 
 ## AIエージェント向け機能
 
-- 20の専門local MCP serverを1回のMarketplace installで導入する。
+- 19の専門local MCP serverを1回のMarketplace installで導入する。
 - DOC-X-RAYの文書evidenceとDIAGRAM-X-RAYのMermaid evidenceを共有block identityで相関する。
 - 手動設定なしで対象format別のserverをAIエージェントへ選択させる。
 - report契約、review disposition、diff分類、限定修正方針は各製品の責務へ分離する。
