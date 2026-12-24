@@ -109,6 +109,26 @@ assert.ok(uiManifest.contributes?.mcpServerDefinitionProviders?.some((provider) 
 assert.ok(existsSync(path.join(uiRoot, "bin", "win32-x64", "ui-xray.exe")), "ui-xray: Windows binary");
 assert.ok(existsSync(path.join(uiRoot, "test", "transport.mjs")), "ui-xray: transport test");
 
+const a11yRoot = path.join(root, "packages", "a11y-xray");
+const a11yManifest = JSON.parse(await readFile(path.join(a11yRoot, "package.json"), "utf8"));
+assert.match(a11yManifest.version, /^\d+\.\d+\.\d+$/, "a11y-xray: version");
+assert.equal(a11yManifest.publisher, "ShunsukeF", "a11y-xray: publisher");
+assert.equal(a11yManifest.extensionKind?.[0], "workspace", "a11y-xray: extension kind");
+assert.equal(a11yManifest.capabilities?.untrustedWorkspaces?.supported, false, "a11y-xray: untrusted workspace boundary");
+assert.ok(a11yManifest.contributes?.mcpServerDefinitionProviders?.some((provider) => provider.id === "a11y-xray.local"), "a11y-xray: MCP provider");
+for (const file of await sourceFiles(path.join(a11yRoot, "src"))) {
+  const source = await readFile(file, "utf8");
+  const relative = path.relative(root, file);
+  assert.doesNotMatch(source, /from\s+["']node:child_process["']/, `${relative}: child process execution is forbidden`);
+  if (path.basename(file) !== "cdp.ts") {
+    assert.doesNotMatch(source, /\b(?:fetch\s*\(|new WebSocket|axios|XMLHttpRequest)/, `${relative}: network clients are forbidden`);
+  }
+}
+const a11yCdp = await readFile(path.join(a11yRoot, "src", "cdp.ts"), "utf8");
+assert.match(a11yCdp, /\["localhost", "127\.0\.0\.1", "\[::1\]"\]/, "a11y-xray: loopback-only CDP boundary");
+assert.match(a11yCdp, /redirect: "error"/, "a11y-xray: CDP redirects are forbidden");
+assert.match(await readFile(path.join(a11yRoot, "src", "mcp.ts"), "utf8"), new RegExp(`version: "${a11yManifest.version.replaceAll(".", "\\.")}"`), "a11y-xray: MCP version");
+
 const typescriptRoot = path.join(root, "packages", "typescript-xray");
 const typescriptManifest = JSON.parse(await readFile(path.join(typescriptRoot, "package.json"), "utf8"));
 assert.equal(typescriptManifest.publisher, "ShunsukeF", "typescript-xray: publisher");
@@ -139,7 +159,7 @@ assert.ok(existsSync(path.join(packRoot, "test", "package-content.mjs")), "Pack 
 
 console.log(JSON.stringify({
   status: "passed",
-  products: [...products.map(({ directory }) => ({ directory, version: productVersions.get(directory) })), { directory: "ui-xray", version: uiManifest.version }],
+  products: [...products.map(({ directory }) => ({ directory, version: productVersions.get(directory) })), { directory: "ui-xray", version: uiManifest.version }, { directory: "a11y-xray", version: a11yManifest.version }, { directory: "typescript-xray", version: typescriptManifest.version }],
   packVersion: pack.version,
   packMembers: pack.extensionPack
 }, null, 2));

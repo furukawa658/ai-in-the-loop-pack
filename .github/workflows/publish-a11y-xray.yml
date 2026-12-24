@@ -1,0 +1,60 @@
+name: Publish A11Y-X-RAY
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['a11y-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace @ai-in-the-loop/xray-core
+      - run: npm run check --workspace a11y-xray
+      - run: npm run test --workspace a11y-xray
+      - name: Package and verify A11Y-X-RAY VSIX
+        shell: bash
+        run: |
+          npm run package --workspace a11y-xray
+          VSIX_FILE=$(find packages/a11y-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          node packages/a11y-xray/test/package-content.mjs "$VSIX_FILE"
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          VERSION=$(node -p 'require("./packages/a11y-xray/package.json").version')
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "a11y-v${VERSION}" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match package version $VERSION" >&2
+            exit 1
+          fi
+          echo "value=a11y-v${VERSION}" >> "$GITHUB_OUTPUT"
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.version.outputs.value }}
+        shell: bash
+        run: |
+          if gh release view "$RELEASE_VERSION" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_VERSION" packages/a11y-xray/*.vsix --clobber
+          else
+            gh release create "$RELEASE_VERSION" packages/a11y-xray/*.vsix --title "A11Y-X-RAY v${RELEASE_VERSION#a11y-v}" --generate-notes --target "$GITHUB_SHA"
+          fi
+      - name: Publish A11Y-X-RAY to Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        shell: bash
+        run: |
+          VSIX_FILE=$(find packages/a11y-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          npx @vscode/vsce publish --packagePath "$VSIX_FILE"

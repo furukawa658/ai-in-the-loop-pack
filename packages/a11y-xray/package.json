@@ -1,0 +1,86 @@
+{
+  "name": "a11y-xray",
+  "displayName": "A11Y-X-RAY",
+  "description": "Deterministic accessibility evidence for AI agents: axe-core plus focus and relationship checks for HTML files and local browser pages.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
+  },
+  "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack/tree/main/packages/a11y-xray#readme",
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": ["AI", "Linters", "Testing"],
+  "keywords": ["accessibility", "a11y", "wcag", "axe-core", "html", "aria", "cdp", "mcp", "copilot", "ai-agent"],
+  "icon": "media/a11y-xray.jpg",
+  "main": "./dist/extension.cjs",
+  "bin": {
+    "a11y-xray": "./dist/cli.cjs"
+  },
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onLanguage:html",
+    "onMcpServerDefinitionProvider:a11y-xray.local"
+  ],
+  "contributes": {
+    "commands": [
+      { "command": "a11yXray.scanActive", "title": "A11Y-X-RAY: Scan HTML File" },
+      { "command": "a11yXray.probeCdp", "title": "A11Y-X-RAY: Probe Local Browser Page" },
+      { "command": "a11yXray.repairActive", "title": "A11Y-X-RAY: Apply Safe Repairs" },
+      { "command": "a11yXray.copyAiReport", "title": "A11Y-X-RAY: Copy Latest AI Report" }
+    ],
+    "mcpServerDefinitionProviders": [
+      { "id": "a11y-xray.local", "label": "A11Y-X-RAY local accessibility scanner" }
+    ],
+    "configuration": {
+      "title": "A11Y-X-RAY",
+      "properties": {
+        "a11yXray.autoScanOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Scan HTML files when they are saved."
+        },
+        "a11yXray.bestPractice": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also run axe-core best-practice rules."
+        },
+        "a11yXray.cdpEndpoint": {
+          "type": "string",
+          "default": "http://127.0.0.1:9222",
+          "description": "Loopback Chrome DevTools Protocol endpoint used by the probe command."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && node --test dist-ts/test/*.test.js && npm run build && node test/transport.mjs",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@ai-in-the-loop/xray-core": "0.1.0",
+    "axe-core": "^4.14.1",
+    "jsdom": "^27.4.0"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^21.1.7",
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0"
+  }
+}
