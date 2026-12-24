@@ -146,8 +146,7 @@ jobs:
         shell: bash
         run: |
           VSIX_FILE=$(find packages/zod-xray -maxdepth 1 -name '*.vsix' -print -quit)
-          test -n "$VSIX_FILE"
-          unzip -l "$VSIX_FILE" | grep -q 'extension/dist/mcp.cjs'
+          node packages/zod-xray/test/package-content.mjs "$VSIX_FILE"
       - name: Package MOCK-X-RAY
         run: npm run package --workspace mock-xray
       - name: Verify MOCK-X-RAY VSIX contents
