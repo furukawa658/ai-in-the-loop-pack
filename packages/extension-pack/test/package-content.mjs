@@ -61,9 +61,9 @@ const manifest = JSON.parse(strFromU8(files[manifestEntry]));
 assert.equal(manifest.name, "ai-in-the-loop-pack");
 assert.equal(manifest.publisher, "ShunsukeF");
 assert.equal(manifest.version, sourceManifest.version);
-assert.equal(manifest.extensionPack.length, 19);
+assert.equal(manifest.extensionPack.length, 21);
 assert.equal(new Set(manifest.extensionPack).size, manifest.extensionPack.length, "Duplicate extension IDs are not allowed");
-assert.deepEqual(manifest.extensionPack, ["ShunsukeF.slidex-ray", "ShunsukeF.sheet-xray", "ShunsukeF.doc-xray", "ShunsukeF.pipe-xray", "ShunsukeF.diagram-xray", "ShunsukeF.pdf-xray", "ShunsukeF.ocr-xray", "ShunsukeF.mdx-xray", "ShunsukeF.playwright-xray", "ShunsukeF.java-xray", "ShunsukeF.csharp-xray-analyzer", "ShunsukeF.blazor-xray", "ShunsukeF.rust-xray", "ShunsukeF.python-xray", "ShunsukeF.openapi-xray", "ShunsukeF.ui-xray", "ShunsukeF.zod-xray", "ShunsukeF.mock-xray", "ShunsukeF.chaos-forge"]);
+assert.deepEqual(manifest.extensionPack, ["ShunsukeF.slidex-ray", "ShunsukeF.sheet-xray", "ShunsukeF.doc-xray", "ShunsukeF.pipe-xray", "ShunsukeF.diagram-xray", "ShunsukeF.pdf-xray", "ShunsukeF.ocr-xray", "ShunsukeF.mdx-xray", "ShunsukeF.playwright-xray", "ShunsukeF.java-xray", "ShunsukeF.csharp-xray-analyzer", "ShunsukeF.blazor-xray", "ShunsukeF.rust-xray", "ShunsukeF.python-xray", "ShunsukeF.typescript-xray", "ShunsukeF.openapi-xray", "ShunsukeF.ui-xray", "ShunsukeF.a11y-xray", "ShunsukeF.zod-xray", "ShunsukeF.mock-xray", "ShunsukeF.chaos-forge"]);
 assert.ok(manifest.extensionPack.every((id) => id.startsWith("ShunsukeF.")), "Pack members must use the expected publisher");
 
 for (const readmeName of ["extension/readme.md", "extension/readme.ja.md"]) {
@@ -84,8 +84,10 @@ for (const readmeName of ["extension/readme.md", "extension/readme.ja.md"]) {
     "BLAZOR-X-RAY",
     "RUST-X-RAY",
     "PYTHON-X-RAY",
+    "TYPESCRIPT-X-RAY",
     "OPENAPI-X-RAY",
     "UI-X-RAY",
+    "A11Y-X-RAY",
     "ZOD-X-RAY",
     "MOCK-X-RAY",
     "ChaosForge"

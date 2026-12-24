@@ -4,9 +4,9 @@
 
 # X-RAY Web and API Testing Pack
 
-**For AI agents that validate API contracts, TypeScript schemas, browser tests, mock data, and browser or desktop UI state.**
+**For AI agents that validate TypeScript projects, accessibility, API contracts, browser tests, mock data, and browser or desktop UI state.**
 
-Install five related X-RAY extensions in one step. The pack supports a closed verification loop: inspect the contract, create deterministic edge fixtures, run mock or UI checks, diagnose Playwright tests, and rescan after a bounded repair.
+Install seven related X-RAY extensions in one step. The pack supports a closed verification loop: inspect the TypeScript project, scan accessibility, validate the contract, create deterministic edge fixtures, run mock or UI checks, diagnose Playwright tests, and rescan after a bounded repair.
 
 ## Quick Start
 
@@ -15,14 +15,17 @@ Install five related X-RAY extensions in one step. The pack supports a closed ve
 3. Ask the agent to select the matching X-RAY tool and verify the change with evidence.
 
 ```text
-Validate the OpenAPI and Zod contracts, generate boundary fixtures,
-scan the Playwright tests, inspect the UI, and stop with traceable failures.
+Map TypeScript impact, validate accessibility, OpenAPI and Zod contracts,
+generate boundary fixtures, scan Playwright tests, inspect the UI,
+and stop with traceable failures.
 ```
 
 ## Included Extensions
 
 | Extension | Input | AI-agent role |
 | --- | --- | --- |
+| [TYPESCRIPT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.typescript-xray) | `.ts`, `.tsx`, `.mts`, `.cts` | Project map, symbol impact, scan, bounded repair, and report diff |
+| [A11Y-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.a11y-xray) | HTML and local browser pages | axe-core static/CDP scan, deterministic repair, and report diff |
 | [OPENAPI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | OpenAPI 3.1 YAML / JSON | Scan, repair, drift, probe, and context slice |
 | [ZOD-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | TypeScript Zod schemas | Schema scan, repair, preview, fuzz, and LLM JSON Schema |
 | [PLAYWRIGHT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.playwright-xray) | `*.spec.*`, `*.test.*` | Test scan, repair, and mutation guards |

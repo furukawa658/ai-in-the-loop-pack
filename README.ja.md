@@ -13,7 +13,7 @@ AI-IN-THE-LOOP PACKは、AIエージェント用のMCPツールスイートで�
 ## エージェント向けクイックスタート
 
 1. VS Codeへ`ShunsukeF.ai-in-the-loop-pack`をインストールし、利用を承認する。
-2. 同梱19拡張が登録したローカルstdio MCPサーバーをAIエージェントへ検出させる。
+2. 同梱21拡張が登録したローカルstdio MCPサーバーをAIエージェントへ検出させる。
 3. エージェントへ対象のscan、構造化結果の解釈、許可された修正、再scan、停止条件の判定を指示する。
 
 指示例:
@@ -78,6 +78,7 @@ DOC-X-RAYとDIAGRAM-X-RAYは、Markdown内の同じMermaid blockへ一致するt
 | [TYPESCRIPT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.typescript-xray) | `.ts`、`.tsx`、`.mts`、`.cts` | `typescriptx_map`、`typescriptx_impact`、`typescriptx_scan`、`typescriptx_heal`、`typescriptx_diff_scans` |
 | [OPENAPI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | OpenAPI 3.1 YAML・JSON | `openapi_scan`、`openapi_heal`、`openapi_scan_project`、`openapi_check_drift`、`openapi_probe`、`openapi_slice` |
 | [UI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | Windows UI Automation・CDPブラウザUI | `ui_scan`、`ui_act` |
+| [A11Y-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.a11y-xray) | HTML・local browser page | `a11yx_scan`、`a11yx_probe`、`a11yx_repair`、`a11yx_diff_scans` |
 | [ZOD-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray) | TypeScript Zod schema | `zod_scan`、`zod_heal`、`zod_preview`、`zod_fuzz`、`zod_compile_llm_schema`、`zod_slice` |
 | [MOCK-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mock-xray) | OpenAPI・Zod・C# DTO schemaと`*.fixtures.json` | `generate_edge_fixtures`、`audit_test_data`、`heal_test_fixtures`、`start_edge_mock_server`、`stop_edge_mock_server` |
 | [ChaosForge](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chaos-forge) | local HTTP(S)、mock route、timing、stream、protocol、auth、state、resource境界 | `start_chaos_proxy`、`set_chaos_rule`、`get_chaos_events`、`stop_chaos_proxy` |
@@ -114,12 +115,14 @@ packages/
   blazor-xray/     # Blazor scan・topology・impact・repair・scaffold
   rust-xray/       # Rust AST診断と限定修正
   python-xray/     # Python構造map・影響・scan・限定修正
+  typescript-xray/ # TypeScript構造map・影響・scan・限定修正
   openapi-xray/    # OpenAPI 3.1・契約drift・限定修正
   zod-xray/        # TypeScript Zod診断・確定的schema tool
   ui-xray/         # Windows UIA・ブラウザCDPのscan/action/diff
+  a11y-xray/       # HTML・browser accessibilityのscan/repair/diff
   mock-xray/       # 確定的fixtureとtest-data chaos
   chaos-forge/     # 確定的HTTP/TCP/state fault injection
-  extension-pack/  # 19拡張をまとめるMarketplace Pack
+  extension-pack/  # 21拡張をまとめるMarketplace Pack
 ```
 
 ## 開発コマンド

@@ -1,8 +1,8 @@
 {
   "name": "xray-web-api-pack",
   "displayName": "X-RAY Web and API Testing Pack",
-  "description": "Install AI-agent tools for OpenAPI, Zod, Playwright, UI inspection, and deterministic mock data in one VS Code extension pack.",
-  "version": "0.1.0",
+  "description": "Install AI-agent tools for TypeScript, accessibility, OpenAPI, Zod, Playwright, UI inspection, and deterministic mock data in one VS Code extension pack.",
+  "version": "0.2.0",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "repository": {
@@ -13,9 +13,9 @@
   "bugs": { "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues" },
   "engines": { "vscode": "^1.102.0" },
   "categories": ["Extension Packs", "Testing"],
-  "keywords": ["x-ray", "web-testing", "api-testing", "openapi", "zod", "playwright", "mock-server", "ui-automation", "typescript", "mcp", "ai-agent", "contract-testing"],
+  "keywords": ["x-ray", "web-testing", "api-testing", "openapi", "zod", "playwright", "mock-server", "ui-automation", "typescript", "accessibility", "mcp", "ai-agent", "contract-testing"],
   "icon": "media/xray-web-api-pack.jpg",
-  "extensionPack": ["ShunsukeF.openapi-xray", "ShunsukeF.zod-xray", "ShunsukeF.playwright-xray", "ShunsukeF.mock-xray", "ShunsukeF.ui-xray"],
+  "extensionPack": ["ShunsukeF.typescript-xray", "ShunsukeF.a11y-xray", "ShunsukeF.openapi-xray", "ShunsukeF.zod-xray", "ShunsukeF.playwright-xray", "ShunsukeF.mock-xray", "ShunsukeF.ui-xray"],
   "scripts": { "package": "vsce package --no-dependencies" },
   "devDependencies": { "@vscode/vsce": "^3.6.0" }
 }

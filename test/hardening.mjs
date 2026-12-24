@@ -152,8 +152,17 @@ assert.match(slidePatchSource, /runPatchLifecycle/, "SLIDEX-RAY shared lifecycle
 
 const packRoot = path.join(root, "packages", "extension-pack");
 const pack = JSON.parse(await readFile(path.join(packRoot, "package.json"), "utf8"));
-assert.equal(pack.version, "0.18.0", "Pack version");
-assert.deepEqual(pack.extensionPack, [...products.filter((product) => product.directory !== "zod-xray").map((product) => product.id), "ShunsukeF.ui-xray", "ShunsukeF.zod-xray", "ShunsukeF.mock-xray", "ShunsukeF.chaos-forge"], "Pack install graph");
+assert.equal(pack.version, "0.19.0", "Pack version");
+assert.deepEqual(pack.extensionPack, [
+  ...products.filter((product) => !["openapi-xray", "zod-xray"].includes(product.directory)).map((product) => product.id),
+  "ShunsukeF.typescript-xray",
+  "ShunsukeF.openapi-xray",
+  "ShunsukeF.ui-xray",
+  "ShunsukeF.a11y-xray",
+  "ShunsukeF.zod-xray",
+  "ShunsukeF.mock-xray",
+  "ShunsukeF.chaos-forge"
+], "Pack install graph");
 assert.equal(new Set(pack.extensionPack).size, pack.extensionPack.length, "Pack member duplicates");
 assert.ok(existsSync(path.join(packRoot, "test", "package-content.mjs")), "Pack package-content test");
 
