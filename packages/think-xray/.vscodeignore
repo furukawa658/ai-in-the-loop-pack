@@ -1,9 +1,0 @@
-src/**
-test/**
-dist-ts/**
-.vscode/**
-node_modules/**
-**/*.map
-*.vsix
-build.mjs
-tsconfig.json

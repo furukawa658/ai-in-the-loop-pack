@@ -21,7 +21,7 @@ const products = [
   { directory: "rust-xray", id: "ShunsukeF.rust-xray", mcp: "rust-xray.local" },
   { directory: "python-xray", id: "ShunsukeF.python-xray", mcp: "python-xray.local" },
   { directory: "openapi-xray", id: "ShunsukeF.openapi-xray", mcp: "openapi-xray.local" },
-  { directory: "think-xray", id: "ShunsukeF.think-xray", mcp: "think-xray.local" }
+  { directory: "zod-xray", id: "ShunsukeF.zod-xray", mcp: "shunsukef.zod-xray-mcp" }
 ];
 
 const productVersions = new Map();
@@ -88,10 +88,13 @@ for (const product of products) {
     assert.match(runtimeSource, /redirect: "error"/, "openapi-xray: probe redirects are forbidden");
     assert.match(runtimeSource, /AbortSignal\.timeout/, "openapi-xray: probe timeout is required");
   }
-  const mcpSource = await readFile(path.join(sourceRoot, "mcp.ts"), "utf8");
-  assert.match(mcpSource, new RegExp(`version: \\"${manifest.version.replaceAll(".", "\\.")}\\"`), `${product.directory}: MCP version`);
-  const scannerSource = await readFile(path.join(sourceRoot, "scanner.ts"), "utf8");
-  assert.match(scannerSource, /schemaVersion:\s*"1\.0\.0"/, `${product.directory}: ScanResult schema version`);
+  const mcpFile = product.directory === "zod-xray" ? "mcp-server.ts" : "mcp.ts";
+  const mcpSource = await readFile(path.join(sourceRoot, mcpFile), "utf8");
+  assert.match(mcpSource, new RegExp(`version: \"${manifest.version.replaceAll(".", "\\.")}\"`), `${product.directory}: MCP version`);
+  if (product.directory !== "zod-xray") {
+    const scannerSource = await readFile(path.join(sourceRoot, "scanner.ts"), "utf8");
+    assert.match(scannerSource, /schemaVersion:\s*"1\.0\.0"/, `${product.directory}: ScanResult schema version`);
+  }
 }
 
 const uiRoot = path.join(root, "packages", "ui-xray");
@@ -113,8 +116,8 @@ assert.match(slidePatchSource, /runPatchLifecycle/, "SLIDEX-RAY shared lifecycle
 
 const packRoot = path.join(root, "packages", "extension-pack");
 const pack = JSON.parse(await readFile(path.join(packRoot, "package.json"), "utf8"));
-assert.equal(pack.version, "0.16.0", "Pack version");
-assert.deepEqual(pack.extensionPack, [...products.map((product) => product.id), "ShunsukeF.ui-xray", "ShunsukeF.zod-xray", "ShunsukeF.mock-xray", "ShunsukeF.chaos-forge"], "Pack install graph");
+assert.equal(pack.version, "0.17.0", "Pack version");
+assert.deepEqual(pack.extensionPack, [...products.filter((product) => product.directory !== "zod-xray").map((product) => product.id), "ShunsukeF.ui-xray", "ShunsukeF.zod-xray", "ShunsukeF.mock-xray", "ShunsukeF.chaos-forge"], "Pack install graph");
 assert.equal(new Set(pack.extensionPack).size, pack.extensionPack.length, "Pack member duplicates");
 assert.ok(existsSync(path.join(packRoot, "test", "package-content.mjs")), "Pack package-content test");
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.0 - 2026-12-24
+
+- Removed the retired THINK-X-RAY package from the Extension Pack and source repository.
+- Moved ZOD-X-RAY ownership and publication into AI-IN-THE-LOOP PACK.
+- Updated the bundled extension count, Marketplace README, package verification, and CI packaging to nineteen extensions.
+
 ## 0.16.0 - 2026-12-21
 
 - Added OCR-X-RAY 0.1.0 for Windows image and scanned PDF extraction, repository glossary grounding, and safe redaction copies.

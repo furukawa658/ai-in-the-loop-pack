@@ -15,6 +15,9 @@
     "check": "tsc -p tsconfig.json --noEmit",
     "test": "node --test dist/diff.test.js dist/lifecycle.test.js dist/mermaid.test.js"
   },
+  "dependencies": {
+    "typescript": "^5.9.3"
+  },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "typescript": "^5.9.0"

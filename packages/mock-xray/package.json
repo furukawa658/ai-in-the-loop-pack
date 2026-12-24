@@ -1,8 +1,8 @@
 {
   "name": "mock-xray",
   "displayName": "MOCK-X-RAY",
-  "description": "Deterministic edge-case fixture generator, test-data linter, and chaos mock server for AI agents. OpenAPI, Zod, and C# DTO to boundary, evil-string, and null-storm fixtures.",
-  "version": "0.1.1",
+  "description": "Deterministic edge-case fixture generator, test-data linter, and contract-aware fixture server for AI agents. OpenAPI, Zod, and C# DTO to boundary, evil-string, and null-storm fixtures.",
+  "version": "0.2.0",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -63,6 +63,9 @@
     "check": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "package": "npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@ai-in-the-loop/xray-core": "0.1.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

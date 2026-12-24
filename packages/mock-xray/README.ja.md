@@ -8,7 +8,7 @@ English: [README.md](README.md)
 
 **AIが生成する「正常系だけのテストデータ」をなくす、決定論的なエッジケース・フィクスチャ＆モック生成器**
 
-**OpenAPI 3.x**・**Zod**・**C# DTO** から、境界値・サロゲートペア・日本語機種依存文字（CP932）・タイムゾーン境界・NULLストームを網羅した **JSON / SQLite フィクスチャ** と **ローカルカオスモックサーバー** を、LLM呼び出しなし・乱数なしで生成します。
+**OpenAPI 3.x**・**Zod**・**C# DTO** から、境界値・サロゲートペア・日本語機種依存文字（CP932）・タイムゾーン境界・NULLストームを網羅した **JSON / SQLite フィクスチャ** と **ローカル契約検証付きfixtureサーバー** を、LLM呼び出しなし・乱数なしで生成します。
 
 [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) の構成ツールです。
 
@@ -30,12 +30,11 @@ MOCK-X-RAY はスキーマを静的に解析し、Git の差分で追跡でき�
 2. **決定論的エッジケース展開（`MOCK-001`〜`MOCK-010`）**: 乱数シードを使わず、`happy` / `boundary` / `evil` / `null-storm` の各プロファイルで常に同じ出力を得ます。
 3. **`node:sqlite` 実テーブル出力**: `NOT NULL` 制約付きの `.sqlite` を生成し、DB制約で弾かれた行を `_mock_xray_cases` に記録します。制約を通過する行は EF Core 結合テストへ投入できます。
 4. **正常系偏重の監査と非破壊修復（`scan` / `heal`）**: 既存の `*.fixtures.json` を `MOCK-AUDIT-001`〜`008` で監査し、**エッジ網羅スコア（0〜100）** を算出します。既存データを壊さず不足ケースだけを追記します。
-5. **決定論的カオスモックサーバー（`serve`）**: リクエストごとに次を指定できます。
+5. **決定論的な契約検証付きfixtureサーバー（`serve`）**: リクエストごとに次を指定できます。
    - `X-Mock-Profile: happy | boundary | evil | null-storm | all`
    - `X-Mock-Case: surrogate_pair_kanji`（特定ケースを返却）
-   - `X-Mock-Latency: 1500`（遅延注入）
-   - `X-Mock-Flaky: 0.25`（決定論的な `503` / `429 Retry-After` 障害注入）
    - `?__mode=single`、`?__case=<id>`、`?__validate=strict`（制約違反を `422` で拒否）
+   - 遅延や障害は、このサーバーの前段に[ChaosForge](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chaos-forge)を配置して注入します。
 6. **本文を保存しない契約トレースと再生**: メソッド・パス・状態・MOCK-X-RAYの選択情報・本文ハッシュ・OpenAPI応答違反を保持し、GETトレースの状態と本文ハッシュを再比較します。リクエスト本文と応答本文は保存せず、POST本文の再生は提供しません。
 
 ## VS Code 拡張機能
@@ -81,8 +80,9 @@ mock-xray heal ./tests/fixtures/OrderDto.fixtures.json --schema ./src/Dtos
 # スナップショットと比較
 mock-xray diff --schema ./src/Dtos --snapshot ./.mock-xray-snapshot.json --fail-on-regressed
 
-# Playwright やフロントエンドE2E用のカオスモックサーバーを起動
-mock-xray serve --schema ./src/Dtos --port 4010 --profile boundary --flaky 0.2
+# Playwright やフロントエンドE2E用のfixtureサーバーを起動
+mock-xray serve --schema ./src/Dtos --port 4010 --profile boundary
+# 確定的障害を加える場合はChaosForgeを前段へ配置
 
 # 本文を保存しないトレースの取得と再生
 curl http://127.0.0.1:4010/__mock__/trace
@@ -96,7 +96,7 @@ curl -X POST http://127.0.0.1:4010/__mock__/trace/replay -H "Content-Type: appli
 - `generate_edge_fixtures`: スキーマから境界値 JSON / SQLite DB を生成
 - `audit_test_data`: 既存フィクスチャのスコア（0〜100）算出と不足観点の指摘
 - `heal_test_fixtures`: 既存レコードを上書きせず不足エッジケースを追記
-- `start_edge_mock_server` / `stop_edge_mock_server`: プロセス内カオスモックサーバーの起動・停止
+- `start_edge_mock_server` / `stop_edge_mock_server`: プロセス内fixtureサーバーの起動・停止。障害注入はChaosForgeが担当
 - `get_edge_mock_trace` / `clear_edge_mock_trace`: 本文を保存しない契約証跡の取得・削除
 - `export_edge_mock_trace`: 指定したファイルへ契約証跡を1行1件のJSONLで出力
 - `replay_edge_mock_trace`: GETトレースを再生し、状態・MOCK-X-RAYヘッダー・本文ハッシュの不一致を報告

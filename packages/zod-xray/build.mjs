@@ -11,6 +11,5 @@ const common = {
 
 await Promise.all([
   build({ ...common, entryPoints: ["src/extension.ts"], outfile: "dist/extension.cjs", external: ["vscode"] }),
-  build({ ...common, entryPoints: ["src/cli.ts"], outfile: "dist/cli.cjs", banner: { js: "#!/usr/bin/env node" } }),
-  build({ ...common, entryPoints: ["src/mcp.ts"], outfile: "dist/mcp.cjs" })
+  build({ ...common, entryPoints: ["src/mcp-server.ts"], outfile: "dist/mcp.cjs" })
 ]);
