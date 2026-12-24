@@ -167,8 +167,25 @@ function effectFinding(checker: ts.TypeChecker, call: ts.CallExpression, owner: 
   };
 }
 
-function stateKind(call: ts.CallExpression, hook: string): "array" | "object" | "collection" | undefined {
-  const initial = call.arguments[hook === "useReducer" ? 1 : 0];
+function unwrapExpression(node: ts.Expression): ts.Expression {
+  let current = node;
+  while (ts.isAsExpression(current) || ts.isSatisfiesExpression(current) || ts.isTypeAssertionExpression(current)
+    || ts.isParenthesizedExpression(current) || ts.isNonNullExpression(current)) {
+    current = current.expression;
+  }
+  return current;
+}
+
+function stateKind(checker: ts.TypeChecker, call: ts.CallExpression, hook: string): "array" | "object" | "collection" | undefined {
+  const initializer = call.arguments[2];
+  if (hook === "useReducer" && initializer) {
+    const value = unwrapExpression(initializer);
+    const symbol = ts.isIdentifier(value) && value.text === "undefined" ? checker.getSymbolAtLocation(value) : undefined;
+    const globalUndefined = ts.isIdentifier(value) && value.text === "undefined" && (!symbol || !symbol.declarations?.length);
+    if (!globalUndefined && !ts.isVoidExpression(value)) return undefined;
+  }
+  const argument = call.arguments[hook === "useReducer" ? 1 : 0];
+  const initial = argument ? unwrapExpression(argument) : undefined;
   const type = hook === "useState" ? call.typeArguments?.[0] : undefined;
   if (initial && ts.isNewExpression(initial) && ts.isIdentifier(initial.expression) && ["Map", "Set"].includes(initial.expression.text)) return "collection";
   if ((initial && ts.isArrayLiteralExpression(initial)) || (type && ts.isArrayTypeNode(type))) return "array";
@@ -292,7 +309,7 @@ export function frameworkFindings(checker: ts.TypeChecker, source: ts.SourceFile
       }
       if ((hook === "useState" || hook === "useReducer") && ts.isVariableDeclaration(node.parent) && ts.isArrayBindingPattern(node.parent.name)) {
         const element = node.parent.name.elements[0];
-        const kind = stateKind(node, hook);
+        const kind = stateKind(checker, node, hook);
         if (kind && element && ts.isBindingElement(element) && ts.isIdentifier(element.name)) {
           const symbol = checker.getSymbolAtLocation(element.name);
           if (symbol) states.set(symbol, kind);

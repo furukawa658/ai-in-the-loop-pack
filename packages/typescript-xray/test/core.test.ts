@@ -51,6 +51,107 @@ test("marks a type-only cycle edge under verbatimModuleSyntax and is idempotent"
   assert.equal((await healTypescript(root)).status, "no_change");
 });
 
+test("does not heal cycles through ambiguous conditional exports", async (context) => {
+  const root = await project(context, {
+    "tsconfig.json": `{ "compilerOptions": { "verbatimModuleSyntax": true } }`,
+    "packages/lib/package.json": `{ "name": "lib", "exports": { ".": { "browser": "./src/types.ts", "default": "./src/register.ts" } } }`,
+    "packages/lib/src/types.ts": `export interface Kind { name: string }\n`,
+    "packages/lib/src/register.ts": `console.log("lib registered");\nexport class Kind { name = "kind"; }\n`,
+    "a.ts": `import { B } from "./b.js";\nexport interface A { b?: B }\n`,
+    "b.ts": `import { A } from "./a.js";\nimport { Kind } from "lib";\nexport class B { make(a?: A, kind?: Kind) { return [a, kind]; } }\n`
+  });
+  const healed = await healTypescript(root);
+  assert.equal(healed.status, "no_change");
+  assert.match(await readFile(path.join(root, "a.ts"), "utf8"), /^import \{ B \}/);
+});
+
+test("does not heal cycles through ambiguous package imports", async (context) => {
+  const root = await project(context, {
+    "package.json": `{ "name": "app", "imports": { "#lib": { "types": "./types.ts", "default": "./register.ts" } } }`,
+    "tsconfig.json": `{ "compilerOptions": { "verbatimModuleSyntax": true } }`,
+    "types.ts": `export interface Kind { name: string }\n`,
+    "register.ts": `console.log("lib registered");\nexport class Kind { name = "kind"; }\n`,
+    "a.ts": `import { B } from "./b.js";\nexport interface A { b?: B }\n`,
+    "b.ts": `import { A } from "./a.js";\nimport { Kind } from "#lib";\nexport class B { make(a?: A, kind?: Kind) { return [a, kind]; } }\n`
+  });
+  const healed = await healTypescript(root);
+  assert.equal(healed.status, "no_change");
+  assert.match(await readFile(path.join(root, "a.ts"), "utf8"), /^import \{ B \}/);
+});
+
+test("protects conditional imports in package scopes without a name", async (context) => {
+  const files = {
+    "package.json": `{ "imports": { "#lib": { "types": "./types.ts", "default": "./register.ts" } } }`,
+    "tsconfig.json": `{ "compilerOptions": { "verbatimModuleSyntax": true } }`,
+    "types.ts": `export interface Kind { name: string }\n`,
+    "register.ts": `console.log("lib registered");\nexport class Kind { name = "kind"; }\n`,
+    "a.ts": `import { B } from "./b.js";\nexport interface A { b?: B }\n`,
+    "b.ts": `import { A } from "./a.js";\nimport { Kind } from "#lib";\nexport class B { make(a?: A, kind?: Kind) { return [a, kind]; } }\n`
+  };
+  const root = await project(context, files);
+  assert.equal((await healTypescript(root)).status, "no_change");
+});
+
+test("preserves observable failures from null import conditions", async (context) => {
+  const root = await project(context, {
+    "package.json": `{ "name": "app", "imports": { "#lib": { "types": "./types.ts", "default": null } } }`,
+    "tsconfig.json": `{ "compilerOptions": { "verbatimModuleSyntax": true } }`,
+    "types.ts": `export interface Kind { name: string }\n`,
+    "a.ts": `import { B } from "./b.js";\nexport interface A { b?: B }\n`,
+    "b.ts": `import { A } from "./a.js";\nimport { Kind } from "#lib";\nexport class B { make(a?: A, kind?: Kind) { return [a, kind]; } }\n`
+  });
+  assert.equal((await healTypescript(root)).status, "no_change");
+});
+
+test("preserves invalid conditional package targets", async (context) => {
+  const root = await project(context, {
+    "package.json": `{ "name": "app", "imports": { "#lib": { "browser": true, "default": "./types.ts" } } }`,
+    "tsconfig.json": `{ "compilerOptions": { "verbatimModuleSyntax": true } }`,
+    "types.ts": `export interface Kind { name: string }\n`,
+    "a.ts": `import { B } from "./b.js";\nexport interface A { b?: B }\n`,
+    "b.ts": `import { A } from "./a.js";\nimport { Kind } from "#lib";\nexport class B { make(a?: A, kind?: Kind) { return [a, kind]; } }\n`
+  });
+  assert.equal((await healTypescript(root)).status, "no_change");
+});
+
+test("tracks syntactic value imports through nested tsconfig files", async (context) => {
+  const root = await project(context, {
+    "tsconfig.json": `{ "compilerOptions": { "verbatimModuleSyntax": true } }`,
+    "a.ts": `import { B } from "./b.js";\nexport interface A { b?: B }\n`,
+    "b.ts": `import { A } from "./a.js";\nimport { value } from "./sub/model.js";\nexport class B { make(a?: A) { return [a, value]; } }\n`,
+    "sub/tsconfig.json": `{ "compilerOptions": { "strict": true } }`,
+    "sub/model.ts": `import { unused } from "./side.js";\nexport const value = 1;\n`,
+    "sub/side.ts": `console.log("side");\nexport const unused = 1;\n`
+  });
+  const healed = await healTypescript(root);
+  assert.equal(healed.status, "no_change");
+  assert.match(await readFile(path.join(root, "a.ts"), "utf8"), /^import \{ B \}/);
+});
+
+test("reports inherited config failures and hashes resolved options", async (context) => {
+  const root = await project(context, {
+    "tsconfig.json": `{ "extends": "./config/base.json" }`,
+    "config/base.json": `{ "compilerOptions": { "strict": false } }`,
+    "src/index.ts": `export const value = 1;\n`
+  });
+  const before = scanTypescript(root);
+  await writeFile(path.join(root, "config/base.json"), `{ "compilerOptions": { "strict": true } }`, "utf8");
+  const changedBase = scanTypescript(root);
+  assert.notEqual(changedBase.targetHash, before.targetHash);
+
+  await writeFile(path.join(root, "tsconfig.json"), `{ "compilerOptions": { "strict": true } }`, "utf8");
+  const directOptions = scanTypescript(root);
+  await writeFile(path.join(root, "tsconfig.json"), `{ "extends": "@cfg/missing", "compilerOptions": { "strict": true } }`, "utf8");
+  const unresolved = scanTypescript(root);
+  assert.notEqual(unresolved.targetHash, directOptions.targetHash);
+  assert.ok(unresolved.limitations.some((item) => item.includes("tsconfig") && item.includes("@cfg/missing")));
+
+  await writeFile(path.join(root, "tsconfig.json"), `{`, "utf8");
+  const unreadableOne = scanTypescript(root);
+  await writeFile(path.join(root, "tsconfig.json"), `[`, "utf8");
+  assert.notEqual(scanTypescript(root).targetHash, unreadableOne.targetHash);
+});
+
 test("enforces package boundaries in a workspace", async (context) => {
   const root = await project(context, {
     "packages/core/package.json": `{ "name": "@demo/core", "exports": { ".": "./dist/index.js" } }`,
@@ -109,6 +210,29 @@ test("finds React lifecycle defects and repairs the missing cleanup", async (con
   const source = await readFile(path.join(root, "widget.tsx"), "utf8");
   assert.ok(source.includes(`    return () => {\r\n      window.removeEventListener("resize", onResize);\r\n      clearInterval(id);\r\n    };\r\n  }, []);`), source);
   assert.deepEqual(codes(healed.after), ["TS-102"]);
+});
+
+test("classifies wrapped React state initializers without misreading lazy reducers", async (context) => {
+  const root = await project(context, {
+    "state.ts": `import { useReducer, useState } from "react";
+class Queue { items: number[] = []; push(value: number) { return new Queue(); } }
+const reducer = (state: unknown, action: unknown) => state;
+export function useStateValues() {
+  const [arrayState] = useReducer(reducer, [] as number[]);
+  const [objectState] = useState(({} as { count?: number }));
+  const [queue] = useReducer(reducer, [1], () => new Queue());
+  const [defaultState] = useReducer(reducer, [], undefined);
+  arrayState.push(1);
+  objectState.count = 1;
+  queue.push(1);
+  defaultState.push(1);
+}
+`
+  });
+  const mutations = scanTypescript(root).anomalies
+    .filter((item) => item.code === "TS-102")
+    .map((item) => item.evidence.expression);
+  assert.deepEqual(mutations, ["arrayState.push(1)", "objectState.count = 1", "defaultState.push(1)"]);
 });
 
 test("does not repair acquisitions it cannot release safely", async (context) => {

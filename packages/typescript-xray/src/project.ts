@@ -27,10 +27,16 @@ export interface PackageInfo {
   manifest: Record<string, unknown>;
 }
 
+export interface PackageScope {
+  dir: string;
+  manifest: Record<string, unknown>;
+}
+
 export interface Project {
   root: string;
   files: Map<string, SourceEntry>;
   packages: PackageInfo[];
+  packageScopes: PackageScope[];
   service: ts.LanguageService;
   program: ts.Program;
   checker: ts.TypeChecker;
@@ -56,28 +62,66 @@ function leaves(value: unknown): string[] {
   return [];
 }
 
-/** Returns the declared targets of a subpath, or undefined when `exports` does not expose it. */
-export function exportTargets(manifest: Record<string, unknown>, subpath: string): string[] | undefined {
-  const declared = manifest.exports;
-  if (declared === undefined || declared === null) {
-    if (subpath !== ".") return [subpath];
-    const entries = [manifest.types, manifest.typings, manifest.module, manifest.main].filter((item): item is string => typeof item === "string");
-    return [...entries, "src/index", "index"];
-  }
-  const conditional = typeof declared !== "object" || Array.isArray(declared) || !Object.keys(declared).some((key) => key.startsWith("."));
-  const map = (conditional ? { ".": declared } : declared) as Record<string, unknown>;
-  if (subpath in map) return map[subpath] === null ? undefined : leaves(map[subpath]);
+function targetCount(value: unknown): number {
+  if (typeof value !== "object" || value === null) return 1;
+  return Object.values(value).reduce((total, item) => total + targetCount(item), 0);
+}
+
+function mappedTarget(map: Record<string, unknown>, specifier: string): { value: unknown; match?: string } | undefined {
+  if (specifier in map) return { value: map[specifier] };
   const patterns = Object.keys(map).filter((key) => key.includes("*"))
     .sort((left, right) => right.indexOf("*") - left.indexOf("*") || right.length - left.length);
   for (const key of patterns) {
     const [prefix = "", suffix = ""] = key.split("*");
-    if (subpath.length >= prefix.length + suffix.length && subpath.startsWith(prefix) && subpath.endsWith(suffix)) {
-      if (map[key] === null) return undefined;
-      const match = subpath.slice(prefix.length, subpath.length - suffix.length);
-      return leaves(map[key]).map((target) => target.replaceAll("*", match));
+    if (specifier.length >= prefix.length + suffix.length && specifier.startsWith(prefix) && specifier.endsWith(suffix)) {
+      return { value: map[key], match: specifier.slice(prefix.length, specifier.length - suffix.length) };
     }
   }
   return undefined;
+}
+
+function mappedStrings(target: { value: unknown; match?: string } | undefined): string[] | undefined {
+  if (!target || target.value === null) return undefined;
+  const values = leaves(target.value);
+  return target.match === undefined ? values : values.map((value) => value.replaceAll("*", target.match as string));
+}
+
+function exportMap(manifest: Record<string, unknown>): Record<string, unknown> | undefined {
+  const declared = manifest.exports;
+  if (declared === undefined || declared === null) return undefined;
+  const conditional = typeof declared !== "object" || Array.isArray(declared) || !Object.keys(declared).some((key) => key.startsWith("."));
+  return (conditional ? { ".": declared } : declared) as Record<string, unknown>;
+}
+
+/** Returns the declared targets of a subpath, or undefined when `exports` does not expose it. */
+export function exportTargets(manifest: Record<string, unknown>, subpath: string): string[] | undefined {
+  const map = exportMap(manifest);
+  if (!map) {
+    if (subpath !== ".") return [subpath];
+    const entries = [manifest.types, manifest.typings, manifest.module, manifest.main].filter((item): item is string => typeof item === "string");
+    return [...entries, "src/index", "index"];
+  }
+  return mappedStrings(mappedTarget(map, subpath));
+}
+
+export function exportTargetCount(manifest: Record<string, unknown>, subpath: string): number {
+  const map = exportMap(manifest);
+  if (!map) return exportTargets(manifest, subpath)?.length ?? 0;
+  const target = mappedTarget(map, subpath);
+  return target ? targetCount(target.value) : 0;
+}
+
+export function importTargets(manifest: Record<string, unknown>, specifier: string): string[] | undefined {
+  const declared = manifest.imports;
+  if (!declared || typeof declared !== "object" || Array.isArray(declared)) return undefined;
+  return mappedStrings(mappedTarget(declared as Record<string, unknown>, specifier));
+}
+
+export function importTargetCount(manifest: Record<string, unknown>, specifier: string): number {
+  const declared = manifest.imports;
+  if (!declared || typeof declared !== "object" || Array.isArray(declared)) return 0;
+  const target = mappedTarget(declared as Record<string, unknown>, specifier);
+  return target ? targetCount(target.value) : 0;
 }
 
 export function sourceForTarget(files: ReadonlyMap<string, unknown>, directory: string, target: string): string | undefined {
@@ -143,14 +187,17 @@ export function loadProject(target: string): Project {
   const digest: string[] = [];
 
   const packages: PackageInfo[] = [];
+  const packageScopes: PackageScope[] = [];
   const owners = new Map<string, PackageInfo>();
   for (const file of found.manifests) {
     const text = readFileSync(file, "utf8");
     digest.push(`${path.posix.relative(root, file)}:${sha256(text)}`);
     try {
       const manifest = JSON.parse(text.replace(/^\uFEFF/, "")) as Record<string, unknown>;
+      const dir = path.posix.dirname(file);
+      packageScopes.push({ dir, manifest });
       if (typeof manifest.name !== "string" || !manifest.name) continue;
-      const info = { name: manifest.name, dir: path.posix.dirname(file), manifest };
+      const info = { name: manifest.name, dir, manifest };
       packages.push(info);
       owners.set(info.dir, info);
     } catch {
@@ -162,12 +209,18 @@ export function loadProject(target: string): Project {
   // tsconfig.json goes first; siblings such as tsconfig.app.json only contribute missing path aliases.
   const ordered = [...found.configs].sort((left, right) => Number(right.endsWith("/tsconfig.json")) - Number(left.endsWith("/tsconfig.json")));
   for (const file of ordered) {
+    digest.push(`${path.posix.relative(root, file)}:${sha256(readFileSync(file))}`);
     const read = ts.readConfigFile(file, ts.sys.readFile);
     if (read.error) {
       limitations.push(`Unreadable tsconfig: ${path.posix.relative(root, file)}`);
       continue;
     }
     const parsed = ts.parseJsonConfigFileContent(read.config, { ...ts.sys, readDirectory: () => [] }, path.posix.dirname(file), undefined, file);
+    for (const diagnostic of parsed.errors) {
+      if (diagnostic.code === 18003) continue;
+      const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, " ").replaceAll(root, ".");
+      limitations.push(`Invalid tsconfig ${path.posix.relative(root, file)}: ${message}`);
+    }
     const directory = path.posix.dirname(file);
     const current = configs.get(directory);
     if (!current) configs.set(directory, parsed.options);
@@ -175,8 +228,8 @@ export function loadProject(target: string): Project {
       const { paths, pathsBasePath, baseUrl } = parsed.options;
       configs.set(directory, { ...current, paths, pathsBasePath, baseUrl });
     }
-    // The resolved options change when a file reached through `extends` changes.
-    digest.push(`${path.posix.relative(root, file)}:${sha256(JSON.stringify(parsed.options).replaceAll(root, "."))}`);
+    // Resolved options catch changes in files reached through `extends`.
+    digest.push(`${path.posix.relative(root, file)}:options:${sha256(JSON.stringify(parsed.options).replaceAll(root, "."))}`);
   }
 
   const files = new Map<string, SourceEntry>();
@@ -270,5 +323,5 @@ export function loadProject(target: string): Project {
   const program = service.getProgram();
   if (!program) throw new Error("TSX_PROGRAM: the TypeScript program could not be created.");
 
-  return { root, files, packages, service, program, checker: program.getTypeChecker(), limitations, hash: sha256(digest.sort().join("\n")), resolve, isAlias };
+  return { root, files, packages, packageScopes, service, program, checker: program.getTypeChecker(), limitations, hash: sha256(digest.sort().join("\n")), resolve, isAlias };
 }
