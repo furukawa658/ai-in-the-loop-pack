@@ -1,20 +1,14 @@
 import * as vscode from "vscode";
 import path from "node:path";
 import { renderScanMarkdown, type ScanResult, type XrayAnomaly } from "@ai-in-the-loop/xray-core";
-import { runSafeMarginRepair, type RepairWorkflowResult } from "./extension-repair.js";
+import { findSafeMarginAnomalyId, runSafeMarginRepair, type RepairWorkflowResult } from "./extension-repair.js";
 import { runInitCommand } from "./init.js";
 import { applySlidePatchSet, defaultSlideSnapshotPath } from "./patch.js";
 import { parseQualityProfile, scanPptx } from "./scanner.js";
 
 const diagnostics = new Map<string, ScanResult>();
-const diagnosticMetadata = new WeakMap<vscode.Diagnostic, SlidexDiagnosticData>();
 let diagnosticCollection: vscode.DiagnosticCollection;
 let nativeWasmPath: string;
-
-interface SlidexDiagnosticData {
-  anomalyId: string;
-  scanId: string;
-}
 
 function anomalySeverity(severity: XrayAnomaly["severity"]): vscode.DiagnosticSeverity {
   if (severity === "error") {
@@ -35,7 +29,6 @@ function updateDiagnostics(uri: vscode.Uri, result: ScanResult): void {
     );
     diagnostic.source = "SLIDEX-RAY";
     diagnostic.code = anomaly.code;
-    diagnosticMetadata.set(diagnostic, { anomalyId: anomaly.id, scanId: result.scanId });
     return diagnostic;
   });
   diagnosticCollection.set(uri, items);
@@ -85,6 +78,7 @@ async function scanUri(uri: vscode.Uri, silent = false): Promise<ScanResult | un
     }));
     updateDiagnostics(uri, result);
     if (!silent) {
+      await vscode.commands.executeCommand("workbench.actions.view.problems");
       const label = `${result.summary.errorCount} error(s), ${result.summary.warningCount} warning(s)`;
       void vscode.window.showInformationMessage(`SLIDEX-RAY scan complete: ${label}`);
     }
@@ -269,8 +263,10 @@ export function activate(context: vscode.ExtensionContext): void {
   diagnosticCollection = vscode.languages.createDiagnosticCollection("slidex-ray");
   context.subscriptions.push(diagnosticCollection);
 
-  context.subscriptions.push(vscode.commands.registerCommand("slidexRay.scanActive", async () => {
-    const selected = await selectActivePptx();
+  context.subscriptions.push(vscode.commands.registerCommand("slidexRay.scanActive", async (resource?: vscode.Uri) => {
+    const selected = resource?.fsPath.toLowerCase().endsWith(".pptx")
+      ? resource
+      : await selectActivePptx();
     if (selected) {
       await scanUri(selected);
     }
@@ -313,15 +309,14 @@ export function activate(context: vscode.ExtensionContext): void {
   }));
 
   const codeActions = vscode.languages.registerCodeActionsProvider(
-    { scheme: "file", pattern: "**/*.pptx" },
+    { pattern: "**/*.pptx" },
     {
       provideCodeActions: (_document, _range, codeActionContext) => {
         const actions: vscode.CodeAction[] = [];
+        const scan = diagnostics.get(_document.uri.fsPath);
         for (const diagnostic of codeActionContext.diagnostics) {
-          const data = diagnosticMetadata.get(diagnostic);
-          if (diagnostic.source !== "SLIDEX-RAY"
-            || diagnostic.code !== "SAFE_MARGIN_VIOLATION"
-            || !data?.anomalyId) {
+          const anomalyId = scan ? findSafeMarginAnomalyId(scan, diagnostic) : undefined;
+          if (!anomalyId) {
             continue;
           }
           const action = new vscode.CodeAction(
@@ -333,7 +328,7 @@ export function activate(context: vscode.ExtensionContext): void {
           action.command = {
             title: "Preview safe-margin correction",
             command: "slidexRay.previewSafeMarginRepair",
-            arguments: [_document.uri, data.anomalyId]
+            arguments: [_document.uri, anomalyId]
           };
           actions.push(action);
         }
