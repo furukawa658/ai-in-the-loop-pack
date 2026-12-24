@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import type { SlidePatchApplyResult } from "../src/patch.js";
-import { runSafeMarginRepair } from "../src/extension-repair.js";
+import { findSafeMarginAnomalyId, runSafeMarginRepair } from "../src/extension-repair.js";
 import { scanPptx } from "../src/scanner.js";
 import { createFixturePptx } from "./fixture.js";
 
@@ -33,6 +33,22 @@ function appliedResult(status: SlidePatchApplyResult["status"], scan: Awaited<Re
     reason: status === "rolled_back" ? "Verification introduced an error." : "done"
   };
 }
+
+test("finds a safe-margin anomaly from a recreated VS Code diagnostic", async () => {
+  const fixture = await fixtureScan();
+  try {
+    const anomaly = fixture.scan.anomalies.find((candidate) => candidate.id === fixture.anomalyId);
+    assert.ok(anomaly);
+    const recreatedDiagnostic = {
+      source: "SLIDEX-RAY",
+      code: anomaly.code,
+      message: `[${anomaly.code}] ${anomaly.message}`
+    };
+    assert.equal(findSafeMarginAnomalyId(fixture.scan, recreatedDiagnostic), fixture.anomalyId);
+  } finally {
+    await rm(fixture.temporary, { recursive: true, force: true });
+  }
+});
 
 test("preview confirmation applies a deterministic safe-margin patch", async () => {
   const fixture = await fixtureScan();

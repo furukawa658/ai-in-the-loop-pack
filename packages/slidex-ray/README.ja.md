@@ -4,28 +4,40 @@
 
 # SLIDEX-RAY
 
-**AIエージェント向け。**
+**AIエージェントと、PowerPoint生成結果を確認する人向け。**
 
-AIエージェントがPowerPoint `.pptx` のgeometry、group child、text fittingを検査し、対象を限定して修正するMCP engineである。既定の出力は生のdumpよりトークンを大幅に抑える。
-
-人間が行うのはVS Codeへの拡張インストールと利用承認である。VS Codeはlocal MCP serverを登録するhostにすぎず、主な操作者はmachine-readable reportを消費するAIエージェントである。
-
-## エージェント向けクイックスタート
-
-1. `ShunsukeF.slidex-ray`をインストールし、MCP server利用を承認する。
-2. AIエージェントへ登録済みlocal stdio MCP serverを検出させる。
-3. エージェントに対象のscan、reportに従った限定修正、再scanを実行させ、人間承認または元source再生成が必要ならevidence付きで停止させる。
-
-指示例:
-
-> 対象を生成または編集した後、対応するSLIDEX-RAY MCP scanを実行する。確定的に許可された変更だけを適用し、再scanしてreportを比較する。未解消または自動化できない指摘はevidenceとして返す。
+AIが生成したPowerPointのレイアウト、タイポグラフィ、ブランド規約、納品前不備をローカルで検査し、安全な修正だけを検証・ロールバック付きで適用する。VS Codeのリンター、MCPサーバー、CLIの3つの経路で利用できる。
 
 - [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray)
 - [English README](README.md)
 - [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 - [ソース](https://github.com/furukawa658/ai-in-the-loop-pack)
+- [Issue](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
 
-## エージェントに選ばれる理由
+## 30秒で試す
+
+1. 拡張機能をインストールする。
+
+   ```text
+   ext install ShunsukeF.slidex-ray
+   ```
+
+2. VS Codeのエクスプローラーで `.pptx` を右クリックし、**SLIDEX-RAY: Scan Deck (Problems Panel)** を選ぶ。結果は標準の**問題**ビューへ表示される。
+3. エージェントの修復ループを使う場合は、ローカルMCPサーバーを承認し、次の指示をAIチャットへ貼り付ける。
+
+   ```text
+   deck.pptx を SLIDEX-RAY でスキャンしてください。フォント、余白、レイアウトの
+   確定的で安全な修正だけを適用し、再スキャンしてレポートを比較してください。
+   残った文字のはみ出しや自動修復できない指摘は、根拠付きで返してください。
+   ```
+
+MCP接続時に修復手順が渡されるため、エージェントは次のループを実行する。
+
+```text
+slidex_scan -> slidex_get_shapes -> slidex_plan_patch -> slidex_apply_patch -> verification（回帰時は自動rollback）
+```
+
+## エージェントとレビュワーに選ばれる理由
 
 - **既定で省トークン。** scanはshape treeではなく件数と短いfindingだけを返す。3 slideのテストdeckで76.8%小さく、deckが大きいほど差が広がる。compact JSON、重大度順、`maxAnomalies`上限と省略件数を備える。
 - **reportを貼り戻さない。** scan結果は`reportPath`へ保存され、後続toolはそのpathを受け取る。大きなJSONがcontext windowを往復しない。
@@ -71,17 +83,24 @@ lane Aはgeometryやブランドfontなどの確定的patchである。lane Bは
 - 出力: ID、元資料位置、重大度、evidence、修正可否、停止条件を含む構造化finding。
 - 検証: 修正前reportを保存し、許可された操作だけを実行し、再scanしてreportを比較する。
 
-## CLI代替
+## VS Codeの問題パネル
 
-AIが動かす自動処理では、build済みまたは拡張機能内のCLIも利用できる。machine-readable JSONを、scan、修正、再scan、diffの同じloopへ渡す。
+エクスプローラーで `.pptx` を右クリックし、**SLIDEX-RAY: Scan Deck (Problems Panel)** を実行する。各指摘はルールIDと重大度を標準の問題ビューへ表示する。safe-margin指摘は、修正内容の確認後にQuick Fixを適用できる。保存時の自動scanが不要なら `slidexRay.autoScanOnSave` を無効にする。
+
+## CLIとGitHub Actions
+
+自動処理では、パッケージ済みCLIのJSON reportを利用する。
 
 ```powershell
 node dist/cli.cjs init --preset jp-biz
-node dist/cli.cjs scan <target> --config slidex.config.json
+node dist/cli.cjs scan <target.pptx> --profile presentation --config slidex.config.json --json slidex-report.json --fail-on-error
+node dist/cli.cjs visual <slide-1.png> <slide-2.png> --json visual-report.json
 node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
 ```
 
-subcommandとrepair入力は拡張ごとに異なる。MCP toolをAIエージェントの正規interfaceとする。
+[`templates/github-actions/slidex-ray.yml`](templates/github-actions/slidex-ray.yml)を、`.pptx`を管理するリポジトリへコピーする。Pull Requestで変更されたdeckをscanし、`slidex.config.json`の変更時は全deckを再scanする。短い結果表をGitHub Job Summaryへ出力し、errorが残る場合またはdeckをscanできない場合はcheckを失敗させる。詳細reportはworkflow artifactへ保存する。
+
+MCP toolはAIエージェントの正規interfaceとする。visual scanはPowerPointの描画を行わないため、承認済みのローカル手順で出力したPNGを渡す。
 
 ## 安全境界
 

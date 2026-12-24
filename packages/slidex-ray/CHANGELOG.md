@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 - 2026-12-24
+
+- Added a `.pptx` Explorer context-menu scan command that opens VS Code Problems with rule-level findings and existing Quick Fix support, including remote-workspace URIs.
+- Added a copyable GitHub Actions audit template with changed-deck and config-driven rescanning, Job Summary output, report artifacts, explicit scan-failure reporting, and a failing gate.
+- Reworked English and Japanese Marketplace onboarding around installation, first scan, the Problems view, and an agent prompt that can be used immediately.
+- Updated Marketplace descriptions and discovery keywords for Copilot, Claude, Cursor, Cline, presentation linting, and slide-deck workflows.
+
 ## 0.7.0 - 2026-12-16
 
 - Added project brand governance through auto-discovered `slidex.config.json`, schema validation, stable `configHash` metadata, font and CIE76 palette checks, and config-aware diff rejection.

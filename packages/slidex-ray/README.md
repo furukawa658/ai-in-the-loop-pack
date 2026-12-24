@@ -4,32 +4,44 @@
 
 ![SLIDEX-RAY feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/slidex-ray/media/readme/slidex-ray-demo.gif)
 
-SLIDEX-RAY lets your AI agent scan and repair PowerPoint layout, presentation-quality, delivery, and rendered-visual defects with compact, path-based local reports.
+SLIDEX-RAY finds layout, typography, brand-rule, and delivery defects in AI-generated PowerPoint decks, then exposes safe repairs to people and AI agents.
 
 # SLIDEX-RAY
 
-**For AI agents.**
+**For AI agents and the people reviewing their PowerPoint output.**
 
-An AI-agent MCP scanner and bounded repair engine for PowerPoint `.pptx` layout, typography, tables, charts, delivery consistency, and local rendered-slide evidence.
-
-A human installs and approves the extension in VS Code. VS Code only hosts the local MCP server; the AI agent is the primary operator and consumes the machine-readable report.
-
-## Agent Quick Start
-
-1. Install `ShunsukeF.slidex-ray` and approve its MCP server.
-2. Let the active AI agent discover the contributed local stdio server.
-3. Ask the agent to scan the target, follow the report's repair policy, rescan, and stop with evidence when approval or source regeneration is required.
-
-Example:
-
-> Generate or edit the target, run the matching SLIDEX-RAY MCP scan, apply only deterministic allowed changes, rescan, compare the reports, and return unresolved or non-automatable findings as evidence.
+Use SLIDEX-RAY as a local MCP server, a VS Code linter, or a CLI. It scans `.pptx` files without uploading them, reports compact evidence, and applies only bounded deterministic repairs with verification and rollback.
 
 - [Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray)
 - [Japanese README](README.ja.md)
 - [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 - [Source](https://github.com/furukawa658/ai-in-the-loop-pack)
+- [Issues](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
 
-## Why Agents Like It
+## Try It in 30 Seconds
+
+1. Install the extension:
+
+   ```text
+   ext install ShunsukeF.slidex-ray
+   ```
+
+2. Right-click a `.pptx` file in VS Code Explorer and select **SLIDEX-RAY: Scan Deck (Problems Panel)**. Findings open in VS Code's **Problems** view.
+3. To use the agent repair loop, approve the local MCP server and paste this prompt into your AI chat:
+
+   ```text
+   Scan deck.pptx using SLIDEX-RAY. Apply only deterministic, safe font, margin,
+   and layout fixes. Rescan and compare the reports. Return any remaining text
+   overflows or non-automatable findings as evidence.
+   ```
+
+The server provides its repair playbook during MCP initialization:
+
+```text
+slidex_scan -> slidex_get_shapes -> slidex_plan_patch -> slidex_apply_patch -> verification (auto rollback on regression)
+```
+
+## Why Agents and Reviewers Use It
 
 - **Token-lean by default.** A scan returns counts and short findings, not the shape tree: 76.8% smaller on the 3-slide test deck, and the gap widens with deck size. Compact JSON, errors first, `maxAnomalies` cap with an omitted count.
 - **Never paste a report back.** Every scan is saved to `reportPath`; follow-up tools take that path. No large JSON round-trips through the context window.
@@ -101,16 +113,22 @@ Lane A is deterministic: `slidex_plan_patch` maps brand-font violations to allow
 - Output: structured findings with IDs, source locations, severity, evidence, profile, repair eligibility, and stop conditions.
 - Verification: save the before report, apply only the allowed action, rescan, and compare the reports.
 
-## CLI Fallback
+## VS Code Problems Panel
 
-AI-operated automation can invoke the packaged CLI from a build or extension directory. Use the machine-readable JSON output as input to the same scan, correction, rescan, and diff loop.
+Right-click a `.pptx` file in Explorer and run **SLIDEX-RAY: Scan Deck (Problems Panel)**. Each finding includes its rule ID and severity in the standard Problems view. Safe-margin findings also expose a Quick Fix preview before any patch is applied. You can disable `slidexRay.autoScanOnSave` if you do not want changed decks to be rescanned automatically.
+
+## CLI and GitHub Actions
+
+Automation can invoke the packaged CLI and consume its JSON reports:
 
 ```powershell
 node dist/cli.cjs init --preset default
-node dist/cli.cjs scan <target.pptx> --profile presentation --config slidex.config.json
+node dist/cli.cjs scan <target.pptx> --profile presentation --config slidex.config.json --json slidex-report.json --fail-on-error
 node dist/cli.cjs visual <slide-1.png> <slide-2.png> --json visual-report.json
 node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
 ```
+
+Copy [`templates/github-actions/slidex-ray.yml`](templates/github-actions/slidex-ray.yml) into a repository that stores `.pptx` files. The template scans changed decks on pull requests, rescans all decks when `slidex.config.json` changes, writes a compact table to the GitHub Job Summary, and fails the check when errors remain or a deck cannot be scanned. It keeps scan reports as workflow artifacts for review.
 
 The MCP tools listed above remain the authoritative agent interface. Visual scans do not render PowerPoint internally; pass PNG files produced by your approved local rendering step.
 

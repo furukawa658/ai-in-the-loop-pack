@@ -18,6 +18,25 @@ export interface RepairWorkflowResult {
   applyResult?: SlidePatchApplyResult;
 }
 
+export interface SlidexDiagnosticLike {
+  source?: string;
+  code?: unknown;
+  message: string;
+}
+
+export function findSafeMarginAnomalyId(
+  scan: ScanResult,
+  diagnostic: SlidexDiagnosticLike
+): string | undefined {
+  if (diagnostic.source !== "SLIDEX-RAY" || diagnostic.code !== "SAFE_MARGIN_VIOLATION") {
+    return undefined;
+  }
+  return scan.anomalies.find((candidate) =>
+    candidate.code === "SAFE_MARGIN_VIOLATION"
+    && diagnostic.message === `[${candidate.code}] ${candidate.message}`
+  )?.id;
+}
+
 function percent(value: number): string {
   return `${Math.round(value * 1_000) / 10}%`;
 }

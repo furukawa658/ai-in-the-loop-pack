@@ -41,6 +41,7 @@ const required = [
   "extension/changelog.md",
   "extension/slidex.config.schema.json",
   "extension/license.txt",
+  "extension/templates/github-actions/slidex-ray.yml",
   "extension/dist/extension.cjs",
   "extension/dist/mcp.cjs",
   "extension/dist/cli.cjs",
@@ -73,6 +74,7 @@ assert.ok(wasm);
 assert.deepEqual([...wasm.slice(0, 4)], [0, 97, 115, 109], "Native core must be WebAssembly");
 assert.ok(wasm.byteLength <= 500_000, `WASM core exceeds 500KB: ${wasm.byteLength}`);
 const changelog = strFromU8(files["extension/changelog.md"]);
+const workflowTemplate = strFromU8(files["extension/templates/github-actions/slidex-ray.yml"]);
 const manifestText = strFromU8(files["extension/package.json"]);
 const manifest = JSON.parse(manifestText);
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -94,7 +96,20 @@ assert.ok(
   "Missing brand config initialization command"
 );
 assert.ok(
+  manifest.contributes.menus?.["explorer/context"]?.some((entry) => entry.command === "slidexRay.scanActive"),
+  "Missing PPTX explorer context-menu command"
+);
+assert.ok(
+  ["github-copilot", "claude", "cursor", "cline", "presentation-linter"].every((keyword) => manifest.keywords.includes(keyword)),
+  "Missing Marketplace discovery keywords"
+);
+assert.ok(
   manifest.contributes.jsonValidation.some((entry) => entry.fileMatch === "slidex.config.json"),
   "Missing slidex.config.json schema association"
 );
+assert.match(workflowTemplate, /include-hidden-files: true/, "CI reports must include hidden report directories");
+assert.match(workflowTemplate, /config_changed=true/, "Config-only pull requests must rescan all decks");
+assert.match(workflowTemplate, /--diff-filter=ACMRD/, "Deleting a config must also rescan all decks");
+assert.doesNotMatch(workflowTemplate, /config_args/, "Per-deck config auto-discovery must not be overridden by a root config");
+assert.match(workflowTemplate, /failed-scans\.txt/, "CI must distinguish scan execution failures");
 console.log(JSON.stringify({ vsixPath, entryCount: names.length, version: manifest.version, iconDimensions }, null, 2));

@@ -1,8 +1,8 @@
 {
   "name": "slidex-ray",
   "displayName": "SLIDEX-RAY",
-  "description": "Token-lean MCP scanner and bounded self-repair loop for PowerPoint brand rules, layout, text budgets, and delivery defects.",
-  "version": "0.7.0",
+  "description": "MCP server and PowerPoint linter for AI agents to scan and auto-fix PPTX layout and brand-rule defects locally.",
+  "version": "0.8.0",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "type": "module",
@@ -34,10 +34,16 @@
     "office",
     "slides",
     "presentation",
+    "presentation-linter",
+    "slide-deck",
     "linter",
     "layout",
     "overflow",
-    "validation",
+    "github-copilot",
+    "claude",
+    "cursor",
+    "cline",
+    "agentic",
     "self-healing",
     "auto-fix",
     "brand-guidelines",
@@ -63,7 +69,7 @@
     "commands": [
       {
         "command": "slidexRay.scanActive",
-        "title": "SLIDEX-RAY: Scan Active PPTX"
+        "title": "SLIDEX-RAY: Scan Deck (Problems Panel)"
       },
       {
         "command": "slidexRay.scanWorkspace",
@@ -87,6 +93,15 @@
         "icon": "$(settings-gear)"
       }
     ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "slidexRay.scanActive",
+          "when": "resourceExtname == .pptx",
+          "group": "navigation"
+        }
+      ]
+    },
     "jsonValidation": [
       {
         "fileMatch": "slidex.config.json",

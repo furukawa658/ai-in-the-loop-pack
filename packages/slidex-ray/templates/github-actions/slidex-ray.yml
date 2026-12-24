@@ -1,0 +1,159 @@
+name: SLIDEX-RAY
+
+on:
+  pull_request:
+    paths:
+      - "**/*.pptx"
+      - "**/slidex.config.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check out SLIDEX-RAY
+        uses: actions/checkout@v4
+        with:
+          repository: furukawa658/ai-in-the-loop-pack
+          ref: v0.8.0
+          path: .slidex-ray-engine
+
+      - name: Set up Rust WASM target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: .slidex-ray-engine/package-lock.json
+
+      - name: Build SLIDEX-RAY CLI
+        working-directory: .slidex-ray-engine
+        run: |
+          npm ci
+          npm run build --workspace @ai-in-the-loop/xray-core
+          npm run build --workspace slidex-ray
+
+      - name: Scan changed PowerPoint decks
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir -p .slidex-reports
+          config_changed=false
+          if [[ -n "$BASE_SHA" && -n "$HEAD_SHA" ]] && git diff --name-only --diff-filter=ACMRD "$BASE_SHA" "$HEAD_SHA" -- \
+            'slidex.config.json' '**/slidex.config.json' | grep -q .; then
+            config_changed=true
+          fi
+          mapfile -d '' -t decks < <(
+            if [[ -n "$BASE_SHA" && -n "$HEAD_SHA" && "$config_changed" == false ]]; then
+              git diff -z --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA" -- '*.pptx'
+            else
+              find . -type f -name '*.pptx' \
+                -not -path './.git/*' \
+                -not -path './.slidex-ray-engine/*' \
+                -print0
+            fi
+          )
+
+          failed=0
+          if (( ${#decks[@]} == 0 )); then
+            printf 'no-changed-pptx\n' > .slidex-reports/status
+            exit 0
+          fi
+
+          index=0
+          for deck in "${decks[@]}"; do
+            [[ -f "$deck" ]] || continue
+            report=".slidex-reports/scan-${index}.json"
+            if ! node .slidex-ray-engine/packages/slidex-ray/dist/cli.cjs scan \
+              "$deck" \
+              --profile presentation \
+              --json "$report" \
+              --fail-on-error; then
+              failed=1
+              if [[ ! -f "$report" ]]; then
+                printf '%s\n' "$deck" >> .slidex-reports/failed-scans.txt
+              fi
+            fi
+            index=$((index + 1))
+          done
+          printf 'scanned:%s\n' "$index" > .slidex-reports/status
+          printf '%s\n' "$failed" > .slidex-reports/exit-code
+
+      - name: Write Job Summary
+        if: always()
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const directory = '.slidex-reports';
+          const summary = process.env.GITHUB_STEP_SUMMARY;
+          if (!fs.existsSync(directory)) {
+            fs.appendFileSync(summary, '## SLIDEX-RAY\n\nNo scan report was generated.\n');
+            process.exit(0);
+          }
+          const reports = fs.readdirSync(directory)
+            .filter((name) => name.endsWith('.json'))
+            .map((name) => JSON.parse(fs.readFileSync(path.join(directory, name), 'utf8')));
+          const failedScansPath = path.join(directory, 'failed-scans.txt');
+          const failedScans = fs.existsSync(failedScansPath)
+            ? fs.readFileSync(failedScansPath, 'utf8').trim().split(/\r?\n/).filter(Boolean)
+            : [];
+          if (reports.length === 0 && failedScans.length === 0) {
+            fs.appendFileSync(summary, '## SLIDEX-RAY\n\nNo PowerPoint files changed.\n');
+            process.exit(0);
+          }
+          const lines = [
+            '## SLIDEX-RAY',
+            '',
+            '| Deck | Errors | Warnings | Findings |',
+            '| --- | ---: | ---: | ---: |'
+          ];
+          let errors = 0;
+          for (const report of reports) {
+            const deck = path.relative(process.cwd(), report.targetPath || 'unknown');
+            const errorCount = report.summary?.errorCount ?? 0;
+            const warningCount = report.summary?.warningCount ?? 0;
+            const findingCount = report.anomalies?.length ?? 0;
+            errors += errorCount;
+            lines.push(`| ${deck.replaceAll('|', '\\|')} | ${errorCount} | ${warningCount} | ${findingCount} |`);
+          }
+          lines.push('', `${reports.length} deck(s) scanned; ${errors} error finding(s) remain.`);
+          if (failedScans.length > 0) {
+            lines.push('', '### Scan failures', ...failedScans.map((file) => `- ${file.replaceAll('|', '\\|')}`));
+          }
+          fs.appendFileSync(summary, `${lines.join('\n')}\n`);
+          NODE
+
+      - name: Upload scan reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: slidex-ray-reports
+          path: .slidex-reports
+          if-no-files-found: warn
+          include-hidden-files: true
+
+      - name: Enforce SLIDEX-RAY gate
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f .slidex-reports/exit-code ]] && [[ "$(cat .slidex-reports/exit-code)" != "0" ]]; then
+            echo "SLIDEX-RAY found error-level findings or could not scan a deck. Review the Job Summary and scan reports."
+            exit 1
+          fi
