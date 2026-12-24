@@ -1,8 +1,8 @@
 {
   "name": "sheet-xray",
-  "displayName": "SHEET-X-RAY",
-  "description": "AI-agent MCP scan, map, dependency trace, repair planning, and safe layout patch for XLSX/CSV workbooks.",
-  "version": "0.4.0",
+  "displayName": "SHEET-X-RAY: Excel MCP for AI Agents",
+  "description": "Excel MCP for AI agents: scan, map, trace, and safely patch XLSX/CSV locally. AIエージェント向けのExcel（エクセル）数式追跡・検査。",
+  "version": "0.4.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -24,6 +24,9 @@
   ],
   "keywords": [
     "excel",
+    "excel mcp",
+    "エクセル",
+    "excel formula",
     "xlsx",
     "csv",
     "spreadsheet",
@@ -111,7 +114,7 @@
     "build:native": "cargo build --locked --release --target wasm32-unknown-unknown --manifest-path rust-core/Cargo.toml",
     "build": "npm run build:native && tsc -p tsconfig.json && node build.mjs",
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "cargo test --locked --manifest-path rust-core/Cargo.toml && npm run build:native && tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js dist-ts/test/patcher.test.js dist-ts/test/mapper.test.js dist-ts/test/trace-plan.test.js && npm run build && node test/transport.mjs",
+    "test": "cargo test --locked --manifest-path rust-core/Cargo.toml && npm run build:native && tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js dist-ts/test/patcher.test.js dist-ts/test/mapper.test.js dist-ts/test/trace-plan.test.js dist-ts/test/quality.test.js && npm run build && node test/transport.mjs",
     "benchmark:native": "cargo test --locked --manifest-path rust-core/Cargo.toml && npm run build:native && tsc -p tsconfig.json && node test/benchmark-native.mjs",
     "test:vsix": "node test/vsix-smoke.mjs",
     "package": "npm run build && vsce package --no-dependencies"

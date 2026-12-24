@@ -38,6 +38,10 @@ The agent receives workbook, sheet, cell, formula, reference, and anomaly identi
 ## Agent Capabilities
 
 - Detect formula errors, missing references, circular references, merge collisions, and estimated clipping.
+- Expand Excel shared formulas for accurate scan, trace, and formula-pattern analysis.
+- Resolve unquoted Japanese worksheet references without treating valid sheet names as cycles or missing references.
+- Decode UTF-8, UTF-16, and Shift_JIS CSV input for Japanese workbook workflows.
+- Account for wrap, shrink-to-fit, merged ranges, hidden columns, and adjacent-cell overflow before reporting clipping.
 - Return `recommendedColumnWidth` for clipping findings and detect numeric values stored as text.
 - Detect dominant formula-pattern breaks caused by adjacent hardcoded values.
 - Compress an existing workbook into ranges, headers, formula patterns, merged ranges, named ranges, hidden-sheet dependencies, macros, and external-link evidence.
@@ -45,12 +49,13 @@ The agent receives workbook, sheet, cell, formula, reference, and anomaly identi
 - Return read-only repair candidates for numeric text and dominant-formula breaks, with rationale, risks, and verification requirements.
 - Preview or apply deterministic column-width, print-fit, and freeze-header changes to a separate output file.
 - Scan one file or a workspace and compare saved JSON reports without mutating source spreadsheet data.
+- Return the highest-priority findings within 48 KB and save every finding to a local JSON report.
 
 ## Agent Inputs and Outputs
 
 - Input: `.xlsx`, `.csv`.
 - Tools: `sheetx_scan`, `sheetx_scan_workspace`, `sheetx_map`, `sheetx_trace`, `sheetx_plan`, `sheetx_patch`, and `sheetx_diff_scans`.
-- Scan output: structured findings with IDs, source locations, severity, structured evidence, and remediation hints.
+- Scan output: prioritized findings with IDs, source locations, severity, structured evidence, and remediation hints. The `reportPath` JSON contains every finding without the per-cell dump.
 - Map output: a token-bounded structural summary, not a full-cell dump.
 - Trace output: bounded precedent/dependent nodes, formula edges, cycles, and unresolved references.
 - Plan output: read-only repair candidates. It never applies cell or formula changes.

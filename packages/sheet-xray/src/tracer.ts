@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { strFromU8, unzipSync } from "fflate";
+import { decodeCsv } from "./encoding.js";
+import { parseFormulaReferences } from "./formula.js";
 import { scanXlsxNative, type NativeScanUnit } from "./native.js";
 
 export type SheetTraceDirection = "precedents" | "dependents" | "both";
@@ -151,23 +153,15 @@ function workbookNames(xml: string): Map<string, string> {
 }
 
 function parseReferences(formula: string): ParsedReference[] {
-  const references: ParsedReference[] = [];
-  const cleaned = formula.replace(/\[[^\]]+\][^!+\-*/,()\s]+!/g, (reference) => " ".repeat(reference.length));
-  const pattern = /(?:(?:'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_.]*))!)?\$?([A-Z]{1,3})\$?([1-9]\d{0,6})(?::\$?([A-Z]{1,3})\$?([1-9]\d{0,6}))?/gi;
-  for (const match of cleaned.matchAll(pattern)) {
-    const startOffset = match.index ?? 0;
-    const prefix = cleaned[startOffset - 1] ?? "";
-    if (prefix === "!" && !match[1] && !match[2]) continue;
-    const before = cleaned.slice(Math.max(0, startOffset - 1), startOffset);
-    const after = cleaned.slice(startOffset + match[0].length, startOffset + match[0].length + 1);
-    if (/[A-Za-z0-9_.]/.test(before) || /[A-Za-z0-9_.]/.test(after)) continue;
-    const sheet = match[1]?.replace(/''/g, "'") ?? match[2];
-    const start = normalizeAddress(`${match[3]}${match[4]}`);
-    const end = match[5] && match[6] ? normalizeAddress(`${match[5]}${match[6]}`) : undefined;
-    if (!start) continue;
-    references.push({ sheet, start, end, reference: match[0] });
-  }
-  return references;
+  return parseFormulaReferences(formula).flatMap((reference) => {
+    if (reference.external) return [];
+    const [start, end] = reference.points.map((point) => point.column === undefined || point.row === undefined
+      ? undefined
+      : `${columnLetters(point.column)}${point.row}`);
+    if (!start) return [];
+    const sheets = reference.sheets.length > 0 ? reference.sheets : [undefined];
+    return sheets.map((sheet) => ({ sheet, start, end, reference: reference.text }));
+  });
 }
 
 function expandRange(start: string, end?: string): string[] | undefined {
@@ -192,8 +186,9 @@ function expandRange(start: string, end?: string): string[] | undefined {
 }
 
 function externalReferences(formula: string, origin: string): SheetUnresolvedReference[] {
-  return [...formula.matchAll(/\[[^\]]+\][^!+\-*/,()\s]+!\$?[A-Z]{1,3}\$?[1-9]\d*/gi)]
-    .map((match) => ({ origin, reference: match[0], reason: "external_workbook" as const }));
+  return parseFormulaReferences(formula)
+    .filter((reference) => reference.external)
+    .map((reference) => ({ origin, reference: reference.text, reason: "external_workbook" as const }));
 }
 
 function addEdge(graph: Graph, source: TraceCell, targetKey: string, reference: string): void {
@@ -277,7 +272,7 @@ function buildGraph(
       graph.cells.set(cell.key, cell);
     }
   }
-  const allUnitNames = new Set(units.map((unit) => unit.name));
+  const unitNames = new Map(units.map((unit) => [unit.name.toLowerCase(), unit.name]));
   const allHiddenNames = new Set(units.filter((unit) => unit.hidden).map((unit) => unit.name));
   for (const cell of graph.cells.values()) {
     if (!cell.formula) continue;
@@ -295,8 +290,9 @@ function buildGraph(
       ...named.references
     ];
     for (const token of resolvedTokens) {
-      const sheet = token.parsed.sheet ?? cell.sheet;
-      if (!allUnitNames.has(sheet)) {
+      const requested = token.parsed.sheet ?? cell.sheet;
+      const sheet = unitNames.get(requested.toLowerCase()) ?? requested;
+      if (!unitNames.has(requested.toLowerCase())) {
         pushUnresolved(graph, cell.key, {
           origin: cell.key,
           sheet,
@@ -370,7 +366,7 @@ function detectDelimiter(text: string): string {
 }
 
 function csvUnits(bytes: Uint8Array): NativeScanUnit[] {
-  const text = strFromU8(bytes).replace(/^\uFEFF/, "");
+  const text = decodeCsv(bytes).replace(/^\uFEFF/, "");
   const shapes = parseCsvRows(text, detectDelimiter(text)).flatMap((row, rowIndex) =>
     row.flatMap((value, columnIndex) => {
       if (!value) return [];
@@ -398,31 +394,36 @@ function findCycles(nodes: Set<string>, graph: Graph): string[][] {
   const output: string[][] = [];
   const seenCycles = new Set<string>();
   const visited = new Set<string>();
-  const active: string[] = [];
   const activeIndex = new Map<string, number>();
-  const visit = (node: string): void => {
-    if (visited.has(node)) return;
-    activeIndex.set(node, active.length);
-    active.push(node);
-    for (const edge of graph.forward.get(node) ?? []) {
+  for (const root of nodes) {
+    if (visited.has(root)) continue;
+    const stack = [{ node: root, next: 0 }];
+    activeIndex.set(root, 0);
+    while (stack.length > 0) {
+      const frame = stack[stack.length - 1]!;
+      const edge = graph.forward.get(frame.node)?.[frame.next];
+      if (!edge) {
+        stack.pop();
+        activeIndex.delete(frame.node);
+        visited.add(frame.node);
+        continue;
+      }
+      frame.next += 1;
       if (!nodes.has(edge.to)) continue;
       const cycleStart = activeIndex.get(edge.to);
       if (cycleStart !== undefined) {
-        const cycle = [...active.slice(cycleStart), edge.to];
+        const cycle = [...stack.slice(cycleStart).map((item) => item.node), edge.to];
         const signature = [...new Set(cycle.slice(0, -1))].sort().join("|");
         if (!seenCycles.has(signature)) {
           seenCycles.add(signature);
           output.push(cycle);
         }
-      } else {
-        visit(edge.to);
+      } else if (!visited.has(edge.to)) {
+        activeIndex.set(edge.to, stack.length);
+        stack.push({ node: edge.to, next: 0 });
       }
     }
-    active.pop();
-    activeIndex.delete(node);
-    visited.add(node);
-  };
-  for (const node of nodes) visit(node);
+  }
   return output;
 }
 

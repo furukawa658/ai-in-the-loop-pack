@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1 - 2026-12-24
+
+- Expanded Excel shared formulas before scan, trace, and formula-pattern analysis.
+- Fixed unquoted Japanese worksheet references and removed valid cross-sheet cycle false positives.
+- Added UTF-8, UTF-16, and Shift_JIS CSV decoding.
+- Reduced clipping false positives by accounting for wrap, shrink-to-fit, merged ranges, hidden columns, overflow, and number formatting.
+- Limited MCP scan responses to 48 KB while preserving every finding in a local JSON report.
+- Updated the Marketplace display name, description, and Excel/日本語 search keywords.
+
 ## 0.4.0 - 2026-12-21
 
 - Added bounded `sheetx_trace` and CLI `trace` for precedent, dependent, cross-sheet, named-range, cycle, and unresolved-reference analysis.

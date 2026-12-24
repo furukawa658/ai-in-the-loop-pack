@@ -151,7 +151,7 @@ try {
   assert.equal(hash(await readFile(xlsxPath)), xlsxHash);
   assert.equal(hash(await readFile(csvPath)), csvHash);
   console.log(JSON.stringify({ status: "passed", xlsxAnomalies: cliXlsx.anomalies.length, csvAnomalies: cliCsv.anomalies.length }));
-  process.stdout.write("SHEET-X-RAY v0.4.0 verification passed\n");
+  process.stdout.write(`SHEET-X-RAY v${packageVersion} verification passed\n`);
 } finally {
   await rm(fixtureDir, { recursive: true, force: true });
 }

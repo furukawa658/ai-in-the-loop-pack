@@ -1,5 +1,6 @@
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
+import { shiftFormula } from "./formula.js";
 
 interface SheetXrayNativeExports extends WebAssembly.Exports {
   memory: WebAssembly.Memory;
@@ -14,6 +15,8 @@ export interface NativeScanShape {
   text: string;
   formula: string;
   columnWidth: number;
+  sharedIndex?: string;
+  alignment?: { horizontal: string; wrap: boolean; shrink: boolean };
   metrics: {
     address: string;
     row: number;
@@ -29,6 +32,8 @@ export interface NativeScanUnit {
   hidden: boolean;
   sourcePath: string;
   mergeRanges: string[];
+  columns?: Array<{ min: number; max: number; width: number; hidden: boolean }>;
+  defaultColumnWidth?: number;
   shapes: NativeScanShape[];
 }
 
@@ -87,6 +92,29 @@ async function loadExports(explicitPath?: string): Promise<SheetXrayNativeExport
   return pending;
 }
 
+// Excel stores a shared formula once; the other cells carry only its index.
+function expandSharedFormulas(units: NativeScanUnit[]): void {
+  for (const unit of units) {
+    const masters = new Map<string, NativeScanShape>();
+    for (const shape of unit.shapes) {
+      if (shape.sharedIndex !== undefined && shape.formula && !masters.has(shape.sharedIndex)) {
+        masters.set(shape.sharedIndex, shape);
+      }
+    }
+    for (const shape of unit.shapes) {
+      if (shape.sharedIndex === undefined || shape.formula) continue;
+      const master = masters.get(shape.sharedIndex);
+      if (master) {
+        shape.formula = shiftFormula(
+          master.formula,
+          shape.metrics.row - master.metrics.row,
+          shape.metrics.column - master.metrics.column
+        );
+      }
+    }
+  }
+}
+
 export async function scanXlsxNative(bytes: Uint8Array, explicitPath?: string): Promise<NativeScanOutput> {
   const exports = await loadExports(explicitPath);
   const pointer = exports.sheet_xray_alloc(bytes.byteLength);
@@ -100,6 +128,7 @@ export async function scanXlsxNative(bytes: Uint8Array, explicitPath?: string): 
     const encoded = new Uint8Array(exports.memory.buffer, outputPointer, outputLength);
     const result = JSON.parse(new TextDecoder().decode(encoded)) as NativeScanOutput;
     if (result.provider.startsWith("error:")) throw new Error(result.provider.slice("error: ".length));
+    expandSharedFormulas(result.units);
     return result;
   } finally {
     exports.sheet_xray_free(pointer, bytes.byteLength);
