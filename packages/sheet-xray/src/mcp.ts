@@ -6,6 +6,7 @@ import { mapSheet } from "./mapper.js";
 import { patchSheet } from "./patcher.js";
 import { planRepairs } from "./planner.js";
 import { scanSheet } from "./scanner.js";
+import { findingCounts, fitsMcpResponse, RESPONSE_LIMIT_BYTES, saveReport, summarizeScan } from "./summary.js";
 import { traceSheet, type SheetTraceDirection } from "./tracer.js";
 
 interface JsonRpcRequest {
@@ -42,20 +43,21 @@ function tools(): unknown[] {
   return [
     {
       name: "sheetx_scan",
-      description: "Scan an XLSX or CSV file and return normalized workbook, sheet, cell, formula, reference, and anomaly evidence.",
+      description: "Scan an XLSX or CSV file. Returns counts and the highest-priority findings within 50 KB, and saves every finding to reportPath for sheetx_diff_scans.",
       inputSchema: {
         type: "object",
         required: ["filePath"],
         properties: {
           filePath: { type: "string" },
           includeHidden: { type: "boolean", default: true },
-          csvDelimiter: { type: "string" }
+          csvDelimiter: { type: "string" },
+          reportPath: { type: "string", description: "New .json file for the full report. Defaults to the OS temp directory." }
         }
       }
     },
     {
       name: "sheetx_scan_workspace",
-      description: "Find and scan XLSX and CSV files below a workspace root.",
+      description: "Find and scan XLSX and CSV files below a workspace root. Returns per-file counts and the path of each full report.",
       inputSchema: {
         type: "object",
         properties: {
@@ -147,10 +149,12 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
     if (!filePath) {
       throw new Error("filePath is required.");
     }
-    return scanSheet(filePath, {
+    const report = await scanSheet(filePath, {
       includeHidden: argumentsValue.includeHidden !== false,
       csvDelimiter: argumentsValue.csvDelimiter ? String(argumentsValue.csvDelimiter) : undefined
     });
+    const reportPath = argumentsValue.reportPath ? String(argumentsValue.reportPath) : undefined;
+    return summarizeScan(report, await saveReport(report, reportPath));
   }
 
   if (name === "sheetx_scan_workspace") {
@@ -159,11 +163,27 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
       ? Math.max(1, Math.min(100, argumentsValue.maxFiles))
       : 20;
     const files = await listSpreadsheetFiles(workspaceRoot);
-    const results: ScanResult[] = [];
+    const results: unknown[] = [];
+    let scannedCount = 0;
     for (const filePath of files.slice(0, maxFiles)) {
-      results.push(await scanSheet(filePath, { includeHidden: argumentsValue.includeHidden !== false }));
+      const report = await scanSheet(filePath, { includeHidden: argumentsValue.includeHidden !== false });
+      scannedCount += 1;
+      const entry = {
+        targetPath: report.targetPath,
+        summary: report.summary,
+        findingCounts: findingCounts(report),
+        reportPath: await saveReport(report)
+      };
+      const candidate = {
+        workspaceRoot,
+        discoveredCount: files.length,
+        scannedCount,
+        omittedResultCount: scannedCount - results.length,
+        results: [...results, entry]
+      };
+      if (fitsMcpResponse(candidate, RESPONSE_LIMIT_BYTES)) results.push(entry);
     }
-    return { workspaceRoot, discoveredCount: files.length, scannedCount: results.length, results };
+    return { workspaceRoot, discoveredCount: files.length, scannedCount, omittedResultCount: scannedCount - results.length, results };
   }
 
   if (name === "sheetx_diff_scans") {
@@ -249,7 +269,7 @@ input.on("line", async (line: string) => {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "sheet-xray", version: "0.4.0" }
+          serverInfo: { name: "sheet-xray", version: "0.4.1" }
         }
       });
       return;
@@ -260,8 +280,11 @@ input.on("line", async (line: string) => {
     }
     if (request.method === "tools/call") {
       const params = request.params ?? {};
-      const result = await callTool(String(params.name ?? ""), (params.arguments ?? {}) as Record<string, unknown>);
-      send({ jsonrpc: "2.0", id: request.id, result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] } });
+      const name = String(params.name ?? "");
+      const result = await callTool(name, (params.arguments ?? {}) as Record<string, unknown>);
+      // Scan responses are size-bounded, so indentation would waste the budget.
+      const text = name.startsWith("sheetx_scan") ? JSON.stringify(result) : JSON.stringify(result, null, 2);
+      send({ jsonrpc: "2.0", id: request.id, result: { content: [{ type: "text", text }] } });
       return;
     }
     send({ jsonrpc: "2.0", id: request.id, error: { code: -32601, message: `Method not found: ${request.method}` } });

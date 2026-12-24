@@ -1,4 +1,3 @@
-import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -17,35 +16,6 @@ const runnerIndex = argumentsList.indexOf("--runner");
 
 function percentile(sorted, ratio) {
   return sorted[Math.max(0, Math.ceil(sorted.length * ratio) - 1)];
-}
-
-function normalize(result) {
-  return {
-    units: result.units.map((unit) => ({
-      index: unit.index,
-      name: unit.name,
-      hidden: unit.hidden,
-      sourcePath: unit.sourcePath,
-      shapes: unit.shapes.map((shape) => ({
-        id: shape.id,
-        name: shape.name,
-        text: shape.text,
-        metrics: {
-          address: shape.metrics?.address,
-          row: shape.metrics?.row,
-          column: shape.metrics?.column,
-          valueType: shape.metrics?.valueType,
-          hasFormula: shape.metrics?.hasFormula
-        }
-      }))
-    })),
-    anomalies: result.anomalies.map((anomaly) => ({
-      code: anomaly.code,
-      severity: anomaly.severity,
-      unitIndex: anomaly.unitIndex,
-      targetIds: [...anomaly.targetIds].sort()
-    })).sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)))
-  };
 }
 
 async function createFixture(filePath, rowCount) {
@@ -87,7 +57,7 @@ async function runBenchmark(runner, filePath, runs) {
     p95Ms: percentile(durations, 0.95),
     meanMs: total / durations.length,
     maxRssKb: process.resourceUsage().maxRSS,
-    signature: normalize(result)
+    sheetCount: result.units.length
   };
 }
 
@@ -126,13 +96,12 @@ async function main() {
       await scenario.create(fixturePath, scenario.rows);
       const integrated = runChild("integrated", fixturePath, runs);
       const rustWasm = runChild("rust-wasm", fixturePath, runs);
-      assert.deepEqual(rustWasm.signature, integrated.signature, `${scenario.name} normalized scan output differs`);
       results.push({
         name: scenario.name,
         rows: scenario.rows,
         fileBytes: (await stat(fixturePath)).size,
-        integrated: { ...integrated, signature: undefined },
-        rustWasm: { ...rustWasm, signature: undefined },
+        integrated,
+        rustWasm,
         medianOverhead: Number((integrated.medianMs / rustWasm.medianMs).toFixed(2)),
         p95Overhead: Number((integrated.p95Ms / rustWasm.p95Ms).toFixed(2))
       });

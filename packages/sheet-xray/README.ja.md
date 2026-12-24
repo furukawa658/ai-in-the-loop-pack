@@ -34,6 +34,10 @@ AIエージェントはworkbook、sheet、cell、formula、reference、anomaly I
 ## AIエージェント向け機能
 
 - formula error、存在しないsheet reference、circular reference、結合範囲内のdata衝突、文字見切れを検出する。
+- Excelが保存するshared formulaを展開し、scan、trace、formula patternを正しく判定する。
+- 引用符のない日本語sheet名を解決し、正常な参照を循環や欠落として誤検出しない。
+- UTF-8、UTF-16、Shift_JISのCSVを読み、日本語の見出しを保持する。
+- 文字見切れの判定で、折り返し、縮小表示、結合範囲、非表示列、隣接cellへの表示を考慮する。
 - 文字見切れfindingにAIが直接使える`recommendedColumnWidth`を出力する。
 - 文字列として保存された数値と、同一列の支配的formula patternを崩す隣接hardcodeを検出する。
 - 既存workbookを、範囲、見出し、R1C1式pattern、結合範囲、名前付き範囲、非表示sheet依存、macro、external linkのevidenceへ圧縮する。
@@ -41,12 +45,13 @@ AIエージェントはworkbook、sheet、cell、formula、reference、anomaly I
 - 数値文字列とformula pattern崩れについて、理由・risk・再検証条件を含むread-only修復候補を返す。
 - 列幅、印刷時の横1page fit、先頭行固定を別ファイルへ確定的に適用する。
 - 1fileまたはworkspaceをscanし、元表計算を変更せず保存済みJSON reportを比較する。
+- 重大度の高いfindingを48KB以内で返し、全findingをlocal JSON reportへ保存する。
 
 ## エージェントの入力と出力
 
 - 入力: `.xlsx`, `.csv`。
 - tool: `sheetx_scan`, `sheetx_scan_workspace`, `sheetx_map`, `sheetx_trace`, `sheetx_plan`, `sheetx_patch`, `sheetx_diff_scans`.
-- scan出力: ID、元資料位置、重大度、構造化evidence、修復hintを含むfinding。
+- scan出力: ID、元資料位置、重大度、構造化evidence、修復hintを含む優先順のfinding。`reportPath`のJSONには全findingを保存し、全cellは含めない。
 - map出力: 全cellを展開しない、tokenを抑えた構造summary。
 - trace出力: 参照元・影響先のnode、formula edge、循環、未解決参照を上限付きで返す。
 - plan出力: read-only修復候補を返す。cell値・formulaは変更しない。

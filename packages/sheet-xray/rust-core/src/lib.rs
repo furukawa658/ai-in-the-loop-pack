@@ -1,13 +1,9 @@
 use flate2::read::DeflateDecoder;
 use serde::Serialize;
 use std::alloc::{Layout, alloc, dealloc, handle_alloc_error};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::io::Read;
 use std::slice;
-
-const FORMULA_ERROR_CODES: [&str; 8] = [
-    "#REF!", "#NAME?", "#VALUE!", "#DIV/0!", "#N/A", "#NUM!", "#SPILL!", "#CALC!",
-];
 
 #[derive(Debug, Serialize, PartialEq)]
 struct ScanShape {
@@ -17,7 +13,32 @@ struct ScanShape {
     formula: String,
     #[serde(rename = "columnWidth")]
     column_width: f64,
+    #[serde(rename = "sharedIndex", skip_serializing_if = "Option::is_none")]
+    shared_index: Option<String>,
+    #[serde(skip_serializing_if = "Alignment::is_default")]
+    alignment: Alignment,
     metrics: ShapeMetrics,
+}
+
+#[derive(Clone, Debug, Default, Serialize, PartialEq)]
+struct Alignment {
+    horizontal: String,
+    wrap: bool,
+    shrink: bool,
+}
+
+impl Alignment {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+struct ColumnRange {
+    min: usize,
+    max: usize,
+    width: f64,
+    hidden: bool,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -40,25 +61,16 @@ struct ScanUnit {
     source_path: String,
     #[serde(rename = "mergeRanges")]
     merge_ranges: Vec<String>,
+    columns: Vec<ColumnRange>,
+    #[serde(rename = "defaultColumnWidth")]
+    default_column_width: f64,
     shapes: Vec<ScanShape>,
-}
-
-#[derive(Debug, Serialize, PartialEq)]
-struct ScanAnomaly {
-    id: String,
-    code: String,
-    severity: String,
-    #[serde(rename = "unitIndex")]
-    unit_index: usize,
-    #[serde(rename = "targetIds")]
-    target_ids: Vec<String>,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
 struct ScanOutput {
     provider: String,
     units: Vec<ScanUnit>,
-    anomalies: Vec<ScanAnomaly>,
 }
 
 #[derive(Clone, Debug)]
@@ -69,6 +81,8 @@ struct Cell {
     column: usize,
     column_width: f64,
     formula: String,
+    shared_index: Option<String>,
+    alignment: Alignment,
     value: String,
     value_type: String,
 }
@@ -118,11 +132,33 @@ fn decode_entities(value: &str) -> String {
     output
 }
 
+fn opening_tag(element: &str) -> &str {
+    let mut quote = None;
+    for (index, byte) in element.bytes().enumerate() {
+        match quote {
+            Some(open) if byte == open => quote = None,
+            Some(_) => {}
+            None if byte == b'"' || byte == b'\'' => quote = Some(byte),
+            None if byte == b'>' => return &element[..=index],
+            None => {}
+        }
+    }
+    element
+}
+
+// Only the element's own attributes: a child such as <f t="shared"> must not supply the cell's "t".
 fn attr(element: &str, name: &str) -> String {
+    let tag = opening_tag(element);
     for quote in ['"', '\''] {
         let marker = format!("{name}={quote}");
-        if let Some(start) = element.find(&marker) {
-            let value = &element[start + marker.len()..];
+        for (start, _) in tag.match_indices(&marker) {
+            if !matches!(
+                tag[..start].chars().next_back(),
+                Some(previous) if previous.is_whitespace() || previous == ':'
+            ) {
+                continue;
+            }
+            let value = &tag[start + marker.len()..];
             if let Some(end) = value.find(quote) {
                 return decode_entities(&value[..end]);
             }
@@ -318,87 +354,73 @@ fn address_parts(address: &str) -> Option<(usize, usize)> {
     Some((column_number(&letters), row))
 }
 
-fn parse_shared_strings(xml: Option<&str>) -> Vec<String> {
-    xml.map(|value| elements(value, "si").into_iter().map(strip_tags).collect())
-        .unwrap_or_default()
-}
-
-fn formula_addresses(formula: &str) -> Vec<String> {
-    let bytes = formula.as_bytes();
-    let mut result = Vec::new();
-    let mut index = 0;
-    while index < bytes.len() {
-        if !bytes[index].is_ascii_alphabetic() {
-            index += 1;
-            continue;
-        }
-        let start = index;
-        while index < bytes.len() && bytes[index].is_ascii_alphabetic() {
-            index += 1;
-        }
-        let letters_end = index;
-        let mut digits_end = index;
-        while digits_end < bytes.len() && bytes[digits_end].is_ascii_digit() {
-            digits_end += 1;
-        }
-        if letters_end - start <= 3 && digits_end > letters_end {
-            let address = formula[start..digits_end].to_ascii_uppercase();
-            if address_parts(&address).is_some() {
-                result.push(address);
-            }
-            index = digits_end;
-        }
+// Japanese workbooks store furigana in <rPh>; it is not part of the cell text.
+fn without_phonetics(element: &str) -> String {
+    let mut output = element.to_string();
+    for phonetic in elements(element, "rPh") {
+        output = output.replace(phonetic, "");
     }
-    result
+    output
 }
 
-fn referenced_sheets(formula: &str) -> Vec<String> {
-    formula
-        .split('!')
-        .take(formula.matches('!').count())
-        .filter_map(|part| {
-            let candidate = part.rsplit(['+', '-', '*', '/', '(', ',']).next()?.trim();
-            let name =
-                candidate.trim_matches(|character: char| character == '\'' || character == '$');
-            (!name.is_empty()).then(|| name.replace("''", "'"))
+fn parse_shared_strings(xml: Option<&str>) -> Vec<String> {
+    xml.map(|value| {
+        elements(value, "si")
+            .into_iter()
+            .map(|item| strip_tags(&without_phonetics(item)))
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
+fn flag(element: &str, name: &str) -> bool {
+    matches!(attr(element, name).as_str(), "1" | "true")
+}
+
+fn parse_alignments(styles: &str) -> Vec<Alignment> {
+    let Some(cell_formats) = elements(styles, "cellXfs").first().copied() else {
+        return Vec::new();
+    };
+    elements(cell_formats, "xf")
+        .into_iter()
+        .map(|format| {
+            elements(format, "alignment")
+                .first()
+                .map(|element| {
+                    let horizontal = attr(element, "horizontal");
+                    Alignment {
+                        wrap: flag(element, "wrapText")
+                            || matches!(horizontal.as_str(), "justify" | "distributed"),
+                        shrink: flag(element, "shrinkToFit"),
+                        horizontal,
+                    }
+                })
+                .unwrap_or_default()
         })
         .collect()
 }
 
-fn display_text_length(value: &str) -> f64 {
-    value
-        .chars()
-        .map(|character| {
-            let code = character as u32;
-            if code >= 0x1100
-                && (code <= 0x115f
-                    || code == 0x2329
-                    || code == 0x232a
-                    || (0x2e80..=0x303e).contains(&code)
-                    || (0x3040..=0xa4cf).contains(&code)
-                    || (0xac00..=0xd7a3).contains(&code)
-                    || (0xf900..=0xfaff).contains(&code)
-                    || (0xfe10..=0xfe6f).contains(&code)
-                    || (0xff00..=0xff60).contains(&code)
-                    || (0xffe0..=0xffe6).contains(&code))
-            {
-                1.0
-            } else {
-                0.55
-            }
-        })
-        .sum()
+struct Sheet {
+    cells: Vec<Cell>,
+    merge_ranges: Vec<String>,
+    columns: Vec<ColumnRange>,
+    default_column_width: f64,
 }
 
-fn parse_cells(xml: &str, sheet_id: &str, shared: &[String]) -> (Vec<Cell>, Vec<String>) {
-    let widths: Vec<(usize, usize, f64)> = elements(xml, "col")
+fn parse_cells(xml: &str, sheet_id: &str, shared: &[String], alignments: &[Alignment]) -> Sheet {
+    let default_column_width = elements(xml, "sheetFormatPr")
+        .first()
+        .and_then(|element| attr(element, "defaultColWidth").parse::<f64>().ok())
+        .unwrap_or(8.43);
+    let columns: Vec<ColumnRange> = elements(xml, "col")
         .into_iter()
-        .map(|element| {
-            (
-                attr(element, "min").parse::<usize>().unwrap_or(1),
-                attr(element, "max").parse::<usize>().unwrap_or(1),
-                attr(element, "width").parse::<f64>().unwrap_or(8.43),
-            )
+        .map(|element| ColumnRange {
+            min: attr(element, "min").parse::<usize>().unwrap_or(1),
+            max: attr(element, "max").parse::<usize>().unwrap_or(1),
+            width: attr(element, "width")
+                .parse::<f64>()
+                .unwrap_or(default_column_width),
+            hidden: flag(element, "hidden"),
         })
         .collect();
     let mut cells = Vec::new();
@@ -410,6 +432,10 @@ fn parse_cells(xml: &str, sheet_id: &str, shared: &[String]) -> (Vec<Cell>, Vec<
         let value_type = attr(element, "t");
         let raw_value = first_text(element, "v");
         let formula = first_text(element, "f");
+        let shared_index = elements(element, "f")
+            .first()
+            .filter(|formula| attr(formula, "t") == "shared")
+            .map(|formula| attr(formula, "si"));
         let value = if value_type == "s" {
             raw_value
                 .parse::<usize>()
@@ -418,15 +444,24 @@ fn parse_cells(xml: &str, sheet_id: &str, shared: &[String]) -> (Vec<Cell>, Vec<
                 .cloned()
                 .unwrap_or_default()
         } else if value_type == "inlineStr" {
-            elements(element, "t").into_iter().map(strip_tags).collect()
+            elements(&without_phonetics(element), "t")
+                .into_iter()
+                .map(strip_tags)
+                .collect()
         } else {
             raw_value
         };
-        let column_width = widths
+        let column_width = columns
             .iter()
-            .find(|(min, max, _)| *min <= column && column <= *max)
-            .map(|(_, _, width)| *width)
-            .unwrap_or(8.43);
+            .find(|range| range.min <= column && column <= range.max)
+            .map(|range| range.width)
+            .unwrap_or(default_column_width);
+        let alignment = attr(element, "s")
+            .parse::<usize>()
+            .ok()
+            .and_then(|index| alignments.get(index))
+            .cloned()
+            .unwrap_or_default();
         cells.push(Cell {
             id: format!("{sheet_id}-c{address}"),
             address,
@@ -434,6 +469,8 @@ fn parse_cells(xml: &str, sheet_id: &str, shared: &[String]) -> (Vec<Cell>, Vec<
             column,
             column_width,
             formula,
+            shared_index,
+            alignment,
             value,
             value_type: if value_type.is_empty() {
                 "n".into()
@@ -447,7 +484,12 @@ fn parse_cells(xml: &str, sheet_id: &str, shared: &[String]) -> (Vec<Cell>, Vec<
         .map(|element| attr(element, "ref"))
         .filter(|value| !value.is_empty())
         .collect();
-    (cells, merge_ranges)
+    Sheet {
+        cells,
+        merge_ranges,
+        columns,
+        default_column_width,
+    }
 }
 
 fn cell_shape(cell: &Cell) -> ScanShape {
@@ -457,190 +499,15 @@ fn cell_shape(cell: &Cell) -> ScanShape {
         text: cell.value.clone(),
         formula: cell.formula.clone(),
         column_width: cell.column_width,
+        shared_index: cell.shared_index.clone(),
+        alignment: cell.alignment.clone(),
         metrics: ShapeMetrics {
             address: cell.address.clone(),
             row: cell.row,
             column: cell.column,
             value_type: cell.value_type.clone(),
-            has_formula: !cell.formula.is_empty(),
+            has_formula: !cell.formula.is_empty() || cell.shared_index.is_some(),
         },
-    }
-}
-
-fn add_anomaly(
-    anomalies: &mut Vec<ScanAnomaly>,
-    unit_index: usize,
-    code: &str,
-    severity: &str,
-    targets: Vec<String>,
-) {
-    anomalies.push(ScanAnomaly {
-        id: format!(
-            "{}-{}-{}",
-            unit_index,
-            code.to_ascii_lowercase(),
-            anomalies.len() + 1
-        ),
-        code: code.into(),
-        severity: severity.into(),
-        unit_index,
-        target_ids: targets,
-    });
-}
-
-fn analyze_cells(
-    unit_index: usize,
-    sheet_names: &HashSet<String>,
-    cells: &[Cell],
-    merges: &[String],
-    anomalies: &mut Vec<ScanAnomaly>,
-) {
-    let by_address: HashMap<_, _> = cells
-        .iter()
-        .map(|cell| (cell.address.as_str(), cell))
-        .collect();
-    for cell in cells {
-        for error in FORMULA_ERROR_CODES {
-            if cell.value.contains(error) || cell.formula.contains(error) {
-                add_anomaly(
-                    anomalies,
-                    unit_index,
-                    "FORMULA_ERROR",
-                    "error",
-                    vec![cell.id.clone()],
-                );
-            }
-        }
-        for sheet in referenced_sheets(&cell.formula) {
-            if !sheet_names.contains(&sheet) {
-                add_anomaly(
-                    anomalies,
-                    unit_index,
-                    "INVALID_REFERENCE",
-                    "error",
-                    vec![cell.id.clone()],
-                );
-            }
-        }
-        if cell.formula.is_empty()
-            && !cell.value.is_empty()
-            && display_text_length(&cell.value) > (cell.column_width - 1.0).max(1.0)
-        {
-            add_anomaly(
-                anomalies,
-                unit_index,
-                "CELL_TEXT_CLIPPING_ESTIMATED",
-                "warning",
-                vec![cell.id.clone()],
-            );
-        }
-    }
-
-    for merge in merges {
-        let Some((first, last)) = merge.split_once(':') else {
-            continue;
-        };
-        let (Some((left, top)), Some((right, bottom))) =
-            (address_parts(first), address_parts(last))
-        else {
-            continue;
-        };
-        let (left, right) = (left.min(right), left.max(right));
-        let (top, bottom) = (top.min(bottom), top.max(bottom));
-        for cell in cells {
-            if cell.column >= left && cell.column <= right && cell.row >= top && cell.row <= bottom
-            {
-                if cell.column == left && cell.row == top {
-                    continue;
-                }
-                if !cell.value.is_empty() || !cell.formula.is_empty() {
-                    add_anomaly(
-                        anomalies,
-                        unit_index,
-                        "MERGED_CELL_COLLISION",
-                        "error",
-                        vec![cell.id.clone()],
-                    );
-                }
-            }
-        }
-    }
-
-    let graph: HashMap<&str, Vec<String>> = cells
-        .iter()
-        .map(|cell| {
-            (
-                cell.address.as_str(),
-                formula_addresses(&cell.formula)
-                    .into_iter()
-                    .filter(|address| by_address.contains_key(address.as_str()))
-                    .collect(),
-            )
-        })
-        .collect();
-    let mut visited = HashSet::new();
-    let mut active = Vec::<String>::new();
-    let mut active_at = HashMap::new();
-    let mut reported = HashSet::new();
-    #[allow(clippy::too_many_arguments)]
-    fn visit(
-        address: &str,
-        graph: &HashMap<&str, Vec<String>>,
-        visited: &mut HashSet<String>,
-        active: &mut Vec<String>,
-        active_at: &mut HashMap<String, usize>,
-        reported: &mut HashSet<String>,
-        by_address: &HashMap<&str, &Cell>,
-        unit_index: usize,
-        anomalies: &mut Vec<ScanAnomaly>,
-    ) {
-        if visited.contains(address) {
-            return;
-        }
-        active_at.insert(address.into(), active.len());
-        active.push(address.into());
-        for dependency in graph.get(address).into_iter().flatten() {
-            if let Some(start) = active_at.get(dependency) {
-                let cycle = active[*start..].to_vec();
-                let mut key = cycle.clone();
-                key.sort();
-                if reported.insert(key.join("|")) {
-                    let targets = cycle
-                        .iter()
-                        .filter_map(|item| by_address.get(item.as_str()))
-                        .map(|cell| cell.id.clone())
-                        .collect();
-                    add_anomaly(
-                        anomalies,
-                        unit_index,
-                        "CIRCULAR_REFERENCE",
-                        "error",
-                        targets,
-                    );
-                }
-            } else {
-                visit(
-                    dependency, graph, visited, active, active_at, reported, by_address,
-                    unit_index, anomalies,
-                );
-            }
-        }
-        active.pop();
-        active_at.remove(address);
-        visited.insert(address.into());
-    }
-    for address in graph.keys() {
-        visit(
-            address,
-            &graph,
-            &mut visited,
-            &mut active,
-            &mut active_at,
-            &mut reported,
-            &by_address,
-            unit_index,
-            anomalies,
-        );
     }
 }
 
@@ -667,6 +534,16 @@ fn scan_xlsx(bytes: &[u8]) -> Result<ScanOutput, String> {
         .map(|path| read_entry(&entries, path))
         .transpose()?;
     let shared = parse_shared_strings(shared_xml.as_deref());
+
+    let styles_xml = entries
+        .keys()
+        .find(|name| name.eq_ignore_ascii_case("xl/styles.xml"))
+        .map(|path| read_entry(&entries, path))
+        .transpose()?;
+    let alignments = styles_xml
+        .as_deref()
+        .map(parse_alignments)
+        .unwrap_or_default();
 
     let relationship_map: HashMap<String, String> = elements(&relationships, "Relationship")
         .into_iter()
@@ -695,30 +572,27 @@ fn scan_xlsx(bytes: &[u8]) -> Result<ScanOutput, String> {
             )
         })
         .collect();
-    let sheet_names: HashSet<String> = sheets.iter().map(|(name, _, _, _)| name.clone()).collect();
     let mut units = Vec::new();
-    let mut anomalies = Vec::new();
     for (sheet_index, (name, sheet_id, hidden, source_path)) in sheets.into_iter().enumerate() {
         if source_path.is_empty() {
             return Err("Invalid XLSX: worksheet relationship has no target.".into());
         }
         let worksheet = read_entry(&entries, &source_path)?;
-        let (cells, merges) = parse_cells(&worksheet, &format!("s{sheet_id}"), &shared);
-        let unit_index = sheet_index + 1;
-        analyze_cells(unit_index, &sheet_names, &cells, &merges, &mut anomalies);
+        let sheet = parse_cells(&worksheet, &format!("s{sheet_id}"), &shared, &alignments);
         units.push(ScanUnit {
-            index: unit_index,
+            index: sheet_index + 1,
             name,
             hidden,
             source_path,
-            merge_ranges: merges,
-            shapes: cells.iter().map(cell_shape).collect(),
+            merge_ranges: sheet.merge_ranges,
+            columns: sheet.columns,
+            default_column_width: sheet.default_column_width,
+            shapes: sheet.cells.iter().map(cell_shape).collect(),
         });
     }
     Ok(ScanOutput {
         provider: "openxml-xlsx-rust-wasm".into(),
         units,
-        anomalies,
     })
 }
 
@@ -776,7 +650,6 @@ pub unsafe extern "C" fn sheet_xray_scan_xlsx(pointer: *const u8, length: usize)
         scan_xlsx(unsafe { read_bytes(pointer, length) }).unwrap_or_else(|error| ScanOutput {
             provider: format!("error: {error}"),
             units: Vec::new(),
-            anomalies: Vec::new(),
         });
     return_bytes(serde_json::to_vec(&result).unwrap_or_else(|_| b"{}".to_vec()))
 }
@@ -784,11 +657,6 @@ pub unsafe extern "C" fn sheet_xray_scan_xlsx(pointer: *const u8, length: usize)
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn extracts_formula_addresses() {
-        assert_eq!(formula_addresses("SUM(B1:C2)+D10"), ["B1", "C2", "D10"]);
-    }
 
     #[test]
     fn normalizes_zip_paths() {
@@ -805,5 +673,13 @@ mod tests {
         assert_eq!(cells.len(), 1);
         assert_eq!(attr(cells[0], "r"), "A1");
         assert_eq!(first_text(cells[0], "t"), "Price & tax");
+    }
+
+    #[test]
+    fn reads_only_the_cell_attributes_and_skips_phonetics() {
+        let cell = "<c r=\"C2\"><f t=\"shared\" si=\"0\"/><v>4</v></c>";
+        assert_eq!(attr(cell, "t"), "");
+        let strings = "<sst><si><t>漢字</t><rPh sb=\"0\" eb=\"2\"><t>かんじ</t></rPh></si></sst>";
+        assert_eq!(parse_shared_strings(Some(strings)), ["漢字"]);
     }
 }

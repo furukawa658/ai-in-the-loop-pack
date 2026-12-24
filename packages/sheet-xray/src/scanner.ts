@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { strFromU8 } from "fflate";
 import type {
   ArtifactShape,
   ArtifactUnit,
@@ -9,7 +8,8 @@ import type {
   ScanResult,
   XrayAnomaly
 } from "@ai-in-the-loop/xray-core";
-import { normalizeFormulaToR1C1 } from "./formula.js";
+import { decodeCsv } from "./encoding.js";
+import { normalizeFormulaToR1C1, parseFormulaReferences } from "./formula.js";
 import { scanXlsxNative } from "./native.js";
 
 interface InternalCell extends ArtifactShape {
@@ -20,6 +20,13 @@ interface InternalCell extends ArtifactShape {
   formula: string;
   value: string;
   valueType: string;
+  alignment?: { horizontal: string; wrap: boolean; shrink: boolean };
+}
+
+interface SheetLayout {
+  mergeRanges: string[];
+  columns: Array<{ min: number; max: number; width: number; hidden: boolean }>;
+  defaultColumnWidth: number;
 }
 
 export interface SheetScanOptions {
@@ -30,6 +37,9 @@ export interface SheetScanOptions {
 }
 
 const DEFAULT_COLUMN_WIDTH = 8.43;
+const MAX_COLUMN = 16_384;
+const TEXT_VALUE_TYPES = ["s", "str", "inlineStr"];
+const NUMERIC_TEXT = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/;
 const FORMULA_ERROR_CODES = ["#REF!", "#NAME?", "#VALUE!", "#DIV/0!", "#N/A", "#NUM!", "#SPILL!", "#CALC!"];
 
 function columnNumber(letters: string): number {
@@ -108,22 +118,6 @@ function cellEvidence(cell: InternalCell): Record<string, EvidenceValue> {
   };
 }
 
-function formulaReferences(formula: string): Array<{ sheet?: string; address: string }> {
-  const references: Array<{ sheet?: string; address: string }> = [];
-  const pattern = /(?:(?:'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_.]*))!)?\$?([A-Z]{1,3})\$?(\d+)/g;
-  for (const match of formula.matchAll(pattern)) {
-    const sheet = match[1]?.replace(/''/g, "'") ?? match[2];
-    references.push({ sheet, address: `${match[3]}${match[4]}`.toUpperCase() });
-  }
-  return references;
-}
-
-function formulaSheetNames(formula: string): string[] {
-  return [...formula.matchAll(/(?:'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_.]*))!/g)]
-    .map((match) => (match[1]?.replace(/''/g, "'") ?? match[2] ?? ""))
-    .filter(Boolean);
-}
-
 function mergeRange(ref: string): { top: number; left: number; bottom: number; right: number } | undefined {
   const [start, end] = ref.toUpperCase().split(":");
   if (!start || !end) {
@@ -144,13 +138,16 @@ function mergeRange(ref: string): { top: number; left: number; bottom: number; r
 
 function aggregateReferenceAddresses(cells: InternalCell[]): Set<string> {
   const output = new Set<string>();
+  // Only numeric text can be reported, so ranges are matched against those cells alone.
+  const candidates = cells.filter((cell) => TEXT_VALUE_TYPES.includes(cell.valueType) && NUMERIC_TEXT.test(cell.value.trim()));
+  if (candidates.length === 0) return output;
   for (const cell of cells) {
     for (const aggregate of cell.formula.matchAll(/\b(?:SUM|AVERAGE|MIN|MAX|COUNT)\s*\(([^)]*)\)/gi)) {
       const argumentsText = aggregate[1] ?? "";
       for (const rangeMatch of argumentsText.matchAll(/\$?([A-Z]{1,3})\$?(\d+):\$?([A-Z]{1,3})\$?(\d+)/gi)) {
         const range = mergeRange(`${rangeMatch[1]}${rangeMatch[2]}:${rangeMatch[3]}${rangeMatch[4]}`);
         if (!range) continue;
-        for (const candidate of cells) {
+        for (const candidate of candidates) {
           if (candidate.row >= range.top && candidate.row <= range.bottom
             && candidate.column >= range.left && candidate.column <= range.right) {
             output.add(candidate.address);
@@ -169,13 +166,62 @@ function aggregateReferenceAddresses(cells: InternalCell[]): Set<string> {
   return output;
 }
 
+/** Returns the width the first column needs, or undefined when the text is fully visible. */
+function clippingDetector(cells: InternalCell[], layout: SheetLayout): (cell: InternalCell) => number | undefined {
+  const occupied = new Set(cells.filter((cell) => cell.value || cell.formula).map((cell) => cell.address));
+  const merges = layout.mergeRanges.map(mergeRange).filter((range) => range !== undefined);
+  const mergesByRow = new Map<number, typeof merges>();
+  const mergeAt = (row: number, column: number) => {
+    let inRow = mergesByRow.get(row);
+    if (!inRow) {
+      inRow = merges.filter((range) => row >= range.top && row <= range.bottom);
+      mergesByRow.set(row, inRow);
+    }
+    return inRow.find((range) => column >= range.left && column <= range.right);
+  };
+  const columnAt = (column: number) => layout.columns.find((range) => range.min <= column && column <= range.max);
+  const widthOf = (column: number): number => {
+    const range = columnAt(column);
+    return range?.hidden ? 0 : range?.width ?? layout.defaultColumnWidth;
+  };
+  const hasRoom = (cell: InternalCell, step: 1 | -1, needed: number): boolean => {
+    let spare = 0;
+    for (let column = cell.column + step; column >= 1 && column <= MAX_COLUMN; column += step) {
+      if (occupied.has(`${columnLetters(column)}${cell.row}`) || mergeAt(cell.row, column)) return false;
+      spare += widthOf(column);
+      if (spare >= needed) return true;
+    }
+    return false;
+  };
+
+  return (cell) => {
+    // Numbers are reformatted by Excel, so their stored digits say nothing about the displayed width.
+    if (cell.formula || !cell.value || !TEXT_VALUE_TYPES.includes(cell.valueType)) return undefined;
+    if (cell.alignment?.wrap || cell.alignment?.shrink || columnAt(cell.column)?.hidden) return undefined;
+    const merge = mergeAt(cell.row, cell.column);
+    if (merge && (merge.top !== cell.row || merge.left !== cell.column)) return undefined;
+    let width = cell.columnWidth;
+    for (let column = cell.column + 1; column <= (merge?.right ?? cell.column); column += 1) width += widthOf(column);
+    const excess = displayTextLength(cell.value) - Math.max(1, width - 1);
+    if (excess <= 0) return undefined;
+    const horizontal = cell.alignment?.horizontal ?? "";
+    if (!merge && horizontal !== "fill") {
+      const steps: Array<1 | -1> = horizontal === "right" ? [-1] : horizontal.startsWith("center") ? [-1, 1] : [1];
+      if (steps.every((step) => hasRoom(cell, step, excess / steps.length))) return undefined;
+    }
+    const recommended = recommendedColumnWidth(cell.value);
+    return merge ? Math.min(255, Math.round((cell.columnWidth + recommended - width) * 10) / 10) : recommended;
+  };
+}
+
 function analyzeCells(
   sheetIndex: number,
   sheetName: string,
   knownSheets: Set<string>,
   cells: InternalCell[],
-  mergeRanges: string[]
+  layout: SheetLayout
 ): XrayAnomaly[] {
+  const mergeRanges = layout.mergeRanges;
   const anomalies: XrayAnomaly[] = [];
   let sequence = 0;
   const add = (
@@ -199,6 +245,9 @@ function analyzeCells(
   };
   const byAddress = new Map(cells.map((cell) => [cell.address, cell]));
   const aggregateTargets = aggregateReferenceAddresses(cells);
+  const clippedWidth = clippingDetector(cells, layout);
+  const knownSheetNames = new Set([...knownSheets].map((name) => name.toLowerCase()));
+  const references = new Map(cells.map((cell) => [cell.address, parseFormulaReferences(cell.formula)]));
 
   for (const cell of cells) {
     for (const errorCode of FORMULA_ERROR_CODES) {
@@ -212,8 +261,11 @@ function analyzeCells(
         );
       }
     }
-    for (const referencedSheet of formulaSheetNames(cell.formula)) {
-      if (!knownSheets.has(referencedSheet)) {
+    const referencedSheets = new Set((references.get(cell.address) ?? [])
+      .filter((reference) => !reference.external)
+      .flatMap((reference) => reference.sheets));
+    for (const referencedSheet of referencedSheets) {
+      if (!knownSheetNames.has(referencedSheet.toLowerCase())) {
         add(
           "INVALID_REFERENCE",
           "error",
@@ -223,12 +275,10 @@ function analyzeCells(
         );
       }
     }
-    const clipping = !cell.formula
-      && Boolean(cell.value)
-      && displayTextLength(cell.value) > Math.max(1, cell.columnWidth - 1);
+    const recommendedWidth = clippedWidth(cell);
     const numericString = aggregateTargets.has(cell.address)
-      && ["s", "str", "inlineStr"].includes(cell.valueType)
-      && /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(cell.value.trim());
+      && TEXT_VALUE_TYPES.includes(cell.valueType)
+      && NUMERIC_TEXT.test(cell.value.trim());
     if (numericString) {
       add(
         "NUMERIC_AS_STRING",
@@ -238,8 +288,7 @@ function analyzeCells(
         { ...cellEvidence(cell), parsedNumber: Number(cell.value), repairEligibility: "regenerate_source" }
       );
     }
-    if (clipping) {
-      const recommendedWidth = recommendedColumnWidth(cell.value);
+    if (recommendedWidth !== undefined) {
       const anomaly = add(
         "CELL_TEXT_CLIPPING_ESTIMATED",
         "warning",
@@ -278,15 +327,15 @@ function analyzeCells(
     const dominant = [...patternCounts.entries()].sort((left, right) => right[1].length - left[1].length)[0];
     if (!dominant || dominant[1].length < 2) continue;
     const [pattern, members] = dominant;
-    const minimumRow = Math.min(...members.map((cell) => cell.row));
-    const maximumRow = Math.max(...members.map((cell) => cell.row));
+    const minimumRow = members.reduce((row, cell) => Math.min(row, cell.row), Number.POSITIVE_INFINITY);
+    const maximumRow = members.reduce((row, cell) => Math.max(row, cell.row), 0);
     for (const cell of columnCells) {
       if (cell.formula || cell.row < minimumRow || cell.row > maximumRow + 1) continue;
       if (!cell.value || !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(cell.value.trim())) continue;
       add(
         "FORMULA_PATTERN_INCONSISTENCY",
         "warning",
-        [...members.map((item) => item.id), cell.id],
+        [...members.slice(0, 5).map((item) => item.id), cell.id],
         `${sheetName}!${cell.address} breaks the dominant ${pattern} formula pattern in this column.`,
         {
           ...cellEvidence(cell),
@@ -324,48 +373,55 @@ function analyzeCells(
 
   const graph = new Map<string, string[]>();
   for (const cell of cells) {
-    const dependencies = formulaReferences(cell.formula)
-      .filter((reference) => !reference.sheet || reference.sheet === sheetName)
-      .map((reference) => reference.address)
+    const dependencies = (references.get(cell.address) ?? [])
+      .filter((reference) => !reference.external
+        && (reference.sheets.length === 0
+          || (reference.sheets.length === 1 && reference.sheets[0]!.toLowerCase() === sheetName.toLowerCase())))
+      .flatMap((reference) => reference.points)
+      .filter((point) => point.column !== undefined && point.row !== undefined)
+      .map((point) => `${columnLetters(point.column!)}${point.row}`)
       .filter((address) => byAddress.has(address));
     graph.set(cell.address, dependencies);
   }
   const visited = new Set<string>();
-  const active: string[] = [];
   const activeIndex = new Map<string, number>();
   const reportedCycles = new Set<string>();
-  const visit = (address: string): void => {
-    if (visited.has(address)) {
-      return;
-    }
-    activeIndex.set(address, active.length);
-    active.push(address);
-    for (const dependency of graph.get(address) ?? []) {
+  const reportCycle = (cycle: string[]): void => {
+    const key = [...cycle].sort().join("|");
+    if (reportedCycles.has(key)) return;
+    reportedCycles.add(key);
+    const cycleCells = cycle.map((item) => byAddress.get(item)).filter((item): item is InternalCell => Boolean(item));
+    add(
+      "CIRCULAR_REFERENCE",
+      "error",
+      cycleCells.map((cell) => cell.id),
+      `${sheetName} contains a circular reference across ${cycle.join(" -> ")}.`,
+      { addresses: cycle, formulas: cycleCells.map((cell) => cell.formula) }
+    );
+  };
+  // Iterative: a filled-down running total chains thousands of cells.
+  for (const root of graph.keys()) {
+    if (visited.has(root)) continue;
+    const stack = [{ address: root, next: 0 }];
+    activeIndex.set(root, 0);
+    while (stack.length > 0) {
+      const frame = stack[stack.length - 1]!;
+      const dependency = graph.get(frame.address)?.[frame.next];
+      if (dependency === undefined) {
+        stack.pop();
+        activeIndex.delete(frame.address);
+        visited.add(frame.address);
+        continue;
+      }
+      frame.next += 1;
       const cycleStart = activeIndex.get(dependency);
       if (cycleStart !== undefined) {
-        const cycle = active.slice(cycleStart);
-        const key = [...cycle].sort().join("|");
-        if (!reportedCycles.has(key)) {
-          reportedCycles.add(key);
-          const cycleCells = cycle.map((item) => byAddress.get(item)).filter((item): item is InternalCell => Boolean(item));
-          add(
-            "CIRCULAR_REFERENCE",
-            "error",
-            cycleCells.map((cell) => cell.id),
-            `${sheetName} contains a circular reference across ${cycle.join(" -> ")}.`,
-            { addresses: cycle, formulas: cycleCells.map((cell) => cell.formula) }
-          );
-        }
-      } else {
-        visit(dependency);
+        reportCycle(stack.slice(cycleStart).map((item) => item.address));
+      } else if (!visited.has(dependency)) {
+        activeIndex.set(dependency, stack.length);
+        stack.push({ address: dependency, next: 0 });
       }
     }
-    active.pop();
-    activeIndex.delete(address);
-    visited.add(address);
-  };
-  for (const address of graph.keys()) {
-    visit(address);
   }
 
   return anomalies;
@@ -377,7 +433,7 @@ function publicUnit(index: number, name: string, hidden: boolean, sourcePath: st
     name,
     hidden,
     sourcePath,
-    shapes: cells.map(({ address: _address, row: _row, column: _column, columnWidth: _width, formula: _formula, value: _value, valueType: _valueType, ...cell }) => cell as ArtifactShape)
+    shapes: cells.map(({ address: _address, row: _row, column: _column, columnWidth: _width, formula: _formula, value: _value, valueType: _valueType, alignment: _alignment, ...cell }) => cell as ArtifactShape)
   };
 }
 
@@ -415,10 +471,15 @@ async function scanXlsx(targetPath: string, options: SheetScanOptions): Promise<
       columnWidth: shape.columnWidth,
       formula: shape.formula,
       value: shape.text,
-      valueType: shape.metrics.valueType
+      valueType: shape.metrics.valueType,
+      alignment: shape.alignment
     }));
     units.push(publicUnit(unitIndex, nativeUnit.name, nativeUnit.hidden, nativeUnit.sourcePath, cells));
-    anomalies.push(...analyzeCells(unitIndex, nativeUnit.name, sheetNames, cells, nativeUnit.mergeRanges));
+    anomalies.push(...analyzeCells(unitIndex, nativeUnit.name, sheetNames, cells, {
+      mergeRanges: nativeUnit.mergeRanges,
+      columns: nativeUnit.columns ?? [],
+      defaultColumnWidth: nativeUnit.defaultColumnWidth ?? DEFAULT_COLUMN_WIDTH
+    }));
   }
 
   return buildResult(resolvedPath, targetHash, "openxml-xlsx", units, anomalies);
@@ -478,7 +539,7 @@ async function scanCsv(targetPath: string, options: SheetScanOptions): Promise<S
   const resolvedPath = path.resolve(targetPath);
   const bytes = await readFile(resolvedPath);
   const targetHash = createHash("sha256").update(bytes).digest("hex");
-  const content = strFromU8(bytes).replace(/^\uFEFF/, "");
+  const content = decodeCsv(bytes).replace(/^\uFEFF/, "");
   const delimiter = options.csvDelimiter ?? detectDelimiter(content);
   const rows = parseCsv(content, delimiter);
   const cells: InternalCell[] = [];
@@ -508,7 +569,7 @@ async function scanCsv(targetPath: string, options: SheetScanOptions): Promise<S
       });
     }
   }
-  const anomalies = analyzeCells(1, "CSV", new Set(["CSV"]), cells, []);
+  const anomalies = analyzeCells(1, "CSV", new Set(["CSV"]), cells, { mergeRanges: [], columns: [], defaultColumnWidth: defaultWidth });
   const unit = publicUnit(1, "CSV", false, path.basename(resolvedPath), cells);
   return buildResult(resolvedPath, targetHash, "csv", [unit], anomalies);
 }
