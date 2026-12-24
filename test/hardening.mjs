@@ -129,6 +129,22 @@ assert.match(a11yCdp, /\["localhost", "127\.0\.0\.1", "\[::1\]"\]/, "a11y-xray: 
 assert.match(a11yCdp, /redirect: "error"/, "a11y-xray: CDP redirects are forbidden");
 assert.match(await readFile(path.join(a11yRoot, "src", "mcp.ts"), "utf8"), new RegExp(`version: "${a11yManifest.version.replaceAll(".", "\\.")}"`), "a11y-xray: MCP version");
 
+const typescriptRoot = path.join(root, "packages", "typescript-xray");
+const typescriptManifest = JSON.parse(await readFile(path.join(typescriptRoot, "package.json"), "utf8"));
+assert.equal(typescriptManifest.publisher, "ShunsukeF", "typescript-xray: publisher");
+assert.equal(typescriptManifest.extensionKind?.[0], "workspace", "typescript-xray: extension kind");
+assert.equal(typescriptManifest.capabilities?.untrustedWorkspaces?.supported, false, "typescript-xray: untrusted workspace boundary");
+assert.ok(typescriptManifest.contributes?.mcpServerDefinitionProviders?.some((provider) => provider.id === "typescript-xray.local"), "typescript-xray: MCP provider");
+for (const file of await sourceFiles(path.join(typescriptRoot, "src"))) {
+  const source = await readFile(file, "utf8");
+  const relative = path.relative(root, file);
+  assert.doesNotMatch(source, /from\s+["']node:(?:child_process|https?|net|vm)["']/, `${relative}: process, network, and code execution modules are forbidden`);
+  assert.doesNotMatch(source, /\b(?:fetch\s*\(|new WebSocket|axios|XMLHttpRequest)|https?:\/\//, `${relative}: network access is forbidden`);
+}
+const typescriptMcp = await readFile(path.join(typescriptRoot, "src", "mcp.ts"), "utf8");
+assert.match(typescriptMcp, new RegExp(`version: "${typescriptManifest.version.replaceAll(".", "\\.")}"`), "typescript-xray: MCP version");
+assert.match(typescriptMcp, /TSX_BOUNDARY/, "typescript-xray: workspace boundary");
+
 const lifecycleSource = await readFile(path.join(root, "packages", "xray-core", "src", "lifecycle.ts"), "utf8");
 const slidePatchSource = await readFile(path.join(root, "packages", "slidex-ray", "src", "patch.ts"), "utf8");
 assert.match(lifecycleSource, /runPatchLifecycle/, "shared patch lifecycle export");
@@ -143,7 +159,7 @@ assert.ok(existsSync(path.join(packRoot, "test", "package-content.mjs")), "Pack 
 
 console.log(JSON.stringify({
   status: "passed",
-  products: [...products.map(({ directory }) => ({ directory, version: productVersions.get(directory) })), { directory: "ui-xray", version: uiManifest.version }, { directory: "a11y-xray", version: a11yManifest.version }],
+  products: [...products.map(({ directory }) => ({ directory, version: productVersions.get(directory) })), { directory: "ui-xray", version: uiManifest.version }, { directory: "a11y-xray", version: a11yManifest.version }, { directory: "typescript-xray", version: typescriptManifest.version }],
   packVersion: pack.version,
   packMembers: pack.extensionPack
 }, null, 2));
