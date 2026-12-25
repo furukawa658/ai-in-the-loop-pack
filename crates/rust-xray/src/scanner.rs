@@ -554,7 +554,7 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
             self.fn_returns_result,
         );
         self.in_test |= Self::cfg_test(&node.attrs);
-        self.in_async |= node.sig.asyncness.is_some();
+        self.in_async = node.sig.asyncness.is_some();
         self.in_extern |= node.sig.abi.is_some()
             || node.attrs.iter().any(|attribute| {
                 attribute.path().is_ident("no_mangle") || attribute.path().is_ident("wasm_bindgen")
@@ -624,7 +624,7 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
 
     fn visit_expr_closure(&mut self, node: &'ast ExprClosure) {
         let previous = (self.in_async, self.fn_returns_result);
-        self.in_async |= node.asyncness.is_some();
+        self.in_async = node.asyncness.is_some();
         self.fn_returns_result = Self::result_return(&node.output);
         visit::visit_expr_closure(self, node);
         (self.in_async, self.fn_returns_result) = previous;

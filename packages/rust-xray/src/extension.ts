@@ -139,7 +139,8 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand("rustXray.copyMcpConfig", async () => {
       const mcpPath = context.asAbsolutePath(path.join("dist", "mcp.cjs"));
-      await vscode.env.clipboard.writeText(JSON.stringify({ servers: { "rust-xray": { type: "stdio", command: process.execPath, args: [mcpPath] } } }, null, 2));
+      const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? "";
+      await vscode.env.clipboard.writeText(JSON.stringify({ servers: { "rust-xray": { type: "stdio", command: process.execPath, args: [mcpPath], env: { ELECTRON_RUN_AS_NODE: "1", RUST_XRAY_EXTENSION_ROOT: context.extensionPath, RUST_XRAY_WORKSPACE_ROOT: root } } } }, null, 2));
     }),
     vscode.commands.registerCommand("rustXray.saveAiReport", async () => {
       const report = latest();
