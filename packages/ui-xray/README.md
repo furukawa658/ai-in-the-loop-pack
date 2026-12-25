@@ -4,11 +4,11 @@
 
 ![UI-X-RAY feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/ui-xray/media/readme/ui-xray-demo.gif)
 
-UI-X-RAY exposes Windows and browser UI structure for deterministic agent inspection.
+Let AI agents read, operate, verify, and compare Windows applications without relying on screenshots.
 
 # UI-X-RAY
 
-UI-X-RAY gives AI agents deterministic access to Windows applications and CDP-enabled browser pages. It extracts interactive accessibility elements, keeps stable IDs, performs click/focus/type actions, and returns a compact UI state diff instead of another full screenshot.
+UI-X-RAY is a Windows desktop and browser UI MCP server for AI agents. It lists explicit targets, exposes stable accessibility IDs, performs guarded actions, waits for UI state, saves snapshots, compares current and legacy screens, and returns compact state diffs.
 
 - Windows mode uses UI Automation, selective WinRT OCR, and Set-of-Mark rendering.
 - Browser mode connects directly to Chrome, Edge, Electron, or WebView2 through Chrome DevTools Protocol.
@@ -17,16 +17,22 @@ UI-X-RAY gives AI agents deterministic access to Windows applications and CDP-en
 
 ## Quick Start
 
-1. Install `ShunsukeF.ui-xray` or the AI-IN-THE-LOOP PACK.
-2. For a Windows application, run **UI-X-RAY: Scan Windows Window** and choose a visible window title.
-3. For a browser, start it with `--remote-debugging-port=9222`, then run **UI-X-RAY: Scan Browser via CDP**.
-4. Review the compact UI AST, rules, and optional Set-of-Mark image in the result viewer.
-5. In Copilot Chat, reference `#ui_scan` and `#ui_act` for scan-action-diff loops.
+1. Install `ShunsukeF.ui-xray` from VS Code Marketplace, or run the MCP server with `npx ui-xray`.
+2. Call `ui_windows` and choose the explicit window or CDP page target.
+3. Call `ui_scan` with `windowTitle`, `urlSubstr`, or filters such as `roleContains`, `nameContains`, and `waitForName`.
+4. Call `ui_act` with an ID to click, replace text, send a key, select an option, or scroll.
+5. Save `ui_snapshot`, compare snapshots with `ui_compare`, and export reproducible actions with `ui_history`.
+
+For browser mode, start Chrome, Edge, Electron, or WebView2 with `--remote-debugging-port=9222`.
 
 ## MCP Tools
 
-- `ui_scan`: returns IDs, roles, accessible names, values, bounds, enabled/focused state, source, and UI-001/UI-002 diagnostics.
-- `ui_act`: performs `click`, `double_click`, `type`, or `focus` on an ID and returns only added, modified, and removed UI state.
+- `ui_windows`: lists visible Windows applications and local CDP pages.
+- `ui_scan`: returns stable IDs, roles, names, values, bounds, state, diagnostics, and an optional Set-of-Mark PNG.
+- `ui_act`: performs `click`, `double_click`, replacement `type`, `focus`, `key`, `select`, or `scroll`, then returns a state diff.
+- `ui_snapshot`: saves the latest scan as JSON or Markdown.
+- `ui_compare`: reports added, removed, and modified elements between saved JSON snapshots.
+- `ui_history`: returns or saves the session's action history.
 
 Example scan input:
 
@@ -74,6 +80,14 @@ The extension also registers a local stdio MCP server and Copilot Chat tools nam
 - UIA operation with Set-of-Mark rendering and coordinate fallback is Windows-only.
 - OCR is used only for empty custom/canvas-like regions. It can omit clipped, protected, or low-contrast text.
 - Set-of-Mark and accessibility data complement, but do not replace, human accessibility review.
+
+## Current-to-Next Screen Comparison
+
+Use `ui_snapshot` against a current WinForms, WPF, VB.NET, or Access screen and a next-generation Web screen. `ui_compare` reports missing, added, and changed items without moving the UI through a general-purpose screenshot model.
+
+## Feedback
+
+Rate the extension on [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray&ssr=false#review-details), or open an [issue with a reproducible UI target](https://github.com/furukawa658/ai-in-the-loop-pack/issues/new).
 
 ## Part of AI-IN-THE-LOOP PACK
 

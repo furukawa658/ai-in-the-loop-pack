@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { compareUiSnapshots, formatUiSnapshotMarkdown } from "../src/artifacts.js";
 import { formatUiDiff } from "../src/diff.js";
 import { computeFingerprint } from "../src/fingerprint.js";
 import { validateUiScan } from "../src/rules.js";
@@ -30,6 +31,31 @@ test("UI rules detect error text and missing accessible labels", () => {
   const input = scan();
   input.elements.push({ id: 4, fp: "unlabelled", role: "Button", name: "", rect: { x: 400, y: 20, w: 24, h: 24 }, enabled: true, focused: false, source: "cdp" });
   assert.deepEqual(validateUiScan(input).map((item) => item.ruleId), ["UI-001", "UI-002"]);
+});
+
+test("UI-001 ignores successful zero-error status text", () => {
+  const input = scan();
+  input.elements = [
+    { id: 1, fp: "no-errors", role: "Text", name: "No errors found", rect: { x: 100, y: 100, w: 120, h: 20 }, enabled: true, focused: false, source: "cdp" },
+    { id: 2, fp: "zero", role: "Text", name: "Error count: 0", rect: { x: 100, y: 130, w: 120, h: 20 }, enabled: true, focused: false, source: "cdp" }
+  ];
+  assert.deepEqual(validateUiScan(input), []);
+});
+
+test("snapshot artifacts compare element-level UI changes", () => {
+  const previous = scan();
+  const current = structuredClone(previous);
+  current.elements[0]!.value = "Sample";
+  current.elements[1]!.id = 4;
+  current.elements[1]!.name = "Submit";
+  current.elements[1]!.fp = computeFingerprint("Button", "Submit", current.elements[1]!.rect);
+  current.elements.push({ id: 5, fp: "new", role: "Text", name: "Saved", rect: { x: 100, y: 260, w: 80, h: 20 }, enabled: true, focused: false, source: "cdp" });
+  const comparison = compareUiSnapshots(previous, current);
+  assert.equal(comparison.modified.length, 1);
+  assert.equal(comparison.added.length, 2);
+  assert.equal(comparison.removed.length, 1);
+  assert.match(formatUiSnapshotMarkdown(current), /Sample/);
+  assert.match(formatUiSnapshotMarkdown(current), /\| 5 \| Text \| Saved \|/);
 });
 
 test("formatUiDiff reports only state changes", () => {

@@ -12,8 +12,11 @@ jobs:
   publish:
     runs-on: windows-latest
     timeout-minutes: 30
+    outputs:
+      npm-published: ${{ steps.publish-npm.outputs.published }}
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -44,7 +47,7 @@ jobs:
         shell: bash
         run: |
           if gh release view "$RELEASE_VERSION" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_VERSION" packages/ui-xray/*.vsix --clobber
+            echo "GitHub Release $RELEASE_VERSION already exists; keeping its immutable asset"
           else
             gh release create "$RELEASE_VERSION" packages/ui-xray/*.vsix --title "UI-X-RAY v${RELEASE_VERSION#ui-v}" --generate-notes --target "$GITHUB_SHA"
           fi
@@ -54,4 +57,70 @@ jobs:
         shell: bash
         run: |
           VSIX_FILE=$(find packages/ui-xray -maxdepth 1 -name '*.vsix' -print -quit)
-          npx @vscode/vsce publish --packagePath "$VSIX_FILE"
+          npx @vscode/vsce publish --packagePath "$VSIX_FILE" --skip-duplicate
+      - name: Publish UI-X-RAY to Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        shell: bash
+        run: |
+          if [ -z "$OVSX_PAT" ]; then
+            echo "OVSX_PAT is not configured; skipping Open VSX publication"
+            exit 0
+          fi
+          VSIX_FILE=$(find packages/ui-xray -maxdepth 1 -name '*.vsix' -print -quit)
+          npx ovsx publish "$VSIX_FILE" --pat "$OVSX_PAT" --skip-duplicate
+      - name: Publish UI-X-RAY MCP package to npm
+        id: publish-npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p 'require("./packages/ui-xray/package.json").version')
+          if npm view "ui-xray@$VERSION" version >/dev/null 2>&1; then
+            echo "npm ui-xray@$VERSION already exists; skipping"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "NPM_TOKEN is not configured; skipping npm publication"
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          npm publish --workspace ui-xray --access public --provenance
+          npm view "ui-xray@$VERSION" version | grep -Fx "$VERSION"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+  publish-mcp-registry:
+    needs: publish
+    if: needs.publish.outputs.npm-published == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.41
+    steps:
+      - uses: actions/checkout@v4
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6
+      - name: Download and verify mcp-publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+      - name: Publish UI-X-RAY metadata to MCP Registry
+        shell: bash
+        working-directory: packages/ui-xray
+        run: |
+          ./../../mcp-publisher login github-oidc
+          ./../../mcp-publisher publish --skip-existing

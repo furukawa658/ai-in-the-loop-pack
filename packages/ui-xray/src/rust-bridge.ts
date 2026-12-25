@@ -72,7 +72,7 @@ export class RustUiaBridge {
     });
   }
 
-  async callTool(name: "ui_scan" | "ui_act", argumentsValue: Record<string, unknown>): Promise<string> {
+  async callTool(name: "ui_scan" | "ui_act" | "ui_windows", argumentsValue: Record<string, unknown>): Promise<string> {
     await this.ensureStarted();
     return this.request("tools/call", { name, arguments: argumentsValue });
   }

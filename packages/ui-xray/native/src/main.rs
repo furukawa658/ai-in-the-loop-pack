@@ -8,10 +8,11 @@ use std::time::{Duration, Instant};
 use ui_xray::act::{execute_action, ActionKind};
 use ui_xray::capture::capture_window;
 use ui_xray::diff::ScanDiff;
-use ui_xray::model::ScanResult;
+use ui_xray::model::{ScanResult, UiIdRegistry};
 use ui_xray::ocr::scan_regions;
 use ui_xray::som::render_set_of_mark;
-use ui_xray::uia::UiaScanner;
+use ui_xray::uia::{list_windows, UiaScanner};
+use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Accessibility::IUIAutomationElement;
 
 #[derive(Parser)]
@@ -50,12 +51,14 @@ struct SessionState {
     last_scan: Option<ScanResult>,
     handles: HashMap<usize, IUIAutomationElement>,
     options: ScanOptions,
+    ids: UiIdRegistry,
+    hwnd: HWND,
 }
 
 fn main() -> Result<()> {
     match Cli::parse().command {
         Commands::Scan { json, window, process, som_out, ocr_fallback } => {
-            let (scan, _) = run_scan(ScanOptions {
+            let (scan, _, _) = run_scan(ScanOptions {
                 window_title: window,
                 process_name: process,
                 som_out,
@@ -72,7 +75,7 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-fn run_scan(options: ScanOptions) -> Result<(ScanResult, HashMap<usize, IUIAutomationElement>)> {
+fn run_scan(options: ScanOptions) -> Result<(ScanResult, HashMap<usize, IUIAutomationElement>, HWND)> {
     let started = Instant::now();
     let scanner = UiaScanner::new()?;
     let mut window = scanner.scan(options.window_title.as_deref(), options.process_name.as_deref())?;
@@ -99,13 +102,14 @@ fn run_scan(options: ScanOptions) -> Result<(ScanResult, HashMap<usize, IUIAutom
         elapsed_ms: started.elapsed().as_millis(),
         elements: window.elements,
     };
-    Ok((result, window.handles))
+    let hwnd = window.hwnd;
+    Ok((result, window.handles, hwnd))
 }
 
 fn run_mcp_stdio() -> Result<()> {
     let stdin = io::stdin();
     let mut stdout = io::stdout();
-    let mut state = SessionState { last_scan: None, handles: HashMap::new(), options: ScanOptions::default() };
+    let mut state = SessionState { last_scan: None, handles: HashMap::new(), options: ScanOptions::default(), ids: UiIdRegistry::default(), hwnd: HWND::default() };
     for line in stdin.lock().lines() {
         let request: serde_json::Value = match serde_json::from_str(&line?) {
             Ok(request) => request,
@@ -138,6 +142,7 @@ fn run_mcp_stdio() -> Result<()> {
                 let result = match tool {
                     "ui_scan" => handle_scan(&mut state, &arguments),
                     "ui_act" => handle_act(&mut state, &arguments),
+                    "ui_windows" => serde_json::to_string(&list_windows()?).map_err(Into::into),
                     _ => Err(anyhow::anyhow!("Unknown tool: {tool}")),
                 };
                 match result {
@@ -165,6 +170,11 @@ fn run_mcp_stdio() -> Result<()> {
     Ok(())
 }
 
+fn stabilize_scan_ids(scan: &mut ScanResult, handles: HashMap<usize, IUIAutomationElement>, ids: &mut UiIdRegistry) -> HashMap<usize, IUIAutomationElement> {
+    let remapped_ids = ids.reconcile(&mut scan.elements);
+    handles.into_iter().filter_map(|(old_id, handle)| remapped_ids.get(&old_id).map(|id| (*id, handle))).collect()
+}
+
 fn handle_scan(state: &mut SessionState, arguments: &serde_json::Value) -> Result<String> {
     let options = ScanOptions {
         window_title: arguments.get("window_title").and_then(|value| value.as_str()).map(str::to_string),
@@ -173,7 +183,9 @@ fn handle_scan(state: &mut SessionState, arguments: &serde_json::Value) -> Resul
         ocr_fallback: arguments.get("ocr_fallback").and_then(|value| value.as_bool()).unwrap_or(true),
     };
     let return_json = arguments.get("return_json").and_then(|value| value.as_bool()).unwrap_or(false);
-    let (scan, handles) = run_scan(options.clone())?;
+    let (mut scan, handles, hwnd) = run_scan(options.clone())?;
+    state.ids = UiIdRegistry::default();
+    let handles = stabilize_scan_ids(&mut scan, handles, &mut state.ids);
     let text = if return_json {
         serde_json::to_string(&scan)?
     } else {
@@ -182,6 +194,7 @@ fn handle_scan(state: &mut SessionState, arguments: &serde_json::Value) -> Resul
     state.last_scan = Some(scan);
     state.handles = handles;
     state.options = options;
+    state.hwnd = hwnd;
     Ok(text)
 }
 
@@ -195,16 +208,21 @@ fn handle_act(state: &mut SessionState, arguments: &serde_json::Value) -> Result
         "double_click" => ActionKind::DoubleClick,
         "focus" => ActionKind::Focus,
         "type" => ActionKind::Type(arguments["text"].as_str().context("Missing text for type action")?.to_string()),
+        "key" => ActionKind::Key(arguments["text"].as_str().context("Missing key for key action")?.to_string()),
+        "select" => ActionKind::Select(arguments["text"].as_str().context("Missing value for select action")?.to_string()),
+        "scroll" => ActionKind::Scroll(arguments["text"].as_str().unwrap_or("down:240").to_string()),
         other => anyhow::bail!("Unsupported action: {other}"),
     };
     let handle = state.handles.get(&id);
-    let report = execute_action(target, handle, &previous.window_rect, action)?;
+    let report = execute_action(target, handle, &previous.window_rect, state.hwnd, action)?;
     let wait_ms = arguments.get("wait_ms").and_then(|value| value.as_u64()).unwrap_or(120);
     thread::sleep(Duration::from_millis(wait_ms));
-    let (current, handles) = run_scan(state.options.clone())?;
+    let (mut current, handles, hwnd) = run_scan(state.options.clone())?;
+    let handles = stabilize_scan_ids(&mut current, handles, &mut state.ids);
     let patch = ScanDiff::compute(previous, &current).to_compact_patch(&current);
     state.last_scan = Some(current);
     state.handles = handles;
+    state.hwnd = hwnd;
     Ok(format!("# Executed: {} via {}\n{}", report.target, report.method, patch))
 }
 
@@ -231,11 +249,16 @@ fn tool_definitions() -> serde_json::Value {
                 "required": ["id", "action"],
                 "properties": {
                     "id": { "type": "integer" },
-                    "action": { "type": "string", "enum": ["click", "double_click", "type", "focus"] },
+                    "action": { "type": "string", "enum": ["click", "double_click", "type", "focus", "key", "select", "scroll"] },
                     "text": { "type": "string" },
                     "wait_ms": { "type": "integer", "default": 120 }
                 }
             }
+        },
+        {
+            "name": "ui_windows",
+            "description": "List visible Windows UIA targets with title, process, bounds, and foreground state.",
+            "inputSchema": { "type": "object", "properties": {} }
         }
     ])
 }

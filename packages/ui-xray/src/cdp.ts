@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
+import { writeFile } from "node:fs/promises";
 import { computeFingerprint } from "./fingerprint.js";
 import type { UiAction, UiElementDto, UiRect, UiScanDto } from "./types.js";
 
-interface CdpTarget {
+export interface CdpTarget {
   id: string;
   title: string;
   url: string;
@@ -41,8 +42,48 @@ interface CdpResponse {
 export interface CdpScanOutput {
   endpoint: string;
   wsUrl: string;
+  targetKey: string;
   backendNodeMap: Map<number, number>;
   dto: UiScanDto;
+  somPath?: string;
+}
+
+export interface CdpIdentityState {
+  idsByKey: Map<string, number>;
+  idsByBackendNode: Map<number, number>;
+  nextId: number;
+}
+
+export function reconcileCdpIds(output: CdpScanOutput, state: CdpIdentityState): void {
+  const remappedBackendNodes = new Map<number, number>();
+  const occurrences = new Map<string, number>();
+  const currentKeys = new Set<string>();
+  const currentBackendNodes = new Set<number>();
+  for (const element of output.dto.elements) {
+    const occurrence = occurrences.get(element.fp) ?? 0;
+    occurrences.set(element.fp, occurrence + 1);
+    const key = `${element.fp}:${occurrence}`;
+    const backendNodeId = output.backendNodeMap.get(element.id);
+    const previousId = backendNodeId === undefined
+      ? state.idsByKey.get(key)
+      : state.idsByBackendNode.get(backendNodeId);
+    const id = previousId ?? state.nextId++;
+    state.idsByKey.set(key, id);
+    currentKeys.add(key);
+    if (backendNodeId !== undefined) {
+      state.idsByBackendNode.set(backendNodeId, id);
+      currentBackendNodes.add(backendNodeId);
+      remappedBackendNodes.set(id, backendNodeId);
+    }
+    element.id = id;
+  }
+  for (const key of state.idsByKey.keys()) {
+    if (!currentKeys.has(key)) state.idsByKey.delete(key);
+  }
+  for (const backendNodeId of state.idsByBackendNode.keys()) {
+    if (!currentBackendNodes.has(backendNodeId)) state.idsByBackendNode.delete(backendNodeId);
+  }
+  output.backendNodeMap = remappedBackendNodes;
 }
 
 export interface CdpClient {
@@ -190,6 +231,7 @@ export function buildCdpScan(target: CdpTarget, axTree: { nodes?: AxNode[] }, sn
   return {
     endpoint: "",
     wsUrl: target.webSocketDebuggerUrl ?? "",
+    targetKey: stableTargetKey(target),
     backendNodeMap,
     dto: {
       window_title: target.title || new URL(target.url).hostname,
@@ -200,11 +242,16 @@ export function buildCdpScan(target: CdpTarget, axTree: { nodes?: AxNode[] }, sn
   };
 }
 
-export async function scanViaCdp(options: { endpoint?: string; urlSubstr?: string; titleSubstr?: string } = {}): Promise<CdpScanOutput> {
-  const endpoint = (options.endpoint ?? "http://127.0.0.1:9222").replace(/\/$/u, "");
-  const response = await fetch(`${endpoint}/json/list`);
+export async function listCdpTargets(endpoint = "http://127.0.0.1:9222"): Promise<CdpTarget[]> {
+  const normalized = endpoint.replace(/\/$/u, "");
+  const response = await fetch(`${normalized}/json/list`);
   if (!response.ok) throw new Error(`CDP target list failed with HTTP ${response.status}`);
-  const targets = await response.json() as CdpTarget[];
+  return (await response.json() as CdpTarget[]).filter((candidate) => candidate.type === "page");
+}
+
+export async function scanViaCdp(options: { endpoint?: string; urlSubstr?: string; titleSubstr?: string; somPath?: string } = {}): Promise<CdpScanOutput> {
+  const endpoint = (options.endpoint ?? "http://127.0.0.1:9222").replace(/\/$/u, "");
+  const targets = await listCdpTargets(endpoint);
   const target = targets.find((candidate) =>
     candidate.type === "page" &&
     Boolean(candidate.webSocketDebuggerUrl) &&
@@ -222,6 +269,20 @@ export async function scanViaCdp(options: { endpoint?: string; urlSubstr?: strin
     ]);
     const output = buildCdpScan(target, axTree, snapshot, Math.round(performance.now() - started));
     output.endpoint = endpoint;
+    if (options.somPath) {
+      const markerRootId = `ui-xray-som-${Date.now()}`;
+      const markers = output.dto.elements.map((element) => ({ id: element.id, rect: element.rect }));
+      await client.send("Runtime.evaluate", {
+        expression: `(() => { const root = document.createElement('div'); root.id = ${JSON.stringify(markerRootId)}; root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647'; ${JSON.stringify(markers)}.forEach((item) => { const marker = document.createElement('span'); marker.textContent = String(item.id); marker.style.cssText = 'position:absolute;box-sizing:border-box;min-width:20px;height:20px;padding:1px 4px;border:2px solid #fff;border-radius:3px;background:#b31c68;color:#fff;font:700 12px/14px sans-serif;text-align:center;box-shadow:0 0 0 1px #6f123f'; marker.style.left = item.rect.x + 'px'; marker.style.top = item.rect.y + 'px'; root.append(marker); }); document.documentElement.append(root); })()`
+      });
+      try {
+        const image = await client.send<{ data: string }>("Page.captureScreenshot", { format: "png", captureBeyondViewport: false, fromSurface: true });
+        await writeFile(options.somPath, Buffer.from(image.data, "base64"));
+        output.somPath = options.somPath;
+      } finally {
+        await client.send("Runtime.evaluate", { expression: `document.getElementById(${JSON.stringify(markerRootId)})?.remove()` });
+      }
+    }
     return output;
   } finally {
     client.close();
@@ -239,21 +300,74 @@ export async function actViaCdp(
   if (backendNodeId === undefined) throw new Error(`Element [${element.id}] has no CDP backend node`);
   const client = await clientFactory(wsUrl);
   try {
-    if (action === "click" || action === "double_click" || action === "type" || action === "focus") {
+    if (action === "click" || action === "double_click" || action === "type" || action === "focus" || action === "key" || action === "select") {
       await client.send("DOM.scrollIntoViewIfNeeded", { backendNodeId });
       await client.send("DOM.focus", { backendNodeId });
     }
     if (action === "click" || action === "double_click") {
       const click = action === "double_click" ? 2 : 1;
-      const x = element.rect.x + element.rect.w / 2;
-      const y = element.rect.y + element.rect.h / 2;
+      const result = await client.send<{ quads?: number[][] }>("DOM.getContentQuads", { backendNodeId });
+      const quad = result.quads?.find((candidate) => candidate.length >= 8);
+      if (!quad) throw new Error(`Element [${element.id}] has no visible content quad after scrolling`);
+      const x = (quad[0]! + quad[2]! + quad[4]! + quad[6]!) / 4;
+      const y = (quad[1]! + quad[3]! + quad[5]! + quad[7]!) / 4;
       await client.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: click, buttons: 1 });
       await client.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: click, buttons: 0 });
       return `cdp:Input.dispatchMouseEvent(${click})`;
     }
     if (action === "type") {
+      const resolved = await client.send<{ object?: { objectId?: string } }>("DOM.resolveNode", { backendNodeId });
+      const objectId = resolved.object?.objectId;
+      if (!objectId) throw new Error(`Element [${element.id}] could not be resolved for text replacement`);
+      await client.send("Runtime.callFunctionOn", {
+        objectId,
+        functionDeclaration: "function() { if (typeof this.select === 'function') { this.select(); } else { const selection = window.getSelection(); const range = document.createRange(); range.selectNodeContents(this); selection?.removeAllRanges(); selection?.addRange(range); } }"
+      });
       await client.send("Input.insertText", { text: text ?? "" });
-      return "cdp:Input.insertText";
+      return "cdp:Input.insertText(replace)";
+    }
+    if (action === "key") {
+      const keys = (text ?? "").split("+").map((key) => key.trim()).filter(Boolean);
+      if (keys.length === 0) throw new Error("key action requires text such as Enter or Control+A");
+      const modifierKeys = new Set(["Alt", "Control", "Meta", "Shift"]);
+      const modifiers = keys.reduce((value, key) => value | (key === "Alt" ? 1 : key === "Control" ? 2 : key === "Meta" ? 4 : key === "Shift" ? 8 : 0), 0);
+      for (const key of keys.filter((key) => modifierKeys.has(key))) {
+        await client.send("Input.dispatchKeyEvent", { type: "keyDown", key, code: `${key}Left`, modifiers });
+      }
+      const key = keys.filter((key) => !modifierKeys.has(key)).join("+");
+      await client.send("Input.dispatchKeyEvent", { type: "keyDown", key, code: key.length === 1 ? `Key${key.toUpperCase()}` : key, modifiers });
+      await client.send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key.length === 1 ? `Key${key.toUpperCase()}` : key, modifiers });
+      for (const modifier of keys.filter((key) => modifierKeys.has(key)).reverse()) {
+        await client.send("Input.dispatchKeyEvent", { type: "keyUp", key: modifier, code: `${modifier}Left`, modifiers: 0 });
+      }
+      return "cdp:Input.dispatchKeyEvent";
+    }
+    if (action === "select") {
+      const valueToSelect = text ?? "";
+      const resolved = await client.send<{ object?: { objectId?: string } }>("DOM.resolveNode", { backendNodeId });
+      const objectId = resolved.object?.objectId;
+      if (!objectId) throw new Error(`Element [${element.id}] could not be resolved for selection`);
+      await client.send("Runtime.callFunctionOn", {
+        objectId,
+        functionDeclaration: "function(valueToSelect) { const targetValue = String(valueToSelect); if (this.options) { const option = Array.from(this.options).find((item) => item.value === targetValue || item.text === targetValue); if (!option) throw new Error(`Option not found: ${targetValue}`); this.value = option.value; } else { this.value = targetValue; } this.dispatchEvent(new Event('input', { bubbles: true })); this.dispatchEvent(new Event('change', { bubbles: true })); return this.value; }",
+        arguments: [{ value: valueToSelect }],
+        awaitPromise: true
+      });
+      return "cdp:Runtime.callFunctionOn(select)";
+    }
+    if (action === "scroll") {
+      const [direction = "down", amountText = "240"] = (text ?? "down:240").split(":");
+      const amount = Math.abs(Number(amountText));
+      if (!Number.isFinite(amount)) throw new Error(`Invalid scroll amount: ${amountText}`);
+      const deltaX = direction === "left" ? -amount : direction === "right" ? amount : 0;
+      const deltaY = direction === "up" ? -amount : direction === "down" ? amount : 0;
+      if (deltaX === 0 && deltaY === 0) throw new Error(`Unsupported scroll direction: ${direction}`);
+      const result = await client.send<{ quads?: number[][] } | undefined>("DOM.getContentQuads", { backendNodeId });
+      const quad = result?.quads?.find((candidate) => candidate.length >= 8);
+      const x = quad ? (quad[0]! + quad[2]! + quad[4]! + quad[6]!) / 4 : element.rect.x + element.rect.w / 2;
+      const y = quad ? (quad[1]! + quad[3]! + quad[5]! + quad[7]!) / 4 : element.rect.y + element.rect.h / 2;
+      await client.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX, deltaY });
+      return "cdp:Input.dispatchMouseEvent(scroll)";
     }
     return "cdp:DOM.focus";
   } finally {

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.furukawa658/ui-xray",
+  "description": "Read, operate, verify, and compare Windows and browser UI with deterministic MCP tools.",
+  "repository": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack",
+    "source": "github"
+  },
+  "version": "0.3.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "ui-xray",
+      "version": "0.3.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

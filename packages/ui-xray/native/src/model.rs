@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rect {
@@ -66,6 +67,38 @@ impl UiElement {
             value_text,
             flag_text
         )
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct UiIdRegistry {
+    ids_by_key: HashMap<String, usize>,
+    next_id: usize,
+}
+
+impl UiIdRegistry {
+    pub fn reconcile(&mut self, elements: &mut [UiElement]) -> HashMap<usize, usize> {
+        let mut occurrences = HashMap::new();
+        let mut current_keys = HashSet::new();
+        let mut remapped_ids = HashMap::new();
+        for element in elements {
+            let occurrence = occurrences.entry(element.fp.clone()).or_insert(0usize);
+            let key = format!("{}:{occurrence}", element.fp);
+            *occurrence += 1;
+            current_keys.insert(key.clone());
+            let id = if let Some(id) = self.ids_by_key.get(&key) {
+                *id
+            } else {
+                let id = (self.next_id + 1).max(1);
+                self.next_id = id;
+                self.ids_by_key.insert(key, id);
+                id
+            };
+            remapped_ids.insert(element.id, id);
+            element.id = id;
+        }
+        self.ids_by_key.retain(|key, _| current_keys.contains(key));
+        remapped_ids
     }
 }
 
