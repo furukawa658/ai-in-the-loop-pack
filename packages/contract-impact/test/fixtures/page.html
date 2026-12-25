@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ja">
+<head><title>利用者登録</title></head>
+<body>
+  <form>
+    <input type="text" name="email">
+    <label for="nickname">ニックネーム</label>
+    <input id="nickname" name="nickname" type="text" aria-describedby="nickname-error">
+    <span id="nickname-error"></span>
+    <label for="age">年齢 *</label>
+    <input id="age" name="age" type="number" required disabled>
+    <div hidden><input name="legacyCode" type="text" aria-label="旧コード"></div>
+  </form>
+</body>
+</html>

@@ -120,6 +120,7 @@ packages/
   a11y-xray/       # HTML and browser accessibility scan/repair/diff
   mock-xray/       # deterministic fixtures and test-data chaos
   chaos-forge/     # deterministic HTTP/TCP/state fault injection
+  contract-impact/ # OpenAPI change tracing through Zod, TypeScript, forms, and A11Y (not published)
   extension-pack/  # Marketplace bundle for all twenty-one extensions
 ```
 
