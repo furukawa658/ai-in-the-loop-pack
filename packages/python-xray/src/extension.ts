@@ -131,7 +131,8 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand("pythonXray.copyMcpConfig", async () => {
       const server = context.asAbsolutePath(path.join("dist", "mcp.cjs"));
-      await vscode.env.clipboard.writeText(JSON.stringify({ servers: { "python-xray": { type: "stdio", command: process.execPath, args: [server] } } }, null, 2));
+      const root = workspaceRoot() ?? "";
+      await vscode.env.clipboard.writeText(JSON.stringify({ servers: { "python-xray": { type: "stdio", command: process.execPath, args: [server], env: { ELECTRON_RUN_AS_NODE: "1", PYTHON_XRAY_WORKSPACE_ROOT: root } } } }, null, 2));
     })
   );
 
@@ -152,7 +153,7 @@ export function activate(context: vscode.ExtensionContext): void {
           const end = patch.arguments.end;
           const replacement = patch.arguments.replacement;
           if (typeof start !== "number" || typeof end !== "number" || typeof replacement !== "string") continue;
-          const source = readFileSync(file, "utf8");
+          const source = file === document.uri.fsPath ? document.getText() : readFileSync(file, "utf8");
           edit.replace(vscode.Uri.file(file), new vscode.Range(positionAt(source, start), positionAt(source, end)), replacement);
         }
         action.edit = edit;

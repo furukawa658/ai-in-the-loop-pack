@@ -13,14 +13,19 @@ export interface PythonSymbol {
 export interface PythonImport {
   module: string;
   names: string[];
+  bindings: string[];
   line: number;
   isFunctionScoped: boolean;
+  kind: "import" | "from";
 }
 
 export interface PythonCall {
   name: string;
   line: number;
   caller: string;
+  start: number;
+  end: number;
+  isAsyncContext: boolean;
 }
 
 export interface PythonModuleInfo {
@@ -33,6 +38,7 @@ export interface PythonModuleInfo {
   calls: PythonCall[];
   frameworks: string[];
   parseErrors: string[];
+  asyncioImportOffset: number;
 }
 
 export interface PythonTextEdit {

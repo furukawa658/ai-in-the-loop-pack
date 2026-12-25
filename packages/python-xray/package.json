@@ -2,7 +2,7 @@
   "name": "python-xray",
   "displayName": "PYTHON-X-RAY",
   "description": "Deterministic Python coding context, impact analysis, and self-healing verification gate for AI agents.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -70,10 +70,8 @@
         "command": "pythonXray.healWorkspace",
         "title": "PYTHON-X-RAY: Apply Safe Repairs to Workspace"
       },
-      {        "command": "pythonXray.healWorkspace",
-        "title": "PYTHON-X-RAY: Apply Safe Repairs to Workspace"
-      },
-      {        "command": "pythonXray.copyAiReport",
+      {
+        "command": "pythonXray.copyAiReport",
         "title": "PYTHON-X-RAY: Copy AI Report"
       },
       {

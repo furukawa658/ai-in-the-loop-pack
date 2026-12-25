@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -121,6 +122,44 @@ test("heals safe chained fixes, preserves blockers, and is idempotent", async (t
   const second = await healPython(target, { maxRounds: 3 });
   assert.equal(second.totalApplied, 0);
   assert.equal(await readFile(target, "utf8"), healed);
+});
+
+test("repairs only real async calls without invalidating Python source", async (t) => {
+  const root = await fixture(t);
+  const target = path.join(root, "safe_heal.py");
+  const original = [
+    "\ufeff#!/usr/bin/env python3",
+    "# module comment",
+    '"""module docstring"""',
+    "from __future__ import annotations",
+    "import asyncio as aio",
+    "from asyncio import sleep",
+    "import time",
+    "",
+    "async def worker():",
+    '    text = "time.sleep(1)"',
+    "    # time.sleep(2)",
+    "    sync_lambda = lambda: time.sleep(3)",
+    "",
+    "    def nested_sync():",
+    "        time.sleep(4)",
+    "",
+    "    time.sleep(5)",
+    ""
+  ].join("\n");
+  await writeFile(target, original, "utf8");
+
+  const result = await healPython(target, { maxRounds: 1 });
+  const healed = await readFile(target, "utf8");
+  assert.equal(result.rolledBack, false);
+  assert.match(healed, /^\ufeff#!\/usr\/bin\/env python3/);
+  assert.match(healed, /from __future__ import annotations\nimport asyncio\nimport asyncio as aio\nfrom asyncio import sleep\nimport time/);
+  assert.match(healed, /text = "time\.sleep\(1\)"/);
+  assert.match(healed, /# time\.sleep\(2\)/);
+  assert.match(healed, /sync_lambda = lambda: time\.sleep\(3\)/);
+  assert.match(healed, /def nested_sync\(\):\n        time\.sleep\(4\)/);
+  assert.match(healed, /    await asyncio\.sleep\(5\)/);
+  execFileSync("python", ["-c", "import pathlib,sys; compile(pathlib.Path(sys.argv[1]).read_bytes(), sys.argv[1], 'exec')", target]);
 });
 
 test("inserts encoding inside nested open calls without altering the outer call", async (t) => {
