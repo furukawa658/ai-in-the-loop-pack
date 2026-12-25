@@ -1,6 +1,8 @@
 [![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.csharp-xray-analyzer.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.txt)
 
+<!-- mcp-name: io.github.furukawa658/csharp-xray -->
+
 ![CSHARP-X-RAY feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/csharp-xray/media/readme/csharp-xray-analyzer-demo.gif)
 
 CSHARP-X-RAY combines Roslyn semantic analysis, compile-backed repair safety, Git change verification, and SARIF/MCP output for C# delivery workflows.
@@ -105,7 +107,7 @@ Use **Copy MCP Configuration** to obtain a standalone-client configuration. MCP 
 The NuGet MCP tool is also discoverable from MCP Registry metadata:
 
 ```powershell
-dnx CSharpXray.Roslyn@0.2.0 --yes mcp
+dnx CSharpXray.Roslyn@0.2.1 --yes mcp
 ```
 
 ## NuGet and CI
@@ -113,7 +115,7 @@ dnx CSharpXray.Roslyn@0.2.0 --yes mcp
 Use the analyzer in builds and IDEs with:
 
 ```powershell
-dotnet add package CSharpXray.Analyzers --version 0.2.0
+dotnet add package CSharpXray.Analyzers --version 0.2.1
 ```
 
 Use the CLI's SARIF output with GitHub Code Scanning:
