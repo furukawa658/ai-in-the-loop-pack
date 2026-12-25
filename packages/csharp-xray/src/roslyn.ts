@@ -68,7 +68,15 @@ export interface RoslynAnalysisResult {
 
 export function resolvedPathKey(filePath: string): string {
   const resolved = path.resolve(filePath);
-  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+  const canonical = (() => {
+    try {
+      const fs = requireNode("node:fs");
+      return fs.realpathSync.native(resolved);
+    } catch {
+      return resolved;
+    }
+  })();
+  return process.platform === "win32" ? canonical.toLowerCase() : canonical;
 }
 
 function runtimeDirectory(): string {

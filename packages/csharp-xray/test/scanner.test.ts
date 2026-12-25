@@ -43,10 +43,11 @@ const singleFileCases: Array<[string, string, string?]> = [
   ["CS-018", "builder.WebHost.UseKestrel(options => options.ListenAnyIP(5000));"]
 ];
 
-test("Roslyn path identity is stable across Windows casing", () => {
+test("Roslyn path identity is stable across Windows casing and short paths", () => {
   const first = path.resolve("Sample.cs");
   const second = first.replace(/sample\.cs$/i, process.platform === "win32" ? "SAMPLE.CS" : "Sample.cs");
   assert.equal(resolvedPathKey(first), resolvedPathKey(second));
+  assert.equal(resolvedPathKey(os.tmpdir()), resolvedPathKey(path.resolve(os.tmpdir())));
 });
 
 test("Gemini sample's comments and strings do not create false positives", () => {
