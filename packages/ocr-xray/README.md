@@ -1,11 +1,14 @@
-[![Repository](https://img.shields.io/badge/source-GitHub-24292f)](https://github.com/furukawa658/ai-in-the-loop-pack)
+[![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.ocr-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ocr-xray)
+[![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ocr-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ocr-xray)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
+
+![OCR-X-RAY screenshot to Markdown demo](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/ocr-xray/media/ocr-xray-demo.gif)
 
 # OCR-X-RAY
 
-**For AI agents that need deterministic text, table, and bounding-box evidence from screenshots and scanned PDFs.**
+**Turn Japanese screenshots, clipboard images, and scanned PDFs into local, searchable Markdown for people and AI agents.**
 
-OCR-X-RAY converts workspace images and scanned PDF pages through a bundled Windows x64 native OCR pipeline. It returns machine-readable findings, glossary corrections, and searchable Markdown sidecars instead of asking the agent to guess from pixels.
+OCR-X-RAY runs through bundled Windows OCR. It combines Japanese and English recognition when available, removes OCR-created Japanese word spacing, reconstructs tables, grounds technical terms in repository sources, and creates separate redaction copies for detected sensitive text.
 
 - [Japanese README](README.ja.md)
 - [Source and issues](https://github.com/furukawa658/ai-in-the-loop-pack)
@@ -13,14 +16,15 @@ OCR-X-RAY converts workspace images and scanned PDF pages through a bundled Wind
 
 ## Quick Start
 
-1. Install and approve `ShunsukeF.ocr-xray` in VS Code.
-2. Open a trusted workspace on Windows x64 with the required Windows OCR language installed.
-3. Ask an AI agent to call `#ocrx_read` with an image or scanned PDF path.
+1. Install `ShunsukeF.ocr-xray` and open a trusted Windows x64 workspace with Japanese and English OCR languages installed.
+2. Copy a screenshot, then run **OCR-X-RAY: Read Clipboard Image as Markdown**.
+3. Right-click an image or PDF and choose **OCR-X-RAY: Copy OCR as Markdown**, or run **Convert Folder to Markdown** for batch output.
+4. In Copilot Chat, reference `#ocrx_read`, `#ocrx_scan`, `#ocrx_heal`, or `#ocrx_glossary`.
 
 ```text
 #ocrx_read docs/error-screen.png
 #ocrx_read specs/scanned-manual.pdf pages="1-3,5"
-#ocrx_scan evidence/checkout.png expectTexts=["Order Confirmed"]
+#ocrx_scan evidence/checkout.png expectTexts=["受注確定完了"]
 ```
 
 ## Main Workflow
@@ -72,6 +76,9 @@ The extension also contributes a local stdio MCP server so external agents can c
 
 ## Commands and Settings
 
+- `OCR-X-RAY: Read Clipboard Image as Markdown`
+- `OCR-X-RAY: Copy OCR as Markdown`
+- `OCR-X-RAY: Convert Folder to Markdown`
 - `OCR-X-RAY: Scan Active Image or PDF`
 - `OCR-X-RAY: Scan Workspace Visual Assets`
 - `OCR-X-RAY: Rebuild Repository Glossary`
@@ -87,11 +94,11 @@ The extension also contributes a local stdio MCP server so external agents can c
 
 - OCR runs locally through `Windows.Media.Ocr` and `Windows.Data.Pdf`.
 - The extension does not upload image, PDF, OCR, or glossary content.
-- Version 0.1 supports Windows x64 only. The recognized language must be installed in Windows.
+- Version 0.2 supports Windows x64 only. Japanese and English are recognized together when both are installed; another available Windows OCR language is used as fallback.
 - OCR confidence is not exposed by `Windows.Media.Ocr`; `OCR-001` reports deterministic garbled-character heuristics rather than a fabricated confidence score.
 - PII detection is a candidate detector, not a guarantee. Review the generated copy before distribution.
 - PDF healing creates a sidecar. It does not rewrite or redact the original PDF.
-- Clipboard image capture and non-Windows native OCR are not included in version 0.1.
+- Clipboard image capture uses the bundled Windows native binary. Non-Windows native OCR is not included in version 0.2.
 
 ## Standalone CLI
 

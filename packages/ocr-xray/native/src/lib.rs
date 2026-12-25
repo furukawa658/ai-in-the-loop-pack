@@ -1,5 +1,7 @@
 pub mod analysis;
+pub mod clipboard;
 pub mod glossary;
+pub mod image_orientation;
 pub mod matcher;
 pub mod models;
 pub mod ocr_engine;

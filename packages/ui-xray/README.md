@@ -85,6 +85,10 @@ The extension also registers a local stdio MCP server and Copilot Chat tools nam
 
 Use `ui_snapshot` against a current WinForms, WPF, VB.NET, or Access screen and a next-generation Web screen. `ui_compare` reports missing, added, and changed items without moving the UI through a general-purpose screenshot model.
 
+## Read Visual Evidence as Text
+
+When the target is a saved screenshot, clipboard image, or scanned PDF rather than an accessible live UI, use [OCR-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ocr-xray) for local OCR and Markdown output.
+
 ## Feedback
 
 Rate the extension on [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray&ssr=false#review-details), or open an [issue with a reproducible UI target](https://github.com/furukawa658/ai-in-the-loop-pack/issues/new).

@@ -21,9 +21,9 @@ export class OcrXrayRunner {
     return binary;
   }
 
-  private run(args: string[], cwd: string): Promise<string> {
+  private run(args: string[], cwd: string, signal?: AbortSignal): Promise<string> {
     return new Promise((resolve, reject) => {
-      execFile(this.binaryPath(), args, { cwd, maxBuffer: 32 * 1024 * 1024, windowsHide: true }, (error, stdout, stderr) => {
+      execFile(this.binaryPath(), args, { cwd, maxBuffer: 32 * 1024 * 1024, windowsHide: true, signal }, (error, stdout, stderr) => {
         if (error) {
           reject(new Error(stderr.trim() || error.message));
           return;
@@ -33,15 +33,19 @@ export class OcrXrayRunner {
     });
   }
 
-  async scan(target: string, workspaceRoot: string, pages?: string): Promise<NativeScanReport[]> {
+  async scan(target: string, workspaceRoot: string, pages?: string, signal?: AbortSignal): Promise<NativeScanReport[]> {
     const isPdf = path.extname(target).toLowerCase() === ".pdf";
     const args = isPdf
       ? ["scan-pdf", target, "--root", workspaceRoot]
       : ["scan", target, "--root", workspaceRoot];
     if (isPdf && pages?.trim()) args.push("--pages", pages.trim());
-    const output = await this.run(args, workspaceRoot);
+    const output = await this.run(args, workspaceRoot, signal);
     const parsed = JSON.parse(output) as NativeScanReport | NativeScanReport[];
     return Array.isArray(parsed) ? parsed : [parsed];
+  }
+
+  async clipboard(outputPath: string, workspaceRoot: string): Promise<Record<string, unknown>> {
+    return JSON.parse(await this.run(["clipboard", "--output", outputPath], workspaceRoot)) as Record<string, unknown>;
   }
 
   async glossary(workspaceRoot: string): Promise<{ updated_files: number; total_unique_terms: number }> {

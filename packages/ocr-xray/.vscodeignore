@@ -5,6 +5,7 @@ test/**
 dist-ts/**
 native/**
 node_modules/**
+.ocr-xray/**
 tsconfig.json
 build.mjs
 *.vsix

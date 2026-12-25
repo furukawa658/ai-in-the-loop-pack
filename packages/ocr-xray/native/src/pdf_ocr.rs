@@ -1,5 +1,5 @@
 use crate::models::OcrRawResult;
-use crate::ocr_engine::recognize_bitmap;
+use crate::ocr_engine::{preprocessing_scale, recognize_bitmap};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -62,7 +62,10 @@ pub fn run_pdf_ocr(path: &Path, pages: Option<&str>) -> Result<Vec<PdfPageOcrRes
     use windows::Storage::Streams::InMemoryRandomAccessStream;
 
     let absolute = std::fs::canonicalize(path)?;
-    let cleaned = absolute.to_string_lossy().trim_start_matches(r"\\?\").to_string();
+    let cleaned = absolute
+        .to_string_lossy()
+        .trim_start_matches(r"\\?\")
+        .to_string();
     let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(&cleaned))?.get()?;
     let document = PdfDocument::LoadFromFileAsync(&file)?.get()?;
     let total_pages = document.PageCount()?;
@@ -75,18 +78,26 @@ pub fn run_pdf_ocr(path: &Path, pages: Option<&str>) -> Result<Vec<PdfPageOcrRes
     for page_number in selected_pages {
         let page = document.GetPage(page_number - 1)?;
         let size = page.Size()?;
-        let longest_side = size.Width.max(size.Height);
-        let scale = (1800.0 / longest_side).clamp(0.1, 4.0);
+        let scale = preprocessing_scale(size.Width.round() as u32, size.Height.round() as u32);
         let options = PdfPageRenderOptions::new()?;
         options.SetDestinationWidth((size.Width * scale).round().max(1.0) as u32)?;
         options.SetDestinationHeight((size.Height * scale).round().max(1.0) as u32)?;
         let stream = InMemoryRandomAccessStream::new()?;
-        page.RenderWithOptionsToStreamAsync(&stream, &options)?.get()?;
+        page.RenderWithOptionsToStreamAsync(&stream, &options)?
+            .get()?;
         stream.Seek(0)?;
         let decoder = BitmapDecoder::CreateAsync(&stream)?.get()?;
         let bitmap = decoder.GetSoftwareBitmapAsync()?.get()?;
-        let ocr = recognize_bitmap(&bitmap, 1.0, &format!("{}#page={}", path.display(), page_number))?;
-        results.push(PdfPageOcrResult { page_number, total_pages, ocr });
+        let ocr = recognize_bitmap(
+            &bitmap,
+            1.0,
+            &format!("{}#page={}", path.display(), page_number),
+        )?;
+        results.push(PdfPageOcrResult {
+            page_number,
+            total_pages,
+            ocr,
+        });
         page.Close()?;
     }
     Ok(results)

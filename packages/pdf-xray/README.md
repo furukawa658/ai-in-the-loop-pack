@@ -58,6 +58,10 @@ node dist/cli.cjs diff <before.json> <after.json> --fail-on-regressed
 
 CLI subcommands and repair inputs are extension-specific. The MCP tools listed above are the authoritative agent interface.
 
+## Read Scanned PDFs First
+
+PDF-X-RAY checks a PDF's structural quality. For image-only or scanned pages, use [OCR-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ocr-xray) to extract local, searchable Markdown before reviewing the content.
+
 ## Safety Boundary
 
 - Scanning and static analysis stay local.

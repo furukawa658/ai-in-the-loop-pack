@@ -97,6 +97,10 @@ node dist/cli.cjs diff .\before.json .\after.json --fail-on-regressed
 | `playwrightXray.maxDirectLocatorsInSpec` | `3` | PW-009 direct locator/action threshold |
 | `playwrightXray.maxAllowedTimeoutMs` | `10000` | PW-011 explicit timeout threshold |
 
+## Verify Visible Text in Captures
+
+PLAYWRIGHT-X-RAY validates test source. To verify expected text in a Playwright screenshot or failure capture, run [OCR-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ocr-xray) with `ocrx_scan` and `expectTexts`.
+
 ## Safety and limitations
 
 - Scanning is local and does not launch Playwright, a browser, a test runner, or an external service.

@@ -4,7 +4,12 @@ use ocr_xray::table_layout::reconstruct_tables;
 fn word(text: &str, x: f32, y: f32, width: f32) -> OcrWord {
     OcrWord {
         text: text.to_string(),
-        bbox: BoundingBox { x, y, width, height: 18.0 },
+        bbox: BoundingBox {
+            x,
+            y,
+            width,
+            height: 18.0,
+        },
     }
 }
 
@@ -28,4 +33,23 @@ fn reconstructs_table_and_warns_on_empty_cell() {
     assert!(result.markdown.contains("| SCR_002 | 受注確定 | 担当者 |"));
     assert_eq!(result.warnings.len(), 1);
     assert_eq!(result.warnings[0].code, "OCR-007");
+}
+
+#[test]
+fn removes_japanese_split_spacing_but_preserves_latin_words() {
+    let words = vec![
+        word("観", 10.0, 10.0, 16.0),
+        word("光", 28.0, 10.0, 16.0),
+        word("English,", 60.0, 10.0, 58.0),
+        word("Report", 121.0, 10.0, 50.0),
+        word("管理", 200.0, 10.0, 32.0),
+        word("票", 234.0, 10.0, 16.0),
+    ];
+
+    let result = reconstruct_tables("screen.png", &words);
+    assert!(
+        result.markdown.contains("観光English, Report 管理票"),
+        "unexpected markdown: {}",
+        result.markdown
+    );
 }

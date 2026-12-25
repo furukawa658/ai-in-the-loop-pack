@@ -5,8 +5,23 @@ import type { ArtifactShape, ScanResult, XrayAnomaly } from "@ai-in-the-loop/xra
 import { OcrXrayRunner } from "./runner.js";
 import type { NativeScanReport } from "./types.js";
 
-export interface ScanOptions { binaryPath?: string; pages?: string; expectTexts?: string[]; extensionRoot?: string }
+export interface ScanOptions { binaryPath?: string; pages?: string; expectTexts?: string[]; extensionRoot?: string; signal?: AbortSignal }
 export interface OcrScanSnapshot { scan: ScanResult; reports: NativeScanReport[] }
+
+export function redactSensitiveReport(report: NativeScanReport): NativeScanReport {
+  const sensitiveTexts = Array.from(new Set(report.sensitive_matches.map((match) => match.text).filter(Boolean)))
+    .sort((left, right) => right.length - left.length);
+  const redact = (value: string): string => sensitiveTexts.reduce(
+    (current, sensitive) => current.split(sensitive).join("[REDACTED]"),
+    value
+  );
+  return {
+    ...report,
+    raw_text: redact(report.raw_text),
+    corrected_text: redact(report.corrected_text),
+    markdown: redact(report.markdown)
+  };
+}
 
 function anomaly(
   id: string,
@@ -28,7 +43,7 @@ function box(value: { x: number; y: number; width: number; height: number }): Xr
 export async function scanVisualTarget(targetPath: string, options: ScanOptions = {}, workspaceRoot = process.cwd()): Promise<OcrScanSnapshot> {
   const target = path.resolve(targetPath);
   const runner = new OcrXrayRunner({ binaryPath: options.binaryPath, extensionRoot: options.extensionRoot });
-  const reports = await runner.scan(target, workspaceRoot, options.pages);
+  const reports = (await runner.scan(target, workspaceRoot, options.pages, options.signal)).map(redactSensitiveReport);
   const targetHash = createHash("sha256").update(readFileSync(target)).digest("hex");
   const anomalies: XrayAnomaly[] = [];
   const units = reports.map((report, index) => {
