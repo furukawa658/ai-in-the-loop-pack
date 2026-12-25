@@ -64,7 +64,7 @@ DOC-X-RAYとDIAGRAM-X-RAYは、Markdown内の同じMermaid blockへ一致するt
 | [SLIDEX-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray) | `.pptx` | `slidex_scan`、`slidex_scan_workspace`、`slidex_apply_patch`、`slidex_heal`、`slidex_diff_scans`、`slidex_rollback` |
 | [SHEET-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray) | `.xlsx`、`.csv` | `sheetx_scan`、`sheetx_scan_workspace`、`sheetx_diff_scans` |
 | [DOC-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.doc-xray) | `.docx`、Markdown | `docx_scan`、`docx_scan_workspace`、`docx_read_slice`、`docx_handoff`、`docx_diff_scans` |
-| [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | GitHub Actions YAML | `pipex_scan`、`pipex_scan_workspace`、`pipex_diff_scans`、`pipex_explain_rule`、`pipex_trace_dependency` |
+| [PIPE-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pipe-xray) | GitHub Actions YAML | `pipex_scan`、`pipex_scan_workspace`、`pipex_diff_scans`、`pipex_explain_rule`、`pipex_trace_dependency`、`pipex_compare_workflows`、`pipex_fix_drift`、`pipex_restore_drift_fix` |
 | [PDF-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.pdf-xray) | `.pdf` | `pdfx_scan`、`pdfx_repair`、`pdfx_scan_workspace`、`pdfx_diff_scans` |
 | [OCR-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ocr-xray) | スクリーンショット・クリップボード画像・スキャンPDF | `ocrx_read`、`ocrx_scan`、`ocrx_heal`、`ocrx_glossary` |
 | [DIAGRAM-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray) | Mermaid、draw.io、SVG、Markdown | `diagramx_compose`、`diagramx_scan`、`diagramx_repair`、`diagramx_scan_workspace`、`diagramx_diff_scans` |

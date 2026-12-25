@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
 import { diffScanResults, type ScanResult } from "@ai-in-the-loop/xray-core";
+import { compareWorkflows, fixDrift, restoreDriftFix } from "./drift.js";
 import { scanWorkflow } from "./scanner.js";
 
 interface Request { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Record<string, unknown> }
@@ -31,8 +32,27 @@ function definitions(): unknown[] {
     { name: "pipex_scan_workspace", description: "Scan .github/workflows definitions in a workspace.", inputSchema: { type: "object", properties: { workspaceRoot: { type: "string" }, maxFiles: { type: "number", default: 20, minimum: 1, maximum: 100 } } } },
     { name: "pipex_diff_scans", description: "Compare two PIPE-X-RAY reports.", inputSchema: { type: "object", required: ["baseReportPath", "targetReportPath"], properties: { baseReportPath: { type: "string" }, targetReportPath: { type: "string" } } } },
     { name: "pipex_explain_rule", description: "Explain a PIPE-X-RAY rule and its minimum remediation.", inputSchema: { type: "object", required: ["ruleId"], properties: { ruleId: { type: "string" } } } },
-    { name: "pipex_trace_dependency", description: "Return only the upstream and downstream jobs related to a target job.", inputSchema: { type: "object", required: ["filePath", "jobId"], properties: { filePath: { type: "string" }, workspaceRoot: { type: "string" }, jobId: { type: "string" }, direction: { type: "string", enum: ["upstream", "downstream", "both"], default: "both" } } } }
+    { name: "pipex_trace_dependency", description: "Return only the upstream and downstream jobs related to a target job.", inputSchema: { type: "object", required: ["filePath", "jobId"], properties: { filePath: { type: "string" }, workspaceRoot: { type: "string" }, jobId: { type: "string" }, direction: { type: "string", enum: ["upstream", "downstream", "both"], default: "both" } } } },
+    { name: "pipex_compare_workflows", description: "List setting drift across sibling workflows in .github/workflows against a majority or file baseline. Read-only.", inputSchema: { type: "object", properties: groupProperties() } },
+    { name: "pipex_fix_drift", description: "Plan or apply a batch fix that aligns only the listed settingKeys to the baseline. Edits single scalar values in place, never touches ${{ }} expressions, secrets, runs-on, or permissions, rescans the whole group, and rolls back on regression.", inputSchema: { type: "object", required: ["settings"], properties: { ...groupProperties(), settings: { type: "array", items: { type: "string" }, minItems: 1, description: "settingKey values from pipex_compare_workflows that may be changed." }, apply: { type: "boolean", default: false, description: "false returns the plan without writing." }, expectedPlanId: { type: "string", description: "planId of the reviewed plan. Required when apply is true." } } } },
+    { name: "pipex_restore_drift_fix", description: "Restore the workflows changed by an applied pipex_fix_drift snapshot to their original bytes.", inputSchema: { type: "object", required: ["snapshotId"], properties: { workspaceRoot: { type: "string" }, snapshotId: { type: "string" } } } }
   ];
+}
+function groupProperties(): Record<string, unknown> {
+  return {
+    workspaceRoot: { type: "string" },
+    files: { type: "array", items: { type: "string" }, description: "Workflow paths relative to workspaceRoot. Takes precedence over pattern." },
+    pattern: { type: "string", description: "File name pattern with * wildcards, for example publish-*.yml. Defaults to every workflow." },
+    baselinePath: { type: "string", description: "Workflow used as the baseline. Defaults to the majority value." }
+  };
+}
+function groupOptions(args: Record<string, unknown>): { workspaceRoot: string; files?: string[]; pattern?: string; baselinePath?: string } {
+  return {
+    workspaceRoot: String(args.workspaceRoot ?? process.env.PIPEX_WORKSPACE_ROOT ?? process.cwd()),
+    files: Array.isArray(args.files) ? args.files.map(String) : undefined,
+    pattern: typeof args.pattern === "string" && args.pattern ? args.pattern : undefined,
+    baselinePath: typeof args.baselinePath === "string" && args.baselinePath ? args.baselinePath : undefined
+  };
 }
 async function readReport(file: string): Promise<ScanResult> { return JSON.parse(await readFile(path.resolve(file), "utf8")) as ScanResult; }
 async function call(name: string, args: Record<string, unknown>): Promise<unknown> {
@@ -104,6 +124,18 @@ async function call(name: string, args: Record<string, unknown>): Promise<unknow
       jobs: selected.map((id) => ({ id, ...graph.get(id) }))
     };
   }
+  if (name === "pipex_compare_workflows") return compareWorkflows(groupOptions(args));
+  if (name === "pipex_fix_drift") {
+    return fixDrift({
+      ...groupOptions(args),
+      settings: Array.isArray(args.settings) ? args.settings.map(String) : [],
+      apply: args.apply === true,
+      expectedPlanId: typeof args.expectedPlanId === "string" ? args.expectedPlanId : undefined
+    });
+  }
+  if (name === "pipex_restore_drift_fix") {
+    return restoreDriftFix({ workspaceRoot: groupOptions(args).workspaceRoot, snapshotId: String(args.snapshotId ?? "") });
+  }
   throw new Error(`Unknown tool: ${name}`);
 }
 process.stdin.setEncoding("utf8");
@@ -113,7 +145,7 @@ readline.createInterface({ input: process.stdin, terminal: false }).on("line", a
   try { request = JSON.parse(line) as Request; } catch { return; }
   if (request.id === undefined || request.id === null) return;
   try {
-    if (request.method === "initialize") { send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "pipe-xray", version: "0.2.5" } } }); return; }
+    if (request.method === "initialize") { send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "pipe-xray", version: "0.3.0" } } }); return; }
     if (request.method === "tools/list") { send({ jsonrpc: "2.0", id: request.id, result: { tools: definitions() } }); return; }
     if (request.method === "tools/call") {
       const params = request.params ?? {};
