@@ -66,6 +66,11 @@ export interface RoslynAnalysisResult {
   diagnostics: RoslynCompilerDiagnostic[];
 }
 
+export function resolvedPathKey(filePath: string): string {
+  const resolved = path.resolve(filePath);
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+
 function runtimeDirectory(): string {
   if (typeof __dirname === "string") return __dirname;
   return path.resolve(process.cwd(), "packages/csharp-xray/dist-ts/src");

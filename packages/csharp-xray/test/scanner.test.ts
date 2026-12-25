@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import { verifyCsharpChange } from "../src/change.js";
 import { scanCsharpProject } from "../src/project.js";
 import { repairCsharp } from "../src/repair.js";
+import { resolvedPathKey } from "../src/roslyn.js";
 import { toSarif } from "../src/sarif.js";
 import { CSHARP_RULES, scanCsharp, scanCsharpContent } from "../src/scanner.js";
 import { inspectCsharpStructureContent } from "../src/structure.js";
@@ -41,6 +42,12 @@ const singleFileCases: Array<[string, string, string?]> = [
   ["CS-017", "public class A { private static Dictionary<string, object> Cache = new(); }"],
   ["CS-018", "builder.WebHost.UseKestrel(options => options.ListenAnyIP(5000));"]
 ];
+
+test("Roslyn path identity is stable across Windows casing", () => {
+  const first = path.resolve("Sample.cs");
+  const second = first.replace(/sample\.cs$/i, process.platform === "win32" ? "SAMPLE.CS" : "Sample.cs");
+  assert.equal(resolvedPathKey(first), resolvedPathKey(second));
+});
 
 test("Gemini sample's comments and strings do not create false positives", () => {
   const source = `

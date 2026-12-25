@@ -3,7 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import type { ArtifactUnit, ScanResult, XrayAnomaly } from "@ai-in-the-loop/xray-core";
 import type { CsharpRuleFinding, CsharpScanOptions, CsharpSourceEdit } from "./model.js";
-import { analyzeWithRoslyn, type RoslynFinding } from "./roslyn.js";
+import { analyzeWithRoslyn, resolvedPathKey, type RoslynFinding } from "./roslyn.js";
 
 export const CSHARP_RULES = [
   "CS-001", "CS-002", "CS-003", "CS-004", "CS-005", "CS-006", "CS-007",
@@ -531,7 +531,10 @@ export async function scanCsharp(filePath: string, options: CsharpScanOptions = 
   const source = bytes.toString("utf8");
   const base = scanCsharpContent(absolute, source);
   const roslyn = absolute.toLowerCase().endsWith(".cs") ? await analyzeWithRoslyn("analyze-file", absolute) : undefined;
-  const semantic = roslyn?.files.find((file) => path.resolve(file.filePath) === absolute)?.findings;
-  const anomalies = mergeRoslynFindings(absolute, source, base, semantic);
+  const semanticFile = roslyn?.files.find((file) => resolvedPathKey(file.filePath) === resolvedPathKey(absolute));
+  if (roslyn && !semanticFile && process.env.CSHARP_XRAY_ROSLYN_REQUIRED === "1") {
+    throw new Error(`Roslyn file was not matched: requested=${absolute}; returned=${roslyn.files.map((file) => file.filePath).join(",")}`);
+  }
+  const anomalies = mergeRoslynFindings(absolute, source, base, semanticFile?.findings);
   return makeCsharpScanResult(absolute, source, anomalies, [], bytes);
 }

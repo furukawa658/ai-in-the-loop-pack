@@ -3,7 +3,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import type { ArtifactUnit, ScanResult, XrayAnomaly } from "@ai-in-the-loop/xray-core";
 import type { CsharpScanOptions } from "./model.js";
-import { analyzeWithRoslyn } from "./roslyn.js";
+import { analyzeWithRoslyn, resolvedPathKey } from "./roslyn.js";
 import { findMatchingBrace, isSupportedCsharpFile, lineAndColumn, maskCommentsAndLiterals, mergeRoslynFindings, scanCsharpContent } from "./scanner.js";
 
 export type DiLifetime = "Singleton" | "Scoped" | "Transient";
@@ -205,7 +205,7 @@ export async function scanCsharpProject(rootPath: string, options: CsharpScanOpt
     maxFiles: options.maxFiles ?? 1000,
     maxBytes: options.maxBytes ?? 4 * 1024 * 1024
   });
-  const roslynFiles = new Map((roslyn?.files ?? []).map((file) => [path.resolve(file.filePath), file]));
+  const roslynFiles = new Map((roslyn?.files ?? []).map((file) => [resolvedPathKey(file.filePath), file]));
 
   for (const filePath of files) {
     const information = await stat(filePath);
@@ -216,7 +216,10 @@ export async function scanCsharpProject(rootPath: string, options: CsharpScanOpt
     fileUnit.set(filePath, unitIndex);
     sources.set(filePath, source);
     units.push({ index: unitIndex, name: path.relative(root, filePath), hidden: false, sourcePath: filePath, shapes: [] });
-    const semanticFile = roslynFiles.get(path.resolve(filePath));
+    const semanticFile = roslynFiles.get(resolvedPathKey(filePath));
+    if (roslyn && !semanticFile && filePath.toLowerCase().endsWith(".cs") && process.env.CSHARP_XRAY_ROSLYN_REQUIRED === "1") {
+      throw new Error(`Roslyn project file was not matched: requested=${filePath}; returned=${roslyn.files.map((file) => file.filePath).join(",")}`);
+    }
     const fileAnomalies = mergeRoslynFindings(filePath, source, scanCsharpContent(filePath, source), semanticFile?.findings).map((item) => ({
       ...item,
       unitIndex,
