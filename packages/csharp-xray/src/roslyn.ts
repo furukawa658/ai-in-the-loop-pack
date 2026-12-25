@@ -104,7 +104,11 @@ function requireNode(name: string): typeof import("node:fs") {
 
 export async function analyzeWithRoslyn(mode: "analyze-file" | "analyze-project" | "compile-project", target: string, limits: { maxFiles?: number; maxBytes?: number } = {}): Promise<RoslynAnalysisResult | undefined> {
   const assembly = resolveRoslynAssembly();
-  if (!assembly) return undefined;
+  const required = process.env.CSHARP_XRAY_ROSLYN_REQUIRED === "1";
+  if (!assembly) {
+    if (required) throw new Error(`Roslyn assembly was not found. cwd=${process.cwd()}`);
+    return undefined;
+  }
   try {
     const args = [assembly, mode, path.resolve(target)];
     if (mode !== "analyze-file") args.push(String(limits.maxFiles ?? 1000), String(limits.maxBytes ?? 4 * 1024 * 1024));
@@ -118,7 +122,11 @@ export async function analyzeWithRoslyn(mode: "analyze-file" | "analyze-project"
       }
     });
     return JSON.parse(stdout) as RoslynAnalysisResult;
-  } catch {
+  } catch (error: unknown) {
+    if (required) {
+      const failed = error as { message?: string; stderr?: string };
+      throw new Error(`Roslyn analysis failed for ${assembly}: ${failed.stderr?.trim() || failed.message || String(error)}`);
+    }
     return undefined;
   }
 }

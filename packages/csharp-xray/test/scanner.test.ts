@@ -15,6 +15,7 @@ import { inspectCsharpStructureContent } from "../src/structure.js";
 
 const execFileAsync = promisify(execFile);
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+process.env.CSHARP_XRAY_ROSLYN_REQUIRED = "1";
 
 function codes(source: string, file = "Sample.cs"): Set<string> {
   return new Set(scanCsharpContent(file, source).map((item) => item.code));
