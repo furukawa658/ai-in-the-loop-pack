@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+    env:
+      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -59,9 +61,7 @@ jobs:
             gh release create "$RELEASE_VERSION" "${ARTIFACTS[@]}" --title "CSHARP-X-RAY v${RELEASE_VERSION#csharp-v}" --generate-notes --target "$GITHUB_SHA"
           fi
       - name: Publish NuGet packages
-        if: ${{ secrets.NUGET_API_KEY != '' }}
-        env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        if: ${{ env.NUGET_API_KEY != '' }}
         shell: bash
         run: |
           for PACKAGE in packages/csharp-xray/artifacts/nuget/*.nupkg; do
