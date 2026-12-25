@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
 import { diffScanResults, type ScanResult } from "@ai-in-the-loop/xray-core";
+import { impactSheet } from "./impact.js";
 import { mapSheet } from "./mapper.js";
 import { patchSheet } from "./patcher.js";
 import { planRepairs } from "./planner.js";
@@ -81,7 +82,7 @@ function tools(): unknown[] {
     },
     {
       name: "sheetx_map",
-      description: "Return a token-bounded workbook structure map with ranges, headers, formula patterns, merges, named ranges, and external-link evidence.",
+      description: "Return a token-bounded workbook structure map with ranges, headers, formula patterns, merges, print areas, named ranges, and external-link evidence.",
       inputSchema: {
         type: "object",
         required: ["filePath"],
@@ -93,7 +94,7 @@ function tools(): unknown[] {
     },
     {
       name: "sheetx_trace",
-      description: "Trace bounded precedent and dependent cell relationships across worksheets, including named ranges and cycles.",
+      description: "Trace bounded precedent and dependent cell relationships across worksheets, including named ranges and cycles. Set includeDiagram for a Mermaid flowchart keyed by stable cell IDs.",
       inputSchema: {
         type: "object",
         required: ["filePath", "sheet", "address"],
@@ -104,7 +105,25 @@ function tools(): unknown[] {
           direction: { type: "string", enum: ["precedents", "dependents", "both"], default: "both" },
           includeHidden: { type: "boolean", default: true },
           maxDepth: { type: "number", default: 5, minimum: 0, maximum: 100 },
-          maxNodes: { type: "number", default: 1000, minimum: 1, maximum: 10000 }
+          maxNodes: { type: "number", default: 1000, minimum: 1, maximum: 10000 },
+          includeDiagram: { type: "boolean", default: false }
+        }
+      }
+    },
+    {
+      name: "sheetx_impact",
+      description: "Before editing a cell, range, or column, list the downstream formulas and print areas it reaches, separate cells that need an Excel recalculation from direct edits, and return a Mermaid flowchart keyed by stable cell IDs. Read-only; formulas are not evaluated.",
+      inputSchema: {
+        type: "object",
+        required: ["filePath", "sheet", "target"],
+        properties: {
+          filePath: { type: "string" },
+          sheet: { type: "string" },
+          target: { type: "string", description: "Cell (B2), range (B2:D9), or whole columns (B or B:D)." },
+          includeHidden: { type: "boolean", default: true },
+          maxDepth: { type: "number", default: 100, minimum: 1, maximum: 100 },
+          maxNodes: { type: "number", default: 5000, minimum: 1, maximum: 10000 },
+          maxListedCells: { type: "number", default: 100, minimum: 0, maximum: 1000, description: "Downstream cells listed one by one. Ranges always cover every traversed cell." }
         }
       }
     },
@@ -216,7 +235,23 @@ async function callTool(name: string, argumentsValue: Record<string, unknown>): 
       direction: directionValue as SheetTraceDirection,
       includeHidden: argumentsValue.includeHidden !== false,
       maxDepth: typeof argumentsValue.maxDepth === "number" ? argumentsValue.maxDepth : undefined,
-      maxNodes: typeof argumentsValue.maxNodes === "number" ? argumentsValue.maxNodes : undefined
+      maxNodes: typeof argumentsValue.maxNodes === "number" ? argumentsValue.maxNodes : undefined,
+      includeDiagram: argumentsValue.includeDiagram === true
+    });
+  }
+
+  if (name === "sheetx_impact") {
+    const filePath = String(argumentsValue.filePath ?? "");
+    const sheet = String(argumentsValue.sheet ?? "");
+    const target = String(argumentsValue.target ?? "");
+    if (!filePath || !sheet || !target) throw new Error("filePath, sheet, and target are required.");
+    return impactSheet(filePath, {
+      sheet,
+      target,
+      includeHidden: argumentsValue.includeHidden !== false,
+      maxDepth: typeof argumentsValue.maxDepth === "number" ? argumentsValue.maxDepth : undefined,
+      maxNodes: typeof argumentsValue.maxNodes === "number" ? argumentsValue.maxNodes : undefined,
+      maxListedCells: typeof argumentsValue.maxListedCells === "number" ? argumentsValue.maxListedCells : undefined
     });
   }
 
@@ -269,7 +304,7 @@ input.on("line", async (line: string) => {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "sheet-xray", version: "0.4.2" }
+          serverInfo: { name: "sheet-xray", version: "0.5.0" }
         }
       });
       return;

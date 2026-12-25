@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { diffScanResults, type ScanResult } from "@ai-in-the-loop/xray-core";
+import { impactSheet } from "./impact.js";
 import { mapSheet } from "./mapper.js";
 import { patchSheet } from "./patcher.js";
 import { planRepairs } from "./planner.js";
@@ -17,7 +18,8 @@ function usage(): string {
     "Usage:",
     "  sheet-xray scan <workbook.xlsx|data.csv> [--json <report.json>] [--include-hidden] [--delimiter <value>] [--fail-on-error]",
     "  sheet-xray map <workbook.xlsx|data.csv> [--json <map.json>] [--include-hidden]",
-    "  sheet-xray trace <workbook.xlsx|data.csv> <sheet> <address> [--direction <precedents|dependents|both>] [--max-depth <n>] [--max-nodes <n>] [--include-hidden] [--json <trace.json>]",
+    "  sheet-xray trace <workbook.xlsx|data.csv> <sheet> <address> [--direction <precedents|dependents|both>] [--max-depth <n>] [--max-nodes <n>] [--include-hidden] [--diagram] [--json <trace.json>]",
+    "  sheet-xray impact <workbook.xlsx|data.csv> <sheet> <cell|range|column> [--max-depth <n>] [--max-nodes <n>] [--max-listed <n>] [--include-hidden] [--json <impact.json>]",
     "  sheet-xray plan <workbook.xlsx|data.csv> [--include-hidden] [--json <plan.json>]",
     "  sheet-xray patch <workbook.xlsx> [--auto-fit-columns] [--fit-page-width] [--freeze-header] [--apply --output <patched.xlsx>]",
     "  sheet-xray diff <before.json> <after.json> [--fail-on-regressed]"
@@ -92,7 +94,36 @@ async function main(): Promise<void> {
       direction: direction as SheetTraceDirection,
       includeHidden: argumentsList.includes("--include-hidden"),
       maxDepth: maxDepthValue ? Number(maxDepthValue) : undefined,
-      maxNodes: maxNodesValue ? Number(maxNodesValue) : undefined
+      maxNodes: maxNodesValue ? Number(maxNodesValue) : undefined,
+      includeDiagram: argumentsList.includes("--diagram")
+    });
+    const payload = `${JSON.stringify(result, null, 2)}\n`;
+    const outputPath = flagValue(argumentsList, "--json");
+    if (outputPath) {
+      const resolved = path.resolve(outputPath);
+      await mkdir(path.dirname(resolved), { recursive: true });
+      await writeFile(resolved, payload, "utf8");
+    } else {
+      process.stdout.write(payload);
+    }
+    return;
+  }
+
+  if (command === "impact") {
+    const targetPath = argumentsList[0];
+    const sheet = argumentsList[1];
+    const target = argumentsList[2];
+    if (!targetPath || !sheet || !target) throw new Error("impact requires <workbook.xlsx|data.csv> <sheet> <cell|range|column>.");
+    const maxDepthValue = flagValue(argumentsList, "--max-depth");
+    const maxNodesValue = flagValue(argumentsList, "--max-nodes");
+    const maxListedValue = flagValue(argumentsList, "--max-listed");
+    const result = await impactSheet(targetPath, {
+      sheet,
+      target,
+      includeHidden: argumentsList.includes("--include-hidden"),
+      maxDepth: maxDepthValue ? Number(maxDepthValue) : undefined,
+      maxNodes: maxNodesValue ? Number(maxNodesValue) : undefined,
+      maxListedCells: maxListedValue ? Number(maxListedValue) : undefined
     });
     const payload = `${JSON.stringify(result, null, 2)}\n`;
     const outputPath = flagValue(argumentsList, "--json");
