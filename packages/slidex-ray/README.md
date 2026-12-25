@@ -83,6 +83,8 @@ node dist/cli.cjs init --from ./approved-master.pptx
 
 The VS Code command **SLIDEX-RAY: Initialize Brand Config (slidex.config.json)** provides the same workflow.
 
+`init --from` never modifies the deck and writes only values that the theme or slide master declares and the slides agree with. Every candidate, with its reason, slide, and shape ID, is saved to `slidex.config.evidence.json`; review the `needs-review` entries and add them by hand. Images are considered for page margins only.
+
 ```json
 {
   "version": 1,
@@ -115,7 +117,7 @@ Lane A is deterministic: `slidex_plan_patch` maps brand-font violations to allow
 
 ## VS Code Problems Panel
 
-Right-click a `.pptx` file in Explorer and run **SLIDEX-RAY: Scan Deck (Problems Panel)**. Each finding includes its rule ID and severity in the standard Problems view. Safe-margin findings also expose a Quick Fix preview before any patch is applied. You can disable `slidexRay.autoScanOnSave` if you do not want changed decks to be rescanned automatically.
+Right-click a `.pptx` file in Explorer and run **SLIDEX-RAY: Scan Deck (Problems Panel)**. Each finding includes its rule ID and severity in the standard Problems view. Repairable findings can be compared before and after with the Problems Quick Fix or **SLIDEX-RAY: Compare Finding Repair (Before / After)**. The repair is applied to a copy under `.slidex/preview/`; the original PPTX is not modified. The target-area images are schematics drawn from the PPTX structure, not PowerPoint renderings. You can disable `slidexRay.autoScanOnSave` if you do not want changed decks to be rescanned automatically.
 
 ## CLI and GitHub Actions
 

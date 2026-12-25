@@ -88,6 +88,10 @@ for (const product of products) {
       for (const url of sarifUrls) assert.match(source, new RegExp(url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${relative}: expected SARIF metadata URL is missing`);
       sourceWithoutMetadataUrls = sarifUrls.reduce((value, url) => value.replaceAll(url, ""), source);
     }
+    // The SVG namespace is an identifier that standalone .svg files require, not a network endpoint.
+    if (normalizedRelative === "packages/slidex-ray/src/preview.ts") {
+      sourceWithoutMetadataUrls = source.replaceAll("http://www.w3.org/2000/svg", "");
+    }
     assert.doesNotMatch(sourceWithoutMetadataUrls, /https?:\/\//, `${relative}: hard-coded URL is forbidden in runtime source`);
     assert.doesNotMatch(source, /(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*["'][^"']+["']/i, `${relative}: embedded credential is forbidden`);
   }

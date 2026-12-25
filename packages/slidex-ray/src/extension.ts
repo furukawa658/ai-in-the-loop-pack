@@ -1,12 +1,12 @@
 import * as vscode from "vscode";
 import path from "node:path";
 import { renderScanMarkdown, type ScanResult, type XrayAnomaly } from "@ai-in-the-loop/xray-core";
-import { findSafeMarginAnomalyId, runSafeMarginRepair, type RepairWorkflowResult } from "./extension-repair.js";
-import { runInitCommand } from "./init.js";
-import { applySlidePatchSet, defaultSlideSnapshotPath } from "./patch.js";
-import { parseQualityProfile, scanPptx } from "./scanner.js";
+import type { SafeMargin } from "./config.js";
+import { brandReportPath, runInitCommand, type BrandReport } from "./init.js";
+import { createRepairPreview, findDiagnosticAnomalies, isPreviewable, renderPreviewHtml, type RepairReport } from "./preview.js";
+import { parseQualityProfile, scanPptx, type SlidexScanResult } from "./scanner.js";
 
-const diagnostics = new Map<string, ScanResult>();
+const diagnostics = new Map<string, SlidexScanResult>();
 let diagnosticCollection: vscode.DiagnosticCollection;
 let nativeWasmPath: string;
 
@@ -20,7 +20,7 @@ function anomalySeverity(severity: XrayAnomaly["severity"]): vscode.DiagnosticSe
   return vscode.DiagnosticSeverity.Information;
 }
 
-function updateDiagnostics(uri: vscode.Uri, result: ScanResult): void {
+function updateDiagnostics(uri: vscode.Uri, result: SlidexScanResult): void {
   const items = result.anomalies.map((anomaly) => {
     const diagnostic = new vscode.Diagnostic(
       new vscode.Range(0, 0, 0, 1),
@@ -35,9 +35,12 @@ function updateDiagnostics(uri: vscode.Uri, result: ScanResult): void {
   diagnostics.set(uri.fsPath, result);
 }
 
-function safeMargin(): { left: number; right: number; top: number; bottom: number } {
-  const configured = vscode.workspace.getConfiguration("slidexRay").get<{ left: number; right: number; top: number; bottom: number }>("safeMargin");
-  return configured ?? { left: 0.05, right: 0.05, top: 0.06, bottom: 0.07 };
+function explicitSafeMargin(uri: vscode.Uri): SafeMargin | undefined {
+  const inspected = vscode.workspace.getConfiguration("slidexRay", uri).inspect<SafeMargin>("safeMargin");
+  return inspected?.workspaceFolderValue
+    ?? inspected?.workspaceValue
+    ?? inspected?.globalValue
+    ?? undefined;
 }
 
 async function selectActivePptx(): Promise<vscode.Uri | undefined> {
@@ -63,15 +66,16 @@ function explicitProfile(uri: vscode.Uri): string | undefined {
     ?? undefined;
 }
 
-async function scanUri(uri: vscode.Uri, silent = false): Promise<ScanResult | undefined> {
+async function scanUri(uri: vscode.Uri, silent = false): Promise<SlidexScanResult | undefined> {
   try {
     const configuredProfile = explicitProfile(uri);
+    const configuredMargin = explicitSafeMargin(uri);
     const result = await vscode.window.withProgress({
       location: vscode.ProgressLocation.Notification,
       title: `SLIDEX-RAY: ${path.basename(uri.fsPath)}`,
       cancellable: false
     }, () => scanPptx(uri.fsPath, {
-      safeMargin: safeMargin(),
+      ...(configuredMargin ? { safeMargin: configuredMargin } : {}),
       includeHidden: true,
       ...(configuredProfile ? { profile: parseQualityProfile(configuredProfile) } : {}),
       nativeWasmPath
@@ -102,62 +106,80 @@ async function latestResult(): Promise<ScanResult | undefined> {
   return selected ? scanUri(selected) : undefined;
 }
 
-function showRepairNotification(result: RepairWorkflowResult): void {
-  if (result.notification === "info") {
-    void vscode.window.showInformationMessage(result.message);
-  } else if (result.notification === "warning") {
-    void vscode.window.showWarningMessage(result.message);
-  } else if (result.notification === "error") {
-    void vscode.window.showErrorMessage(result.message);
-  }
-}
-
-async function previewSafeMarginRepair(uri: vscode.Uri, requestedAnomalyId?: string): Promise<void> {
+async function previewRepair(uri: vscode.Uri, requestedAnomalyId?: string): Promise<RepairReport | undefined> {
   const scan = diagnostics.get(uri.fsPath) ?? await scanUri(uri, true);
   if (!scan) {
-    return;
+    return undefined;
   }
-  const candidates = scan.anomalies.filter((anomaly) => anomaly.code === "SAFE_MARGIN_VIOLATION");
-  if (candidates.length === 0) {
-    void vscode.window.showInformationMessage("SLIDEX-RAY found no safe-margin diagnostics that support a Quick Fix.");
-    return;
-  }
-
   let anomalyId = requestedAnomalyId;
   if (!anomalyId) {
-    if (candidates.length === 1) {
-      anomalyId = candidates[0]?.id;
-    } else {
-      const selected = await vscode.window.showQuickPick(candidates.map((anomaly) => ({
-        label: anomaly.message,
-        description: `Slide ${anomaly.unitIndex}`,
-        anomalyId: anomaly.id
-      })), { placeHolder: "Select a safe-margin finding to preview" });
-      anomalyId = selected?.anomalyId;
+    const candidates = scan.anomalies.filter((anomaly) => isPreviewable(scan, anomaly.id));
+    if (candidates.length === 0) {
+      void vscode.window.showInformationMessage("SLIDEX-RAY found no Problems that support a deterministic repair.");
+      return undefined;
     }
+    const selected = await vscode.window.showQuickPick(candidates.map((anomaly) => ({
+      label: `[${anomaly.code}] ${anomaly.message}`,
+      description: `Slide ${anomaly.unitIndex}`,
+      anomalyId: anomaly.id
+    })), { placeHolder: "Select a finding to compare before and after repair" });
+    anomalyId = selected?.anomalyId;
   }
   if (!anomalyId) {
-    return;
+    return undefined;
   }
 
-  const result = await runSafeMarginRepair(scan, anomalyId, safeMargin(), {
-    confirm: async (preview) => (await vscode.window.showInformationMessage(
-      preview,
-      { modal: true },
-      "Apply Patch"
-    )) === "Apply Patch",
-    apply: async (patchSet) => applySlidePatchSet(scan, patchSet, {
-      includeHidden: true,
-      safeMargin: safeMargin(),
-      snapshotPath: defaultSlideSnapshotPath(scan.targetPath, scan.targetHash)
-    })
-  });
-  if (result.applyResult?.verificationScan) {
-    updateDiagnostics(uri, result.applyResult.verificationScan);
+  try {
+    const preview = await createRepairPreview(scan, anomalyId);
+    const panel = vscode.window.createWebviewPanel(
+      "slidexRay.repairPreview",
+      `SLIDEX-RAY: Slide ${preview.report.slide} repair`,
+      vscode.ViewColumn.Active,
+      { enableScripts: false, localResourceRoots: [] }
+    );
+    panel.webview.html = renderPreviewHtml(preview);
+    const output = preview.report.output;
+    const message = `SLIDEX-RAY repair check ${preview.report.verdict}. The original PPTX was not modified.`;
+    const show = preview.report.verdict === "passed"
+      ? vscode.window.showInformationMessage
+      : vscode.window.showWarningMessage;
+    void show(message, ...(output ? ["Reveal Repaired Copy"] : [])).then((choice) => {
+      if (choice && output) {
+        void vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(output.path));
+      }
+    });
+    return preview.report;
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    void vscode.window.showErrorMessage(`SLIDEX-RAY could not preview the repair: ${message}`);
+    return undefined;
   }
-  showRepairNotification(result);
 }
 
+function brandReportMarkdown(report: BrandReport): string {
+  const cell = (value: string) => value.replace(/[\r\n]+/g, " ").replace(/[\\|`*_[\]<>]/g, "\\$&");
+  const rows = report.candidates.map((entry) => {
+    const value = typeof entry.value === "object" ? JSON.stringify(entry.value) : String(entry.value);
+    const evidence = entry.evidence.slice(0, 5)
+      .map((item) => [item.slide ? `slide ${item.slide}` : item.part, item.shapeId ?? ""].join(" ").trim())
+      .join("; ");
+    const more = entry.evidenceCount > 5 ? ` (+${entry.evidenceCount - 5})` : "";
+    const status = entry.status === "confirmed" ? "confirmed" : "NEEDS HUMAN REVIEW";
+    return `| ${cell(entry.field)} | ${cell(value)} | ${status} | ${cell(entry.reason)} | ${cell(evidence)}${more} |`;
+  });
+  return [
+    "# SLIDEX-RAY brand extraction",
+    "",
+    `Source: ${cell(report.sourcePath)}`,
+    "",
+    "Only confirmed values were written to the config. Review the others and add them by hand.",
+    "",
+    "| Field | Value | Status | Reason | Evidence |",
+    "|---|---|---|---|---|",
+    ...rows,
+    ""
+  ].join("\n");
+}
 async function initBrandConfig(resourceUri?: vscode.Uri): Promise<void> {
   let targetFolder = resourceUri;
   if (targetFolder) {
@@ -194,21 +216,31 @@ async function initBrandConfig(resourceUri?: vscode.Uri): Promise<void> {
   }
 
   const outputPath = path.join(targetFolder.fsPath, "slidex.config.json");
-  let force = false;
-  try {
-    await vscode.workspace.fs.stat(vscode.Uri.file(outputPath));
-    const overwrite = await vscode.window.showWarningMessage(
-      `slidex.config.json already exists in ${targetFolder.fsPath}. Overwrite it?`,
-      { modal: true },
-      "Overwrite"
-    );
-    if (overwrite !== "Overwrite") {
-      return;
-    }
-    force = true;
-  } catch (error: unknown) {
-    if (!((error as { code?: string }).code === "FileNotFound" || (error as { name?: string }).name === "FileNotFound")) {
+  const exists = async (filePath: string) => {
+    try {
+      await vscode.workspace.fs.stat(vscode.Uri.file(filePath));
+      return true;
+    } catch (error: unknown) {
+      if ((error as { code?: string }).code === "FileNotFound") {
+        return false;
+      }
       throw error;
+    }
+  };
+  let force = false;
+  const existing = [outputPath, ...(selected.value === "from-pptx" ? [brandReportPath(outputPath)] : [])];
+  for (const filePath of existing) {
+    if (await exists(filePath)) {
+      const overwrite = await vscode.window.showWarningMessage(
+        `${path.basename(filePath)} already exists in ${targetFolder.fsPath}. Overwrite the generated files?`,
+        { modal: true },
+        "Overwrite"
+      );
+      if (overwrite !== "Overwrite") {
+        return;
+      }
+      force = true;
+      break;
     }
   }
 
@@ -238,7 +270,16 @@ async function initBrandConfig(resourceUri?: vscode.Uri): Promise<void> {
   }));
   const document = await vscode.workspace.openTextDocument(vscode.Uri.file(result.writtenPath));
   await vscode.window.showTextDocument(document, { preview: false });
-  void vscode.window.showInformationMessage(`SLIDEX-RAY created slidex.config.json (${result.source}).`);
+  if (!result.report) {
+    void vscode.window.showInformationMessage(`SLIDEX-RAY created slidex.config.json (${result.source}).`);
+    return;
+  }
+  const summary = await vscode.workspace.openTextDocument({ language: "markdown", content: brandReportMarkdown(result.report) });
+  await vscode.window.showTextDocument(summary, { preview: false, viewColumn: vscode.ViewColumn.Beside });
+  const reviewCount = result.report.candidates.filter((entry) => entry.status === "needs-review").length;
+  void vscode.window.showInformationMessage(
+    `SLIDEX-RAY created slidex.config.json. ${reviewCount} candidate(s) need human review; evidence is in ${path.basename(result.reportPath!)}.`
+  );
 }
 
 async function scanWorkspace(): Promise<void> {
@@ -246,7 +287,7 @@ async function scanWorkspace(): Promise<void> {
     void vscode.window.showWarningMessage("Open a workspace before scanning PPTX files.");
     return;
   }
-  const files = await vscode.workspace.findFiles("**/*.pptx", "**/{node_modules,dist,.git}/**", 100);
+  const files = await vscode.workspace.findFiles("**/*.pptx", "**/{node_modules,dist,.git,.slidex}/**", 100);
   if (files.length === 0) {
     void vscode.window.showInformationMessage("SLIDEX-RAY found no PPTX files in the workspace.");
     return;
@@ -273,14 +314,12 @@ export function activate(context: vscode.ExtensionContext): void {
   }));
   context.subscriptions.push(vscode.commands.registerCommand("slidexRay.scanWorkspace", scanWorkspace));
   context.subscriptions.push(vscode.commands.registerCommand("slidex-ray.initConfig", initBrandConfig));
-  context.subscriptions.push(vscode.commands.registerCommand("slidexRay.previewSafeMarginRepair", async (
+  context.subscriptions.push(vscode.commands.registerCommand("slidexRay.previewRepair", async (
     uriValue?: vscode.Uri,
     anomalyId?: string
   ) => {
     const uri = uriValue ?? await selectActivePptx();
-    if (uri) {
-      await previewSafeMarginRepair(uri, anomalyId);
-    }
+    return uri ? previewRepair(uri, anomalyId) : undefined;
   }));
   context.subscriptions.push(vscode.commands.registerCommand("slidexRay.copyAiReport", async () => {
     const result = await latestResult();
@@ -315,22 +354,17 @@ export function activate(context: vscode.ExtensionContext): void {
         const actions: vscode.CodeAction[] = [];
         const scan = diagnostics.get(_document.uri.fsPath);
         for (const diagnostic of codeActionContext.diagnostics) {
-          const anomalyId = scan ? findSafeMarginAnomalyId(scan, diagnostic) : undefined;
-          if (!anomalyId) {
-            continue;
+          for (const anomaly of scan ? findDiagnosticAnomalies(scan, diagnostic) : []) {
+            const title = `Compare repair before and after (Slide ${anomaly.unitIndex})`;
+            const action = new vscode.CodeAction(title, vscode.CodeActionKind.QuickFix);
+            action.diagnostics = [diagnostic];
+            action.command = {
+              title,
+              command: "slidexRay.previewRepair",
+              arguments: [_document.uri, anomaly.id]
+            };
+            actions.push(action);
           }
-          const action = new vscode.CodeAction(
-            "Preview safe-margin correction",
-            vscode.CodeActionKind.QuickFix
-          );
-          action.diagnostics = [diagnostic];
-          action.isPreferred = true;
-          action.command = {
-            title: "Preview safe-margin correction",
-            command: "slidexRay.previewSafeMarginRepair",
-            arguments: [_document.uri, anomalyId]
-          };
-          actions.push(action);
         }
         return actions;
       }
@@ -360,7 +394,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(watcher);
   context.subscriptions.push(watcher.onDidChange((uri) => {
     const autoScan = vscode.workspace.getConfiguration("slidexRay", uri).get<boolean>("autoScanOnSave", true);
-    if (autoScan) {
+    if (autoScan && !uri.fsPath.split(path.sep).includes(".slidex")) {
       void scanUri(uri, true);
     }
   }));

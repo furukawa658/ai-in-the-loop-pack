@@ -74,6 +74,8 @@ node dist/cli.cjs init --from .\approved-master.pptx
 
 VS Codeでは「SLIDEX-RAY: Initialize Brand Config (slidex.config.json)」から同じ設定を生成できる。
 
+`init --from`はdeckを書き換えず、themeまたはslide masterが定義し、slideの内容と食い違わない値だけを設定へ書く。全候補の理由、slide番号、図形IDは`slidex.config.evidence.json`へ保存する。`needs-review`の候補は人が確認してから追記する。画像はページ余白の判定だけに使う。
+
 lane Aはgeometryやブランドfontなどの確定的patchである。lane Bは意味判断を含む文章修正で、`SLD-TXT-001`の`textBudget`または`SLD-DLV-004`を確認し、`slidex_get_shapes`の`textHash`を使って`expectedTextHash`付き`replace_text`を適用する。group内shape、stale hash、ambiguityがある場合は停止する。
 
 ## エージェントの入力と出力
@@ -85,7 +87,7 @@ lane Aはgeometryやブランドfontなどの確定的patchである。lane Bは
 
 ## VS Codeの問題パネル
 
-エクスプローラーで `.pptx` を右クリックし、**SLIDEX-RAY: Scan Deck (Problems Panel)** を実行する。各指摘はルールIDと重大度を標準の問題ビューへ表示する。safe-margin指摘は、修正内容の確認後にQuick Fixを適用できる。保存時の自動scanが不要なら `slidexRay.autoScanOnSave` を無効にする。
+エクスプローラーで `.pptx` を右クリックし、**SLIDEX-RAY: Scan Deck (Problems Panel)** を実行する。各指摘はルールIDと重大度を標準の問題ビューへ表示する。修復できる指摘は、問題ビューのQuick Fixまたは「SLIDEX-RAY: Compare Finding Repair (Before / After)」で修正前後を比較できる。修復は`.slidex/preview/`のコピーへ適用し、元のPPTXは書き換えない。対象領域の図はPPTXの構造から描いた模式図で、PowerPointの描画ではない。保存時の自動scanが不要なら `slidexRay.autoScanOnSave` を無効にする。
 
 ## CLIとGitHub Actions
 

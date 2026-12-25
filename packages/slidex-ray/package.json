@@ -2,7 +2,7 @@
   "name": "slidex-ray",
   "displayName": "SLIDEX-X-RAY: PowerPoint & PPTX Linter MCP",
   "description": "MCP server and PowerPoint linter for AI agents to scan and auto-fix PPTX layout and brand-rule defects locally.",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "type": "module",
@@ -78,8 +78,8 @@
         "title": "SLIDEX-RAY: Scan Workspace"
       },
       {
-        "command": "slidexRay.previewSafeMarginRepair",
-        "title": "SLIDEX-RAY: Preview Safe-Margin Patch"
+        "command": "slidexRay.previewRepair",
+        "title": "SLIDEX-RAY: Compare Finding Repair (Before / After)"
       },
       {
         "command": "slidexRay.copyAiReport",
@@ -154,9 +154,10 @@
     "build:native": "cargo build --locked --release --target wasm32-unknown-unknown --manifest-path rust-core/Cargo.toml",
     "build": "npm run build:native && tsc -p tsconfig.json && node build.mjs",
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "cargo test --locked --manifest-path rust-core/Cargo.toml && npm run build:native && tsc -p tsconfig.json && node --test dist-ts/test/agent-output.test.js dist-ts/test/scanner.test.js dist-ts/test/patch.test.js dist-ts/test/extension-repair.test.js dist-ts/test/visual.test.js dist-ts/test/brand.test.js && npm run build && node test/transport.mjs",
+    "test": "cargo test --locked --manifest-path rust-core/Cargo.toml && npm run build:native && tsc -p tsconfig.json && node --test dist-ts/test/agent-output.test.js dist-ts/test/scanner.test.js dist-ts/test/patch.test.js dist-ts/test/preview.test.js dist-ts/test/visual.test.js dist-ts/test/brand.test.js dist-ts/test/brand-extract.test.js && npm run build && node test/transport.mjs",
     "benchmark:native": "cargo test --locked --manifest-path rust-core/Cargo.toml && npm run build:native && tsc -p tsconfig.json && node test/benchmark-native.mjs",
     "test:vsix": "node test/vsix-smoke.mjs",
+    "test:vscode": "tsc -p tsconfig.json && node test/vscode/run.mjs",
     "package": "npm run build && vsce package --no-dependencies"
   },
   "dependencies": {

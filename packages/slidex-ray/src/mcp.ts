@@ -22,13 +22,13 @@ import {
   type SafeMargin,
   type SlidePatchApplyResult
 } from "./patch.js";
-import { assertCompatibleScans, parseQualityProfile, scanPptx, scanQualityProfile } from "./scanner.js";
+import { assertCompatibleScans, parseQualityProfile, scanPptx, scanQualityProfile, type SlidexScanResult } from "./scanner.js";
 import { analyzeRenderedSlides } from "./visual.js";
 
 
 const DEFAULT_MARGIN: SafeMargin = { left: 0.05, right: 0.05, top: 0.06, bottom: 0.07 };
 const DEFAULT_MAX_ANOMALIES = 30;
-const SERVER_VERSION = "0.8.1";
+const SERVER_VERSION = "0.9.0";
 
 const INSTRUCTIONS = [
   `SLIDEX-RAY v${SERVER_VERSION}. Core loop: slidex_scan -> inspect findings -> deterministic slidex_plan_patch or agent rewrite -> slidex_apply_patch -> rescan and slidex_diff_scans.`,
@@ -267,7 +267,10 @@ async function planPatchTool(argumentsValue: Record<string, unknown>): Promise<u
   }
   const scan = await readJson<ScanResult>(reportPath);
   const requested = Array.isArray(argumentsValue.anomalyIds) ? argumentsValue.anomalyIds.map(String) : undefined;
-  const margin = { ...DEFAULT_MARGIN, ...((argumentsValue.safeMargin ?? {}) as Partial<SafeMargin>) };
+  const margin = {
+    ...((scan as Partial<SlidexScanResult>).safeMargin ?? DEFAULT_MARGIN),
+    ...((argumentsValue.safeMargin ?? {}) as Partial<SafeMargin>)
+  };
   const candidates = scan.anomalies.filter((anomaly) => requested ? requested.includes(anomaly.id) : isRepairableAnomaly(anomaly.code));
   const patches: XrayPatchSet["patches"] = [];
   const skipped: { id: string; reason: string }[] = [];
@@ -471,7 +474,7 @@ input.on("line", async (line: string) => {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "slidex-ray", version: "0.8.1" },
+          serverInfo: { name: "slidex-ray", version: "0.9.0" },
           instructions: INSTRUCTIONS
         }
       });

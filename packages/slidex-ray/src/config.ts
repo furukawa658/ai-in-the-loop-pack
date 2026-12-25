@@ -23,6 +23,17 @@ export interface DeliveryConfig {
   enableDefaultPlaceholders?: boolean;
 }
 
+export interface SafeMargin {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+export interface LayoutConfig {
+  safeMargin?: SafeMargin;
+}
+
 export interface SlidexConfig {
   $schema?: string;
   version: 1;
@@ -30,6 +41,7 @@ export interface SlidexConfig {
   typography?: TypographyConfig;
   palette?: PaletteConfig;
   delivery?: DeliveryConfig;
+  layout?: LayoutConfig;
 }
 
 export interface ResolvedConfig {
@@ -166,6 +178,28 @@ export function validateSlidexConfig(value: unknown, sourcePath = CONFIG_FILE_NA
       disallowHiddenSlides: optionalBoolean(delivery, "disallowHiddenSlides", sourcePath),
       enableDefaultPlaceholders: optionalBoolean(delivery, "enableDefaultPlaceholders", sourcePath)
     };
+  }
+
+  if (source.layout !== undefined) {
+    if (typeof source.layout !== "object" || source.layout === null || Array.isArray(source.layout)) {
+      throw configError(sourcePath, '"layout" must be an object.');
+    }
+    const safeMargin = (source.layout as Record<string, unknown>).safeMargin;
+    config.layout = {};
+    if (safeMargin !== undefined) {
+      if (typeof safeMargin !== "object" || safeMargin === null || Array.isArray(safeMargin)) {
+        throw configError(sourcePath, '"layout.safeMargin" must be an object.');
+      }
+      const margin = safeMargin as Record<string, unknown>;
+      const side = (key: keyof SafeMargin): number => {
+        const value = optionalNumber(margin, key, sourcePath, 0, 0.45);
+        if (value === undefined) {
+          throw configError(sourcePath, `"layout.safeMargin.${key}" is required.`);
+        }
+        return value;
+      };
+      config.layout.safeMargin = { left: side("left"), right: side("right"), top: side("top"), bottom: side("bottom") };
+    }
   }
 
   return config;

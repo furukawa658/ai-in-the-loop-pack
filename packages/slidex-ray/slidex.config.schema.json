@@ -50,6 +50,24 @@
         "disallowHiddenSlides": { "type": "boolean" },
         "enableDefaultPlaceholders": { "type": "boolean" }
       }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "safeMargin": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["left", "right", "top", "bottom"],
+          "description": "Page margins as fractions of slide width or height.",
+          "properties": {
+            "left": { "type": "number", "minimum": 0, "maximum": 0.45 },
+            "right": { "type": "number", "minimum": 0, "maximum": 0.45 },
+            "top": { "type": "number", "minimum": 0, "maximum": 0.45 },
+            "bottom": { "type": "number", "minimum": 0, "maximum": 0.45 }
+          }
+        }
+      }
     }
   }
 }

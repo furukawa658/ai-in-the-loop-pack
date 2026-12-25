@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 - 2026-12-25
+
+- Brand extraction from a PPTX (`init --from`) now writes only values that are declared by the theme or slide master and consistent with the slides. It no longer fills fonts, colors, or sizes with defaults.
+- Added a `<config>.evidence.json` report with the reason, slide, and shape ID for every candidate, and marks ambiguous candidates for human review.
+- Added `layout.safeMargin` to `slidex.config.json`; scans and safe-margin repairs use it.
+- Replaced the in-place safe-margin preview with `Compare Finding Repair (Before / After)`: the repair is applied to a copy under `.slidex/preview/`, and the panel shows the target area, nearby finding changes, and both file hashes.
+- Shapes placed exactly on a safe margin are no longer reported because of floating-point error.
+- Theme font references are no longer reported as `FONT_FAMILY_NOT_ALLOWED`.
+
 ## 0.8.1 - 2026-12-25
 
 - Updated Marketplace discovery metadata and README acquisition guidance.

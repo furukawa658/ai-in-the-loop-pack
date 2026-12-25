@@ -1587,6 +1587,8 @@ fn add_anomaly(
     });
 }
 
+const MARGIN_TOLERANCE: f64 = 0.0001;
+
 fn detect_anomalies(slide: usize, shapes: &[Shape], safe: [f64; 4]) -> Vec<Anomaly> {
     let mut output = Vec::new();
     let mut sequence = 0;
@@ -1625,10 +1627,11 @@ fn detect_anomalies(slide: usize, shapes: &[Shape], safe: [f64; 4]) -> Vec<Anoma
             || shape.bounds.y < 0.0
             || shape.bounds.right > 1.0
             || shape.bounds.bottom > 1.0;
-        let margin = shape.bounds.x < safe[0]
-            || shape.bounds.y < safe[2]
-            || shape.bounds.right > 1.0 - safe[1]
-            || shape.bounds.bottom > 1.0 - safe[3];
+        // Shapes placed exactly on the margin must not be flagged by floating-point error.
+        let margin = shape.bounds.x < safe[0] - MARGIN_TOLERANCE
+            || shape.bounds.y < safe[2] - MARGIN_TOLERANCE
+            || shape.bounds.right > 1.0 - safe[1] + MARGIN_TOLERANCE
+            || shape.bounds.bottom > 1.0 - safe[3] + MARGIN_TOLERANCE;
         if (off_canvas || margin)
             && shape.bounds.w * shape.bounds.h < 0.7
             && !is_template_margin_element(shape)
