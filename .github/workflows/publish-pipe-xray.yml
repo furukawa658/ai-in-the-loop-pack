@@ -56,4 +56,4 @@ jobs:
         shell: bash
         run: |
           VSIX_FILE=$(find packages/pipe-xray -maxdepth 1 -name '*.vsix' -print -quit)
-          npx @vscode/vsce publish --packagePath "$VSIX_FILE"
+          npx @vscode/vsce publish --packagePath "$VSIX_FILE" --skip-duplicate

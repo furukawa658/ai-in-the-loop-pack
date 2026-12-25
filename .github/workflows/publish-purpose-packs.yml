@@ -104,7 +104,7 @@ jobs:
             echo "Expected Purpose Pack VSIX was not created: $VSIX_FILE" >&2
             exit 1
           fi
-          npx @vscode/vsce publish --packagePath "$VSIX_FILE"
+          npx @vscode/vsce publish --packagePath "$VSIX_FILE" --skip-duplicate
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
