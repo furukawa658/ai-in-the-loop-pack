@@ -39,7 +39,7 @@ AGENT GUARD PACKは廃止した。構造ガード、ContextTrim、Hyogiは、既
 | CI・レジリエンス | [X-RAY CI and Resilience Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-ci-resilience-pack) |
 | 全X-RAY系列 | [AI-IN-THE-LOOP Complete X-RAY Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) |
 
-Java-X-RAY、Python-X-RAY、Rust-X-RAYは単独拡張として利用できる。
+Java-X-RAY、Python-X-RAY、Rust-X-RAYは単独拡張として利用できる。DOCKER-X-RAYはDockerfileをビルド前に検査する単独拡張である。
 
 ## エージェントループ
 
@@ -76,6 +76,7 @@ DOC-X-RAYとDIAGRAM-X-RAYは、Markdown内の同じMermaid blockへ一致するt
 | [RUST-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | `.rs`、`Cargo.toml` | `rust_scan`、`rust_heal` |
 | [PYTHON-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | `.py` | `pythonx_map`、`pythonx_impact`、`pythonx_scaffold`、`pythonx_scan`、`pythonx_heal` |
 | [TYPESCRIPT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.typescript-xray) | `.ts`、`.tsx`、`.mts`、`.cts` | `typescriptx_map`、`typescriptx_impact`、`typescriptx_scan`、`typescriptx_heal`、`typescriptx_diff_scans` |
+| [DOCKER-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.docker-xray) | `Dockerfile`、`Containerfile` | `dockerx_scan`、`dockerx_scan_workspace`、`dockerx_diff_scans`、`dockerx_explain_rule` |
 | [OPENAPI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | OpenAPI 3.1 YAML・JSON | `openapi_scan`、`openapi_heal`、`openapi_scan_project`、`openapi_check_drift`、`openapi_probe`、`openapi_slice` |
 | [UI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | Windows UI Automation・CDPブラウザUI | `ui_scan`、`ui_act` |
 | [A11Y-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.a11y-xray) | HTML・local browser page | `a11yx_scan`、`a11yx_probe`、`a11yx_repair`、`a11yx_diff_scans` |
@@ -116,6 +117,7 @@ packages/
   rust-xray/       # Rust AST診断と限定修正
   python-xray/     # Python構造map・影響・scan・限定修正
   typescript-xray/ # TypeScript構造map・影響・scan・限定修正
+  docker-xray/     # Dockerfileの固定漏れ・ビルドコンテキスト・ステージ参照の事前検査（単独拡張）
   openapi-xray/    # OpenAPI 3.1・契約drift・限定修正
   zod-xray/        # TypeScript Zod診断・確定的schema tool
   ui-xray/         # Windows UIA・ブラウザCDPのscan/action/diff
