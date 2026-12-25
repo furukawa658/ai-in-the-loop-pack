@@ -96,7 +96,7 @@ internal static class Program
                     {
                         protocolVersion = "2024-11-05",
                         capabilities = new { tools = new { } },
-                        serverInfo = new { name = "csharp-xray-roslyn", version = "0.2.0" }
+                        serverInfo = new { name = "csharp-xray-roslyn", version = "0.2.1" }
                     },
                     "tools/list" => new { tools = McpTools() },
                     "tools/call" => await CallMcpToolAsync(root.GetProperty("params")),
@@ -198,7 +198,7 @@ internal static class Program
             }
         }
 
-        return new AnalysisResult("0.2.0", files, diagnostics);
+        return new AnalysisResult("0.2.1", files, diagnostics);
     }
 
     private static IEnumerable<Finding> AnalyzeSyncOverAsync(SyntaxNode root, SemanticModel model, string source)

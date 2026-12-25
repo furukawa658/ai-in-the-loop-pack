@@ -2,7 +2,7 @@
   "name": "csharp-xray-analyzer",
   "displayName": "CSHARP-X-RAY",
   "description": "Roslyn C# analyzer, safe repair guard, Git change verifier, and SARIF/MCP scanner for ASP.NET Core, EF Core, Blazor, and IIS.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",

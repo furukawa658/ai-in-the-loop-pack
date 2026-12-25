@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 - 2026-12-25
+
+- Added MCP Registry ownership metadata for the NuGet MCP tool.
+- Added OIDC-based MCP Registry publishing after NuGet publication.
+
 ## 0.2.0 - 2026-12-24
 
 - Added Roslyn semantic scanning for sync-over-async, disposable ownership, transaction scopes, and DI graphs.

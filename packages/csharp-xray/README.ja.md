@@ -94,7 +94,7 @@ csharp-xray diff .\before.json .\after.json --fail-on-regressed
 **Copy MCP Configuration**でローカルstdio MCPサーバーの設定を取得できる。標準出力にはJSON-RPC応答だけを出す。NuGet版は次のコマンドで起動する。
 
 ```powershell
-dnx CSharpXray.Roslyn@0.2.0 --yes mcp
+dnx CSharpXray.Roslyn@0.2.1 --yes mcp
 ```
 
 ## NuGetとCI
@@ -102,7 +102,7 @@ dnx CSharpXray.Roslyn@0.2.0 --yes mcp
 IDEとビルドへアナライザーを導入する。
 
 ```powershell
-dotnet add package CSharpXray.Analyzers --version 0.2.0
+dotnet add package CSharpXray.Analyzers --version 0.2.1
 ```
 
 変更行だけをSARIFでGitHub Code Scanningへ送る。

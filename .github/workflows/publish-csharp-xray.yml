@@ -18,6 +18,20 @@ jobs:
       NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
     steps:
       - uses: actions/checkout@v4
+      - name: Validate publication credentials
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$NUGET_API_KEY" ]]; then
+            echo "::error::NUGET_API_KEY is not configured."
+            exit 1
+          fi
+          if [[ -z "$VSCE_PAT" ]]; then
+            echo "::error::VSCE_PAT is not configured."
+            exit 1
+          fi
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -61,7 +75,6 @@ jobs:
             gh release create "$RELEASE_VERSION" "${ARTIFACTS[@]}" --title "CSHARP-X-RAY v${RELEASE_VERSION#csharp-v}" --generate-notes --target "$GITHUB_SHA"
           fi
       - name: Publish NuGet packages
-        if: ${{ env.NUGET_API_KEY != '' }}
         shell: bash
         run: |
           for PACKAGE in packages/csharp-xray/artifacts/nuget/*.nupkg; do
@@ -74,3 +87,58 @@ jobs:
         run: |
           VSIX_FILE=$(find packages/csharp-xray -maxdepth 1 -name '*.vsix' -print -quit)
           npx @vscode/vsce publish --packagePath "$VSIX_FILE"
+
+  publish-mcp-registry:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Download and verify mcp-publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+      - name: Wait for NuGet package visibility
+        working-directory: packages/csharp-xray/dotnet/CSharpXray.Roslyn/.mcp
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="$(jq -r '.packages[0].identifier' server.json)"
+          version="$(jq -r '.packages[0].version' server.json)"
+          index_url="https://api.nuget.org/v3-flatcontainer/${package,,}/index.json"
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --location "$index_url" | jq -e --arg version "$version" '.versions | index($version) != null' >/dev/null; then
+              exit 0
+            fi
+            echo "NuGet package $package $version is not visible yet (attempt $attempt/12)."
+            sleep 10
+          done
+          echo "NuGet package $package $version was not visible after 120 seconds." >&2
+          exit 1
+      - name: Validate MCP Registry metadata
+        working-directory: packages/csharp-xray/dotnet/CSharpXray.Roslyn/.mcp
+        run: |
+          "$GITHUB_WORKSPACE/mcp-publisher" validate
+      - name: Publish to MCP Registry
+        working-directory: packages/csharp-xray/dotnet/CSharpXray.Roslyn/.mcp
+        run: |
+          "$GITHUB_WORKSPACE/mcp-publisher" login github-oidc
+          "$GITHUB_WORKSPACE/mcp-publisher" publish
