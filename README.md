@@ -39,7 +39,7 @@ Choose an installation unit by repeated workflow, then install individual langua
 | CI and resilience | [X-RAY CI and Resilience Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-ci-resilience-pack) |
 | Every X-RAY family | [AI-IN-THE-LOOP Complete X-RAY Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) |
 
-Java-X-RAY, Python-X-RAY, and Rust-X-RAY stay available as standalone language extensions.
+Java-X-RAY, Python-X-RAY, and Rust-X-RAY stay available as standalone language extensions. DOCKER-X-RAY is a standalone extension for Dockerfile preflight checks.
 
 ## Agent Loop
 
@@ -74,6 +74,7 @@ Each report exposes stable IDs, locations, severity, rule-specific evidence, and
 | [RUST-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.rust-xray) | `.rs`, `Cargo.toml` | `rust_scan`, `rust_heal` |
 | [PYTHON-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray) | `.py` | `pythonx_map`, `pythonx_impact`, `pythonx_scaffold`, `pythonx_scan`, `pythonx_heal` |
 | [TYPESCRIPT-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.typescript-xray) | `.ts`, `.tsx`, `.mts`, `.cts` | `typescriptx_map`, `typescriptx_impact`, `typescriptx_scan`, `typescriptx_heal`, `typescriptx_diff_scans` |
+| [DOCKER-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.docker-xray) | `Dockerfile`, `Containerfile` | `dockerx_scan`, `dockerx_scan_workspace`, `dockerx_diff_scans`, `dockerx_explain_rule` |
 | [OPENAPI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray) | OpenAPI 3.1 YAML / JSON | `openapi_scan`, `openapi_heal`, `openapi_scan_project`, `openapi_check_drift`, `openapi_probe`, `openapi_slice` |
 | [UI-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ui-xray) | Windows UI Automation and CDP browser UI | `ui_scan`, `ui_act` |
 | [A11Y-X-RAY](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.a11y-xray) | HTML and local browser pages | `a11yx_scan`, `a11yx_probe`, `a11yx_repair`, `a11yx_diff_scans` |
@@ -114,6 +115,7 @@ packages/
   rust-xray/       # Rust AST diagnostics and guarded repairs
   python-xray/     # Python project context, impact, scan, and guarded repair
   typescript-xray/ # TypeScript project map, impact, scan, and guarded repair
+  docker-xray/     # Dockerfile pinning, build-context, and stage-reference preflight (standalone)
   openapi-xray/    # OpenAPI 3.1, contract drift, and bounded repair
   zod-xray/        # TypeScript Zod diagnostics and deterministic schema tools
   ui-xray/         # Windows UIA and browser CDP scan/action/diff

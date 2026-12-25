@@ -21,7 +21,8 @@ const products = [
   { directory: "rust-xray", id: "ShunsukeF.rust-xray", mcp: "rust-xray.local" },
   { directory: "python-xray", id: "ShunsukeF.python-xray", mcp: "python-xray.local" },
   { directory: "openapi-xray", id: "ShunsukeF.openapi-xray", mcp: "openapi-xray.local" },
-  { directory: "zod-xray", id: "ShunsukeF.zod-xray", mcp: "shunsukef.zod-xray-mcp" }
+  { directory: "zod-xray", id: "ShunsukeF.zod-xray", mcp: "shunsukef.zod-xray-mcp" },
+  { directory: "docker-xray", id: "ShunsukeF.docker-xray", mcp: "docker-xray.local", standalone: true }
 ];
 
 const productVersions = new Map();
@@ -163,6 +164,15 @@ const typescriptMcp = await readFile(path.join(typescriptRoot, "src", "mcp.ts"),
 assert.match(typescriptMcp, new RegExp(`version: "${typescriptManifest.version.replaceAll(".", "\\.")}"`), "typescript-xray: MCP version");
 assert.match(typescriptMcp, /TSX_BOUNDARY/, "typescript-xray: workspace boundary");
 
+const dockerRoot = path.join(root, "packages", "docker-xray", "src");
+assert.match(await readFile(path.join(dockerRoot, "scanner.ts"), "utf8"), /DOCKERX_BOUNDARY/, "docker-xray: workspace boundary");
+assert.match(await readFile(path.join(dockerRoot, "mcp.ts"), "utf8"), /assertInsideRoots\(configured, requested/, "docker-xray: workspaceRoot cannot widen the boundary");
+for (const file of await sourceFiles(dockerRoot)) {
+  // cli.ts writes only the report named by --json.
+  if (path.basename(file) === "cli.ts") continue;
+  assert.doesNotMatch(await readFile(file, "utf8"), /\b(?:writeFile|appendFile|rename|unlink|rm|rmdir|copyFile)\s*\(/, `${path.relative(root, file)}: docker-xray must stay read-only`);
+}
+
 const lifecycleSource = await readFile(path.join(root, "packages", "xray-core", "src", "lifecycle.ts"), "utf8");
 const slidePatchSource = await readFile(path.join(root, "packages", "slidex-ray", "src", "patch.ts"), "utf8");
 assert.match(lifecycleSource, /runPatchLifecycle/, "shared patch lifecycle export");
@@ -172,7 +182,7 @@ const packRoot = path.join(root, "packages", "extension-pack");
 const pack = JSON.parse(await readFile(path.join(packRoot, "package.json"), "utf8"));
 assert.equal(pack.version, "0.19.1", "Pack version");
 assert.deepEqual(pack.extensionPack, [
-  ...products.filter((product) => !["openapi-xray", "zod-xray"].includes(product.directory)).map((product) => product.id),
+  ...products.filter((product) => !product.standalone && !["openapi-xray", "zod-xray"].includes(product.directory)).map((product) => product.id),
   "ShunsukeF.typescript-xray",
   "ShunsukeF.openapi-xray",
   "ShunsukeF.ui-xray",
