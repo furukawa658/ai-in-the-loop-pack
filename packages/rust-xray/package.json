@@ -2,7 +2,7 @@
   "name": "rust-xray",
   "displayName": "RUST-X-RAY",
   "description": "Deterministic Rust AST gate and guarded repair for AI-generated code, async workflows, and FFI boundaries.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -126,7 +126,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node build.mjs",
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test dist-ts/test/*.test.js && node test/transport.mjs",
+    "test": "cargo test --locked --manifest-path ../../crates/rust-xray/Cargo.toml && npm run build && node --test dist-ts/test/*.test.js && node test/transport.mjs",
     "package": "npm run build && vsce package --no-dependencies"
   },
   "dependencies": {

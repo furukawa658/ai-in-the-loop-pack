@@ -3,6 +3,7 @@ use rust_xray::scanner::{scan_path, scan_source, ScanOptions};
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 static NEXT_TEST: AtomicUsize = AtomicUsize::new(0);
@@ -155,6 +156,36 @@ mod tests {
 }
 
 #[test]
+fn does_not_generate_async_repairs_inside_sync_nested_scopes() {
+    let source = r#"
+use std::time::Duration;
+pub async fn run() {
+    fn nested() {
+        let _ = std::fs::read_to_string("config.txt");
+    }
+    let sync_closure = || std::thread::sleep(Duration::from_millis(1));
+    nested();
+    sync_closure();
+}
+"#;
+    let cargo = "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n\n[dependencies]\ntokio = { version = \"1\", features = [\"fs\", \"time\"] }\n";
+    let fixture = Fixture::in_directory(source, Some(cargo));
+
+    let report = scan_path(&fixture.directory).expect("scan fixture");
+    assert!(report.diagnostics.iter().all(|diagnostic| {
+        !matches!(diagnostic.rule_id.as_str(), "RUST-009" | "RUST-010")
+    }));
+
+    let healed = heal_path(&fixture.directory, Some(&[
+        "RUST-009".to_string(),
+        "RUST-010".to_string(),
+    ]))
+    .expect("heal fixture");
+    assert_eq!(healed.files_modified, 0);
+    assert_eq!(fixture.read(), source);
+}
+
+#[test]
 fn adds_minimal_tokio_features_only_when_requested() {
     let source = r#"
 use std::time::Duration;
@@ -164,7 +195,7 @@ pub async fn run() {
 }
 "#;
     let cargo =
-        "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n\n[dependencies]\nserde = \"1\"\n";
+        "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nserde = \"1\"\n";
     let fixture = Fixture::in_directory(source, Some(cargo));
 
     let default = heal_path(
@@ -196,6 +227,17 @@ pub async fn run() {
         .diagnostics
         .iter()
         .any(|diagnostic| matches!(diagnostic.rule_id.as_str(), "RUST-009" | "RUST-010")));
+    let check = Command::new("cargo")
+        .args(["check", "--quiet", "--manifest-path"])
+        .arg(fixture.directory.join("Cargo.toml"))
+        .output()
+        .expect("run cargo check for healed fixture");
+    assert!(
+        check.status.success(),
+        "cargo check failed:\nstdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&check.stdout),
+        String::from_utf8_lossy(&check.stderr)
+    );
 }
 
 #[test]
