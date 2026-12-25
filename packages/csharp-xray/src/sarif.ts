@@ -16,7 +16,7 @@ export interface SarifLog {
   }>;
 }
 
-export function toSarif(scan: ScanResult, version = "0.2.0"): SarifLog {
+export function toSarif(scan: ScanResult, version = "0.2.1"): SarifLog {
   const codes = [...new Set(scan.anomalies.map((anomaly) => anomaly.code))];
   return {
     version: "2.1.0",

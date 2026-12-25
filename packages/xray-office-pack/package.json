@@ -2,7 +2,7 @@
   "name": "xray-office-pack",
   "displayName": "X-RAY Office Pack for AI Artifact Validation",
   "description": "Install AI-agent scanners for PowerPoint, Excel, Word, PDF, and OCR files in one VS Code extension pack.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "repository": {

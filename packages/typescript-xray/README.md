@@ -1,3 +1,5 @@
+![typescript-xray feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/typescript-xray/media/typescript-xray.jpg)
+
 # TYPESCRIPT-X-RAY
 
 Project maps, impact analysis, and deterministic source guards for TypeScript, built for AI coding agents. It complements `tsc` and ESLint and does not repeat their diagnostics.
@@ -44,3 +46,9 @@ Everything runs locally. Project code is parsed with the TypeScript compiler API
 - API drift compares declared annotations; inferred types are not expanded.
 - A missing finding does not prove that the code is free of the defect.
 - Repairs refuse a stale `expectedHash`, never touch files that are not valid UTF-8, and do not run your tests. Run `tsc` and your tests afterwards.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.typescript-xray&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

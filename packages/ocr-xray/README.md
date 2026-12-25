@@ -116,3 +116,9 @@ OCR-X-RAY complements the other X-ray extensions in [AI-IN-THE-LOOP PACK](https:
 ## License
 
 Apache License 2.0.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ocr-xray&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

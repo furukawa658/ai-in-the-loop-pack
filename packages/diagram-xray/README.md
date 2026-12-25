@@ -114,3 +114,9 @@ The MCP tools are the authoritative agent interface. CLI commands provide the sa
 
 - [Changelog](CHANGELOG.md)
 - Apache License 2.0
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.diagram-xray&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

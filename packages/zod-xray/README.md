@@ -6,7 +6,6 @@ For AI coding agents that generate or edit TypeScript Zod schemas and for develo
 
 [日本語版](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/packages/zod-xray/README.ja.md)
 
-> Demo media is not published yet.
 
 ## Quick start
 
@@ -51,3 +50,9 @@ For AI coding agents that generate or edit TypeScript Zod schemas and for develo
 Requires VS Code 1.105.0 or later. Analysis runs locally and the MCP server rejects paths outside the workspace. ZOD-X-RAY is conservative: dynamic constructors, unresolved references, and custom validators are not guessed. MCP healing returns source for review and never edits workspace files itself. `z.coerce`, provider strict mode, and field-order checks should still be reviewed against the receiving API.
 
 Support: [GitHub Issues](https://github.com/furukawa658/ai-in-the-loop-pack/issues). License: MIT.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.zod-xray&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

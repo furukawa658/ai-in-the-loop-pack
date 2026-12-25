@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 - 2026-12-25
+
+- Updated Marketplace discovery metadata and README acquisition guidance.
+
 ## 0.2.0 - 2026-12-11
 
 - Add `diagramx_compose` for deterministic Mermaid and draw.io generation from logical graph JSON.

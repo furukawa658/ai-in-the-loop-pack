@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 - 2026-12-25
+
+- Updated Marketplace discovery metadata and README acquisition guidance.
+
 ## 0.2.0
 
 - Improve mixed Japanese and English OCR with two-language line selection, Japanese spacing normalization, image upscaling, and EXIF-aware coordinates.

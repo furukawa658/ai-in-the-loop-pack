@@ -84,7 +84,7 @@ function flag(args: ParsedArgs, name: string): string | undefined {
 }
 
 function printHelp(): void {
-  process.stdout.write(`ChaosForge 0.1.2
+  process.stdout.write(`ChaosForge 0.1.3
 Usage:
   chaos-forge proxy --target http://127.0.0.1:5000 [--port 4020] [--profile race-and-flaky]
   chaos-forge serve [--config chaos-forge.json] [--port 4020] [--profile passthrough]

@@ -2,7 +2,7 @@
   "name": "ai-in-the-loop-pack",
   "displayName": "AI-IN-THE-LOOP Complete X-RAY Pack",
   "description": "Install all X-RAY MCP tools for Office files, documentation, TypeScript, accessibility, APIs, testing, CI, UI, and resilience in one VS Code extension pack.",
-  "version": "0.19.0",
+  "version": "0.19.1",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "repository": {

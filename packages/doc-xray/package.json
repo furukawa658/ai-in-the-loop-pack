@@ -1,8 +1,8 @@
 {
   "name": "doc-xray",
-  "displayName": "DOC-X-RAY",
+  "displayName": "DOC-X-RAY: DOCX & Markdown MCP",
   "description": "AI-agent MCP scanner for deterministic Markdown and DOCX structure and relationship evidence.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -29,7 +29,10 @@
     "document",
     "mcp",
     "ai",
-    "xray"
+    "xray",
+    "word",
+    "document-linter",
+    "docs-as-code"
   ],
   "icon": "media/doc-xray.jpg",
   "main": "./dist/extension.cjs",

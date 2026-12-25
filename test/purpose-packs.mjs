@@ -15,13 +15,20 @@ const expected = {
   "xray-web-api-pack": ["ShunsukeF.typescript-xray", "ShunsukeF.a11y-xray", "ShunsukeF.openapi-xray", "ShunsukeF.zod-xray", "ShunsukeF.playwright-xray", "ShunsukeF.mock-xray", "ShunsukeF.ui-xray"],
   "xray-ci-resilience-pack": ["ShunsukeF.pipe-xray", "ShunsukeF.mock-xray", "ShunsukeF.chaos-forge"]
 };
+const expectedVersions = {
+  "xray-office-pack": "0.1.1",
+  "xray-docs-pack": "0.1.1",
+  "xray-dotnet-pack": "0.1.1",
+  "xray-web-api-pack": "0.2.1",
+  "xray-ci-resilience-pack": "0.1.1"
+};
 
 for (const [packName, memberIds] of Object.entries(expected)) {
   const packRoot = path.join(repoRoot, "packages", packName);
   const manifest = JSON.parse(await readFile(path.join(packRoot, "package.json"), "utf8"));
   assert.equal(manifest.name, packName);
   assert.equal(manifest.publisher, "ShunsukeF");
-  assert.equal(manifest.version, packName === "xray-web-api-pack" ? "0.2.0" : "0.1.0");
+  assert.equal(manifest.version, expectedVersions[packName]);
   assert.deepEqual(manifest.extensionPack, memberIds);
   assert.equal(new Set(manifest.extensionPack).size, manifest.extensionPack.length);
   assert.ok(manifest.keywords.length > 0 && manifest.keywords.length <= 30, `${packName}: keywords must stay within 30`);
@@ -45,7 +52,7 @@ for (const [packName, memberIds] of Object.entries(expected)) {
 }
 
 const completeManifest = JSON.parse(await readFile(path.join(repoRoot, "packages/extension-pack/package.json"), "utf8"));
-assert.equal(completeManifest.version, "0.19.0");
+assert.equal(completeManifest.version, "0.19.1");
 assert.equal(completeManifest.extensionPack.length, 21);
 assert.ok(completeManifest.keywords.length <= 30, "Complete pack keywords exceed Marketplace limit");
 assert.ok(completeManifest.categories.includes("Extension Packs"));

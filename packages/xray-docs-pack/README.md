@@ -2,6 +2,8 @@
 [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.xray-docs-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-docs-pack)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
+![xray-docs-pack feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/xray-docs-pack/media/xray-docs-pack.jpg)
+
 # X-RAY Docs Pack
 
 **For AI agents that write and verify Markdown, MDX, DOCX, Mermaid, draw.io, and SVG documentation.**
@@ -37,3 +39,9 @@ Choose the [AI-IN-THE-LOOP Complete Pack](https://marketplace.visualstudio.com/i
 - [Source and issues](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 Apache License 2.0.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-docs-pack&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

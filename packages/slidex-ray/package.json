@@ -1,8 +1,8 @@
 {
   "name": "slidex-ray",
-  "displayName": "SLIDEX-RAY",
+  "displayName": "SLIDEX-X-RAY: PowerPoint & PPTX Linter MCP",
   "description": "MCP server and PowerPoint linter for AI agents to scan and auto-fix PPTX layout and brand-rule defects locally.",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "type": "module",
@@ -49,7 +49,9 @@
     "brand-guidelines",
     "cli",
     "ci",
-    "xray"
+    "xray",
+    "slide-linter",
+    "office-files"
   ],
   "icon": "media/slidex-ray.jpg",
   "main": "./dist/extension.cjs",
@@ -125,7 +127,11 @@
         },
         "slidexRay.profile": {
           "type": "string",
-          "enum": ["presentation", "plan", "partial"],
+          "enum": [
+            "presentation",
+            "plan",
+            "partial"
+          ],
           "default": "presentation",
           "scope": "resource",
           "description": "Quality profile used for SLIDEX-RAY scans."

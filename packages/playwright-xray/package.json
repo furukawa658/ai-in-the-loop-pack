@@ -1,8 +1,8 @@
 {
   "name": "playwright-xray",
-  "displayName": "PLAYWRIGHT-X-RAY",
+  "displayName": "PLAYWRIGHT-X-RAY: Flaky Test Linter MCP",
   "description": "AI-agent MCP scanner and bounded repair engine for flaky Playwright tests and assertion-preserving self-repair.",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -33,7 +33,8 @@
     "ai-agent",
     "static-analysis",
     "flaky-tests",
-    "linter"
+    "linter",
+    "assertions"
   ],
   "icon": "media/playwright-xray.jpg",
   "main": "./dist/extension.cjs",

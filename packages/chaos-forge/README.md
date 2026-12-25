@@ -1,6 +1,8 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.chaos-forge.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chaos-forge)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
+![chaos-forge feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/chaos-forge/media/chaos-forge.jpg)
+
 # ChaosForge
 
 **For AI agents that must make local APIs fail in a reproducible way.**
@@ -163,3 +165,9 @@ npm run package --workspace chaos-forge
 ## License
 
 Apache License 2.0.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chaos-forge&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

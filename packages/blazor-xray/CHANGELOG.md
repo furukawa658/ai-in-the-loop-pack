@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 - 2026-12-25
+
+- Updated Marketplace discovery metadata and README acquisition guidance.
+
 ## 0.1.0 - 2026-12-11
 
 - Add deterministic BLZ-001 through BLZ-016 scanning for Razor, code-behind, scoped CSS, and Program.cs.

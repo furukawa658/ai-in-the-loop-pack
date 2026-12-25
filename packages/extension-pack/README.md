@@ -93,3 +93,9 @@ DOC-X-RAY and DIAGRAM-X-RAY now share stable Mermaid target IDs, content hashes,
 ## License
 
 Apache License 2.0.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

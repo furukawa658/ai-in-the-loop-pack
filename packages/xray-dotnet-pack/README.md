@@ -2,6 +2,8 @@
 [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.xray-dotnet-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-dotnet-pack)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
+![xray-dotnet-pack feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/xray-dotnet-pack/media/xray-dotnet-pack.jpg)
+
 # X-RAY .NET Pack
 
 **For AI agents that generate, review, and safely repair C#, ASP.NET Core, and Blazor projects.**
@@ -34,3 +36,9 @@ Java, Python, and Rust X-RAY remain standalone extension installs because each l
 - [Source and issues](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 Apache License 2.0.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-dotnet-pack&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

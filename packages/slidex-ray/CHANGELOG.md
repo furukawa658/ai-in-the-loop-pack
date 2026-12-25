@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 - 2026-12-25
+
+- Updated Marketplace discovery metadata and README acquisition guidance.
+
 ## 0.8.0 - 2026-12-24
 
 - Added a `.pptx` Explorer context-menu scan command that opens VS Code Problems with rule-level findings and existing Quick Fix support, including remote-workspace URIs.

@@ -1,8 +1,8 @@
 {
   "name": "diagram-xray",
-  "displayName": "DIAGRAM-X-RAY",
+  "displayName": "DIAGRAM-X-RAY: Mermaid & draw.io MCP",
   "description": "AI-agent MCP diagram compiler, scanner, and bounded repair engine for Mermaid, draw.io, and SVG.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -35,7 +35,9 @@
     "self-healing",
     "svg",
     "validator",
-    "xray"
+    "xray",
+    "architecture-diagram",
+    "diagram-linter"
   ],
   "icon": "media/diagram-xray.jpg",
   "main": "./dist/extension.cjs",

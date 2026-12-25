@@ -55,7 +55,7 @@ readline.createInterface({ input: process.stdin, terminal: false }).on("line", a
   if (request.id === undefined || request.id === null) return;
   try {
     if (request.method === "initialize") {
-      send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "openapi-xray", version: "0.1.0" } } });
+      send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "openapi-xray", version: "0.1.1" } } });
     } else if (request.method === "tools/list") {
       send({ jsonrpc: "2.0", id: request.id, result: { tools: tools() } });
     } else if (request.method === "tools/call") {

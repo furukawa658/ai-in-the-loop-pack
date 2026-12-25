@@ -2,7 +2,7 @@
   "name": "ui-xray",
   "displayName": "UI-X-RAY: Windows UI Automation MCP",
   "description": "Let AI agents read, operate, verify, and compare Windows applications and browser UI with deterministic IDs and state diffs.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "mcpName": "io.github.furukawa658/ui-xray",
   "publisher": "ShunsukeF",
   "type": "module",
@@ -18,17 +18,51 @@
   "engines": {
     "vscode": "^1.102.0"
   },
-  "categories": ["AI", "Testing"],
-  "keywords": ["ui-automation", "ui-testing", "desktop-automation", "windows-automation", "computer-use", "rpa", "winforms", "wpf", "electron", "webview2", "browser-automation", "accessibility", "cdp", "mcp", "copilot", "ai-agent", "set-of-mark"],
-  "files": ["dist", "bin", "media", "README.md", "README.ja.md", "LICENSE.txt", "copilot-instructions.md", "server.json"],
-  "publishConfig": { "access": "public" },
+  "categories": [
+    "AI",
+    "Testing"
+  ],
+  "keywords": [
+    "ui-automation",
+    "ui-testing",
+    "desktop-automation",
+    "windows-automation",
+    "computer-use",
+    "rpa",
+    "winforms",
+    "wpf",
+    "electron",
+    "webview2",
+    "browser-automation",
+    "accessibility",
+    "cdp",
+    "mcp",
+    "copilot",
+    "ai-agent",
+    "set-of-mark"
+  ],
+  "files": [
+    "dist",
+    "bin",
+    "media",
+    "README.md",
+    "README.ja.md",
+    "LICENSE.txt",
+    "copilot-instructions.md",
+    "server.json"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "icon": "media/ui-xray.jpg",
   "main": "./dist/extension.cjs",
   "bin": {
     "ui-xray": "./dist/mcp.cjs",
     "ui-xray-cli": "./dist/cli.cjs"
   },
-  "extensionKind": ["workspace"],
+  "extensionKind": [
+    "workspace"
+  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false
@@ -42,17 +76,35 @@
   ],
   "contributes": {
     "commands": [
-      { "command": "uiXray.scanWindow", "title": "UI-X-RAY: Scan Windows Window" },
-      { "command": "uiXray.scanCdp", "title": "UI-X-RAY: Scan Browser via CDP" },
-      { "command": "uiXray.copyAiReport", "title": "UI-X-RAY: Copy Latest AI Report" }
+      {
+        "command": "uiXray.scanWindow",
+        "title": "UI-X-RAY: Scan Windows Window"
+      },
+      {
+        "command": "uiXray.scanCdp",
+        "title": "UI-X-RAY: Scan Browser via CDP"
+      },
+      {
+        "command": "uiXray.copyAiReport",
+        "title": "UI-X-RAY: Copy Latest AI Report"
+      }
     ],
     "mcpServerDefinitionProviders": [
-      { "id": "ui-xray.local", "label": "UI-X-RAY local UI scanner and actor" }
+      {
+        "id": "ui-xray.local",
+        "label": "UI-X-RAY local UI scanner and actor"
+      }
     ],
     "languageModelTools": [
       {
         "name": "ui_scan",
-        "tags": ["ui", "automation", "testing", "windows", "cdp"],
+        "tags": [
+          "ui",
+          "automation",
+          "testing",
+          "windows",
+          "cdp"
+        ],
         "toolReferenceName": "ui_scan",
         "displayName": "UI-X-RAY: Scan Window or Browser UI",
         "modelDescription": "Scan a Windows application through UI Automation or a browser through Chrome DevTools Protocol into a compact UI tree with stable element IDs, bounds, state, and optional Set-of-Mark image.",
@@ -60,24 +112,63 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "mode": { "type": "string", "enum": ["uia", "cdp"] },
-            "windowTitle": { "type": "string" },
-            "processName": { "type": "string" },
-            "cdpEndpoint": { "type": "string", "default": "http://127.0.0.1:9222" },
-            "urlSubstr": { "type": "string" },
-            "withSomImage": { "type": "boolean", "default": false },
-            "roleContains": { "type": "string" },
-            "nameContains": { "type": "string" },
-            "maxElements": { "type": "integer", "minimum": 1 },
-            "waitForRole": { "type": "string" },
-            "waitForName": { "type": "string" },
-            "waitTimeoutMs": { "type": "integer", "minimum": 0, "default": 5000 }
+            "mode": {
+              "type": "string",
+              "enum": [
+                "uia",
+                "cdp"
+              ]
+            },
+            "windowTitle": {
+              "type": "string"
+            },
+            "processName": {
+              "type": "string"
+            },
+            "cdpEndpoint": {
+              "type": "string",
+              "default": "http://127.0.0.1:9222"
+            },
+            "urlSubstr": {
+              "type": "string"
+            },
+            "withSomImage": {
+              "type": "boolean",
+              "default": false
+            },
+            "roleContains": {
+              "type": "string"
+            },
+            "nameContains": {
+              "type": "string"
+            },
+            "maxElements": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "waitForRole": {
+              "type": "string"
+            },
+            "waitForName": {
+              "type": "string"
+            },
+            "waitTimeoutMs": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 5000
+            }
           }
         }
       },
       {
         "name": "ui_windows",
-        "tags": ["ui", "automation", "testing", "windows", "cdp"],
+        "tags": [
+          "ui",
+          "automation",
+          "testing",
+          "windows",
+          "cdp"
+        ],
         "toolReferenceName": "ui_windows",
         "displayName": "UI-X-RAY: List UI Targets",
         "modelDescription": "List visible Windows application windows and CDP browser pages so an agent can choose an explicit target before scanning.",
@@ -85,70 +176,147 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "mode": { "type": "string", "enum": ["uia", "cdp"] },
-            "cdpEndpoint": { "type": "string", "default": "http://127.0.0.1:9222" }
+            "mode": {
+              "type": "string",
+              "enum": [
+                "uia",
+                "cdp"
+              ]
+            },
+            "cdpEndpoint": {
+              "type": "string",
+              "default": "http://127.0.0.1:9222"
+            }
           }
         }
       },
       {
         "name": "ui_snapshot",
-        "tags": ["ui", "automation", "testing", "windows", "cdp"],
+        "tags": [
+          "ui",
+          "automation",
+          "testing",
+          "windows",
+          "cdp"
+        ],
         "toolReferenceName": "ui_snapshot",
         "displayName": "UI-X-RAY: Save UI Snapshot",
         "modelDescription": "Save the latest ui_scan result as JSON or Markdown for inventory, handoff, and later comparison.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
-          "required": ["path"],
+          "required": [
+            "path"
+          ],
           "properties": {
-            "path": { "type": "string" },
-            "format": { "type": "string", "enum": ["json", "markdown"], "default": "json" }
+            "path": {
+              "type": "string"
+            },
+            "format": {
+              "type": "string",
+              "enum": [
+                "json",
+                "markdown"
+              ],
+              "default": "json"
+            }
           }
         }
       },
       {
         "name": "ui_compare",
-        "tags": ["ui", "automation", "testing", "windows", "cdp"],
+        "tags": [
+          "ui",
+          "automation",
+          "testing",
+          "windows",
+          "cdp"
+        ],
         "toolReferenceName": "ui_compare",
         "displayName": "UI-X-RAY: Compare UI Snapshots",
         "modelDescription": "Compare saved UI snapshot JSON files and report added, removed, and modified elements.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
-          "required": ["previousPath", "currentPath"],
+          "required": [
+            "previousPath",
+            "currentPath"
+          ],
           "properties": {
-            "previousPath": { "type": "string" },
-            "currentPath": { "type": "string" }
+            "previousPath": {
+              "type": "string"
+            },
+            "currentPath": {
+              "type": "string"
+            }
           }
         }
       },
       {
         "name": "ui_history",
-        "tags": ["ui", "automation", "testing", "windows", "cdp"],
+        "tags": [
+          "ui",
+          "automation",
+          "testing",
+          "windows",
+          "cdp"
+        ],
         "toolReferenceName": "ui_history",
         "displayName": "UI-X-RAY: Read Action History",
         "modelDescription": "Return the current UI action history or save it as JSON.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
-          "properties": { "path": { "type": "string" } }
+          "properties": {
+            "path": {
+              "type": "string"
+            }
+          }
         }
       },
       {
         "name": "ui_act",
-        "tags": ["ui", "automation", "testing", "windows", "cdp"],
+        "tags": [
+          "ui",
+          "automation",
+          "testing",
+          "windows",
+          "cdp"
+        ],
         "toolReferenceName": "ui_act",
         "displayName": "UI-X-RAY: Act and Return UI Diff",
         "modelDescription": "Execute click, double-click, focus, replacement text, key, selection, or scroll on an ID from the latest ui_scan, then return only the deterministic UI state diff.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
-          "required": ["id", "action"],
+          "required": [
+            "id",
+            "action"
+          ],
           "properties": {
-            "id": { "type": "integer" },
-            "action": { "type": "string", "enum": ["click", "double_click", "type", "focus", "key", "select", "scroll"] },
-            "text": { "type": "string" },
-            "waitMs": { "type": "integer", "default": 120, "minimum": 0 }
+            "id": {
+              "type": "integer"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "click",
+                "double_click",
+                "type",
+                "focus",
+                "key",
+                "select",
+                "scroll"
+              ]
+            },
+            "text": {
+              "type": "string"
+            },
+            "waitMs": {
+              "type": "integer",
+              "default": 120,
+              "minimum": 0
+            }
           }
         }
       }

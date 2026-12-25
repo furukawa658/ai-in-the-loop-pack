@@ -135,7 +135,7 @@ async function handle(line: string): Promise<void> {
   const reply = (result: unknown): void => send({ jsonrpc: "2.0", id: request.id, result });
   try {
     if (request.method === "ping") return reply({});
-    if (request.method === "initialize") return reply({ protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "typescript-xray", version: "0.1.1" } });
+    if (request.method === "initialize") return reply({ protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "typescript-xray", version: "0.1.2" } });
     if (request.method === "tools/list") return reply({ tools: definitions });
     if (request.method === "tools/call") {
       const params = request.params ?? {};

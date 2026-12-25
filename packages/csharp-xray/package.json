@@ -1,8 +1,8 @@
 {
   "name": "csharp-xray-analyzer",
-  "displayName": "CSHARP-X-RAY",
+  "displayName": "CSHARP-X-RAY: C# & ASP.NET Analyzer MCP",
   "description": "Roslyn C# analyzer, safe repair guard, Git change verifier, and SARIF/MCP scanner for ASP.NET Core, EF Core, Blazor, and IIS.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -41,7 +41,9 @@
     "sarif",
     "github-actions",
     "change-verification",
-    "self-healing"
+    "self-healing",
+    "aspnet-core",
+    "code-quality"
   ],
   "icon": "media/csharp-xray.jpg",
   "main": "./dist/extension.cjs",

@@ -1,8 +1,8 @@
 {
   "name": "java-xray",
-  "displayName": "JAVA-X-RAY",
+  "displayName": "JAVA-X-RAY: Java & Spring Boot MCP",
   "description": "JDK-free Java 17/21 and Spring Boot static scanner with deterministic repairs for AI-generated code.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -32,7 +32,9 @@
     "ai-agent",
     "self-healing",
     "architecture",
-    "security"
+    "security",
+    "jdk",
+    "code-quality"
   ],
   "icon": "media/java-xray.jpg",
   "main": "./dist/extension.cjs",

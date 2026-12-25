@@ -192,7 +192,7 @@ async function runCli(argv: string[]): Promise<void> {
     }
 
     default: {
-      console.log(`Mock-X-RAY v0.2.0 - Deterministic Edge-Case Fixture & Contract Mock Generator
+      console.log(`Mock-X-RAY v0.2.1 - Deterministic Edge-Case Fixture & Contract Mock Generator
 Usage:
   mock-xray generate --schema <paths> [--out <dir>] [--sqlite <dbPath>] [--profile all|boundary|evil|null-storm]
   mock-xray scan <fixtureDirOrFile> [--schema <paths>] [--fail-on-warning]

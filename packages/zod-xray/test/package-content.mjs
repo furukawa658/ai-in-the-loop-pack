@@ -29,7 +29,7 @@ for (const forbidden of ["extension/src/", "extension/test/", "extension/dist-ts
 const manifest = JSON.parse(strFromU8(files[names.find((name) => name.toLowerCase() === "extension/package.json")]));
 assert.equal(manifest.name, "zod-xray");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.1.2");
+assert.equal(manifest.version, "0.1.3");
 assert.ok(manifest.contributes.commands.some((command) => command.command === "zod-xray.copyMcpConfig"));
 assert.ok(manifest.contributes.mcpServerDefinitionProviders.some((provider) => provider.id === "shunsukef.zod-xray-mcp"));
 assert.deepEqual(manifest.contributes.languageModelTools.map((tool) => tool.name), [
