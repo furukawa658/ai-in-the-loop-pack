@@ -2,12 +2,21 @@
 
 use crate::model::{Rect, UiElement};
 use anyhow::{Context, Result};
+use serde::Serialize;
 use std::collections::HashMap;
 use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetForegroundWindow, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible};
+
+#[derive(Debug, Clone, Serialize)]
+pub struct WindowInfo {
+    pub title: String,
+    pub process: Option<String>,
+    pub rect: Rect,
+    pub focused: bool,
+}
 
 pub struct WindowScan {
     pub hwnd: HWND,
@@ -187,6 +196,60 @@ unsafe extern "system" fn enumerate(hwnd: HWND, lparam: LPARAM) -> BOOL {
         return BOOL(0);
     }
     BOOL(1)
+}
+
+struct WindowListQuery {
+    foreground: HWND,
+    windows: Vec<WindowInfo>,
+}
+
+unsafe extern "system" fn enumerate_list(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    if !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
+        return BOOL(1);
+    }
+    let query = &mut *(lparam.0 as *mut WindowListQuery);
+    let title_buffer = &mut [0u16; 512];
+    let title_length = GetWindowTextW(hwnd, title_buffer);
+    let title = String::from_utf16_lossy(&title_buffer[..title_length as usize]);
+    if title.trim().is_empty() {
+        return BOOL(1);
+    }
+    let mut process_id = 0u32;
+    let _ = GetWindowThreadProcessId(hwnd, Some(&mut process_id));
+    let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process_id)
+        .ok()
+        .and_then(|process| {
+            let mut path_buffer = [0u16; 1024];
+            let mut size = path_buffer.len() as u32;
+            let result = QueryFullProcessImageNameW(
+                process,
+                PROCESS_NAME_WIN32,
+                windows::core::PWSTR(path_buffer.as_mut_ptr()),
+                &mut size,
+            );
+            let _ = windows::Win32::Foundation::CloseHandle(process);
+            result.ok().map(|_| String::from_utf16_lossy(&path_buffer[..size as usize]).to_string())
+        });
+    let mut rect = windows::Win32::Foundation::RECT::default();
+    if GetWindowRect(hwnd, &mut rect).is_err() {
+        return BOOL(1);
+    }
+    query.windows.push(WindowInfo {
+        title,
+        process,
+        rect: Rect { x: rect.left, y: rect.top, w: (rect.right - rect.left).max(0), h: (rect.bottom - rect.top).max(0) },
+        focused: hwnd == query.foreground,
+    });
+    BOOL(1)
+}
+
+pub fn list_windows() -> Result<Vec<WindowInfo>> {
+    let mut query = WindowListQuery { foreground: unsafe { GetForegroundWindow() }, windows: Vec::new() };
+    unsafe {
+        let _ = EnumWindows(Some(enumerate_list), LPARAM(&mut query as *mut _ as isize));
+    }
+    query.windows.sort_by(|left, right| left.title.to_lowercase().cmp(&right.title.to_lowercase()));
+    Ok(query.windows)
 }
 
 pub fn resolve_target_hwnd(title: Option<&str>, process: Option<&str>) -> Result<HWND> {

@@ -106,6 +106,30 @@ export function activate(context: vscode.ExtensionContext): void {
         return new vscode.LanguageModelToolResult(parts);
       }
     }),
+    vscode.lm.registerTool<UiScanOptions>("ui_windows", {
+      prepareInvocation: () => ({ invocationMessage: "UI-X-RAY: listing visible UI targets" }),
+      invoke: async (invocation) => new vscode.LanguageModelToolResult([
+        new vscode.LanguageModelTextPart(JSON.stringify(await service.windows(invocation.input), null, 2))
+      ])
+    }),
+    vscode.lm.registerTool<{ path: string; format?: "json" | "markdown" }>("ui_snapshot", {
+      prepareInvocation: (invocation) => ({ invocationMessage: `UI-X-RAY: saving UI snapshot to ${invocation.input.path}` }),
+      invoke: async (invocation) => new vscode.LanguageModelToolResult([
+        new vscode.LanguageModelTextPart(await service.saveLatestSnapshot(invocation.input.path, invocation.input.format))
+      ])
+    }),
+    vscode.lm.registerTool<{ previousPath: string; currentPath: string }>("ui_compare", {
+      prepareInvocation: () => ({ invocationMessage: "UI-X-RAY: comparing saved UI snapshots" }),
+      invoke: async (invocation) => new vscode.LanguageModelToolResult([
+        new vscode.LanguageModelTextPart(JSON.stringify(await service.compareSnapshotFiles(invocation.input.previousPath, invocation.input.currentPath), null, 2))
+      ])
+    }),
+    vscode.lm.registerTool<{ path?: string }>("ui_history", {
+      prepareInvocation: () => ({ invocationMessage: "UI-X-RAY: reading action history" }),
+      invoke: async (invocation) => new vscode.LanguageModelToolResult([
+        new vscode.LanguageModelTextPart(invocation.input.path ? await service.saveHistory(invocation.input.path) : JSON.stringify(service.history(), null, 2))
+      ])
+    }),
     vscode.lm.registerTool<{ id: number; action: UiAction; text?: string; waitMs?: number }>("ui_act", {
       prepareInvocation: (invocation) => ({ invocationMessage: `UI-X-RAY: ${invocation.input.action} on [${invocation.input.id}]` }),
       invoke: async (invocation) => new vscode.LanguageModelToolResult([

@@ -1,6 +1,6 @@
 use image::{Rgba, RgbaImage};
 use ui_xray::diff::ScanDiff;
-use ui_xray::model::{Rect, ScanResult, UiElement};
+use ui_xray::model::{Rect, ScanResult, UiElement, UiIdRegistry};
 use ui_xray::som::render_set_of_mark;
 
 fn element(id: usize, role: &str, name: &str, value: Option<&str>, rect: Rect, enabled: bool) -> UiElement {
@@ -24,6 +24,31 @@ fn fingerprint_absorbs_layout_jitter() {
     let moved = Rect { x: 132, y: 101, w: 80, h: 32 };
     assert_eq!(UiElement::compute_fingerprint("Button", "Save", &first), UiElement::compute_fingerprint("Button", "Save", &jitter));
     assert_ne!(UiElement::compute_fingerprint("Button", "Save", &first), UiElement::compute_fingerprint("Button", "Save", &moved));
+}
+
+#[test]
+fn id_registry_never_reuses_an_issued_id() {
+    let mut registry = UiIdRegistry::default();
+    let mut first = vec![
+        element(1, "Input", "Name", None, Rect { x: 100, y: 100, w: 200, h: 30 }, true),
+        element(2, "Button", "Save", None, Rect { x: 100, y: 200, w: 90, h: 30 }, true),
+    ];
+    registry.reconcile(&mut first);
+    let save_id = first[1].id;
+
+    let mut reordered = vec![
+        element(1, "Button", "Delete all", None, Rect { x: 100, y: 200, w: 90, h: 30 }, true),
+        element(2, "Button", "Save", None, Rect { x: 100, y: 200, w: 90, h: 30 }, true),
+    ];
+    registry.reconcile(&mut reordered);
+
+    assert_eq!(reordered[1].id, save_id);
+    assert_ne!(reordered[0].id, save_id);
+
+    registry.reconcile(&mut []);
+    let mut reappeared = vec![element(1, "Button", "Save", None, Rect { x: 100, y: 200, w: 90, h: 30 }, true)];
+    registry.reconcile(&mut reappeared);
+    assert!(reappeared[0].id > save_id);
 }
 
 #[test]

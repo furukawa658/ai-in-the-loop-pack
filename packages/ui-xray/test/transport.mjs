@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-async function inspect(command, args) {
+async function inspect(command, args, expectedTools) {
   const child = spawn(command, args, { stdio: ["pipe", "pipe", "inherit"] });
   const reader = readline.createInterface({ input: child.stdout });
   const pending = new Map();
@@ -29,15 +29,15 @@ async function inspect(command, args) {
     const initialized = await request("initialize");
     assert.equal(initialized.result.serverInfo.name, "ui-xray");
     const listed = await request("tools/list");
-    assert.deepEqual(listed.result.tools.map((tool) => tool.name).sort(), ["ui_act", "ui_scan"]);
+    assert.deepEqual(listed.result.tools.map((tool) => tool.name).sort(), expectedTools);
   } finally {
     child.kill();
     reader.close();
   }
 }
 
-await inspect(process.execPath, [path.join(root, "dist", "mcp.cjs")]);
+await inspect(process.execPath, [path.join(root, "dist", "mcp.cjs")], ["ui_act", "ui_compare", "ui_history", "ui_scan", "ui_snapshot", "ui_windows"]);
 if (process.platform === "win32") {
-  await inspect(path.join(root, "bin", "win32-x64", "ui-xray.exe"), ["mcp"]);
+  await inspect(path.join(root, "bin", "win32-x64", "ui-xray.exe"), ["mcp"], ["ui_act", "ui_scan", "ui_windows"]);
 }
 console.log(JSON.stringify({ status: "passed", transports: process.platform === "win32" ? ["node", "native"] : ["node"] }));

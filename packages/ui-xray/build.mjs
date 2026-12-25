@@ -25,6 +25,6 @@ const common = { bundle: true, platform: "node", target: "node22", format: "cjs"
 await Promise.all([
   build({ ...common, entryPoints: ["src/extension.ts"], outfile: "dist/extension.cjs", external: ["vscode"] }),
   build({ ...common, entryPoints: ["src/cli.ts"], outfile: "dist/cli.cjs", banner: { js: "#!/usr/bin/env node" } }),
-  build({ ...common, entryPoints: ["src/mcp.ts"], outfile: "dist/mcp.cjs" })
+  build({ ...common, entryPoints: ["src/mcp.ts"], outfile: "dist/mcp.cjs", banner: { js: "#!/usr/bin/env node" } })
 ]);
 console.log(`UI-X-RAY native binary: ${(binaryBytes / 1024 / 1024).toFixed(2)} MB`);
