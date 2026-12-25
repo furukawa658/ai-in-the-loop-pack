@@ -68,13 +68,27 @@ for (const product of products) {
       assert.doesNotMatch(source, /\bfetch\s*\(/, `${relative}: network fetch is forbidden`);
     }
     assert.doesNotMatch(source, /\b(?:axios|WebSocket|XMLHttpRequest)\b/, `${relative}: network clients are forbidden`);
-    const isAllowedNativeBridge =
-      (product.directory === "rust-xray" && relative.replaceAll("\\", "/").endsWith("/src/adapter.ts"))
-      || (product.directory === "ocr-xray" && relative.replaceAll("\\", "/").endsWith("/src/runner.ts"));
-    if (!isAllowedNativeBridge) {
+    const normalizedRelative = relative.replaceAll("\\", "/");
+    const allowedNativeBridges = new Set([
+      "packages/rust-xray/src/adapter.ts",
+      "packages/ocr-xray/src/runner.ts",
+      "packages/csharp-xray/src/change.ts",
+      "packages/csharp-xray/src/repair.ts",
+      "packages/csharp-xray/src/roslyn.ts"
+    ]);
+    if (!allowedNativeBridges.has(normalizedRelative)) {
       assert.doesNotMatch(source, /from\s+["']node:child_process["']/, `${relative}: child process execution is forbidden`);
     }
-    assert.doesNotMatch(source, /https?:\/\//, `${relative}: hard-coded URL is forbidden in runtime source`);
+    let sourceWithoutMetadataUrls = source;
+    if (normalizedRelative === "packages/csharp-xray/src/sarif.ts") {
+      const sarifUrls = [
+        "https://json.schemastore.org/sarif-2.1.0.json",
+        "https://marketplace.visualstudio.com/items?itemName=ShunsukeF.csharp-xray-analyzer"
+      ];
+      for (const url of sarifUrls) assert.match(source, new RegExp(url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${relative}: expected SARIF metadata URL is missing`);
+      sourceWithoutMetadataUrls = sarifUrls.reduce((value, url) => value.replaceAll(url, ""), source);
+    }
+    assert.doesNotMatch(sourceWithoutMetadataUrls, /https?:\/\//, `${relative}: hard-coded URL is forbidden in runtime source`);
     assert.doesNotMatch(source, /(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*["'][^"']+["']/i, `${relative}: embedded credential is forbidden`);
   }
 
