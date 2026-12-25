@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import * as vscode from "vscode";
 import { renderScanMarkdown, type ScanResult, type XrayAnomaly } from "@ai-in-the-loop/xray-core";
-import { healVisualTarget, readVisualMarkdown } from "./actions.js";
+import { exportVisualTargets, healVisualTarget, readVisualMarkdown } from "./actions.js";
+import { saveClipboardImage } from "./clipboard.js";
 import { OcrXrayRunner } from "./runner.js";
 import { scanVisualTarget, type OcrScanSnapshot } from "./scanner.js";
 
@@ -70,6 +72,68 @@ export function activate(context: vscode.ExtensionContext): void {
       const files = await vscode.workspace.findFiles(VISUAL_GLOB, "**/{node_modules,dist,target,.git}/**", 100);
       for (const file of files) await scan(file.fsPath, true, file.fsPath.toLowerCase().endsWith(".pdf") ? `1-${vscode.workspace.getConfiguration("ocrXray", file).get<number>("maxPdfPagesOnSave", 10)}` : undefined);
       void vscode.window.showInformationMessage(`OCR-X-RAY scanned ${files.length} visual asset(s).`);
+    }),
+    vscode.commands.registerCommand("ocrXray.copyMarkdown", async (uri?: vscode.Uri) => {
+      const target = await selectTarget(uri);
+      if (!target) return;
+      const markdown = await readVisualMarkdown(target.fsPath, root(), { extensionRoot, binaryPath: configuredBinary(target) });
+      await vscode.env.clipboard.writeText(markdown);
+      const document = await vscode.workspace.openTextDocument({ content: markdown, language: "markdown" });
+      await vscode.window.showTextDocument(document);
+      void vscode.window.showInformationMessage(`OCR-X-RAY copied Markdown from ${path.basename(target.fsPath)}.`);
+    }),
+    vscode.commands.registerCommand("ocrXray.readClipboard", async () => {
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const target = path.join(root(), ".ocr-xray", "clipboard", `clipboard-${stamp}-${randomUUID()}.png`);
+      try {
+        await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "OCR-X-RAY: Reading clipboard image", cancellable: false }, async () => {
+          await saveClipboardImage(target, root(), { extensionRoot, binaryPath: configuredBinary() });
+          const markdown = await readVisualMarkdown(target, root(), { extensionRoot, binaryPath: configuredBinary() });
+          await vscode.env.clipboard.writeText(markdown);
+          await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ content: markdown, language: "markdown" }));
+        });
+        void vscode.window.showInformationMessage("OCR-X-RAY copied clipboard OCR as Markdown.");
+      } catch (error: unknown) {
+        void vscode.window.showErrorMessage(`OCR-X-RAY: ${error instanceof Error ? error.message : String(error)}`);
+      } finally {
+        await unlink(target).catch(() => undefined);
+      }
+    }),
+    vscode.commands.registerCommand("ocrXray.convertFolder", async () => {
+      const [selected] = (await vscode.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, canSelectMany: false, openLabel: "Convert visual assets" })) ?? [];
+      if (!selected) return;
+      const files = await vscode.workspace.findFiles(new vscode.RelativePattern(selected, VISUAL_GLOB), "**/{node_modules,dist,target,.git,ocr-markdown}/**");
+      if (files.length === 0) return void vscode.window.showInformationMessage("OCR-X-RAY found no supported images or PDFs.");
+      const outputRoot = path.join(selected.fsPath, "ocr-markdown");
+      let completed = 0;
+      const errors: string[] = [];
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "OCR-X-RAY: Converting folder", cancellable: true }, async (progress, token) => {
+        const pending = files.map((file) => file.fsPath);
+        for (const source of pending) {
+          if (token.isCancellationRequested) break;
+          const controller = new AbortController();
+          const cancellation = token.onCancellationRequested(() => controller.abort());
+          try {
+            await exportVisualTargets([source], selected.fsPath, outputRoot, {
+              extensionRoot,
+              binaryPath: configuredBinary(vscode.Uri.file(source)),
+              signal: controller.signal
+            });
+            completed += 1;
+          } catch (error: unknown) {
+            if (!token.isCancellationRequested) errors.push(`${path.basename(source)}: ${error instanceof Error ? error.message : String(error)}`);
+          } finally {
+            cancellation.dispose();
+          }
+          progress.report({ increment: 100 / pending.length, message: `${completed}/${pending.length} ${path.basename(source)}` });
+        }
+      });
+      if (completed > 0) await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(outputRoot));
+      const message = errors.length > 0
+        ? `OCR-X-RAY wrote ${completed}/${files.length} Markdown files. ${errors.length} failed; see OCR-X-RAY output for details.`
+        : `OCR-X-RAY wrote ${completed}/${files.length} Markdown files to ${outputRoot}.`;
+      if (errors.length > 0) console.error("OCR-X-RAY folder conversion errors", errors);
+      void vscode.window.showInformationMessage(message);
     }),
     vscode.commands.registerCommand("ocrXray.rebuildGlossary", async () => {
       const result = await new OcrXrayRunner({ extensionRoot, binaryPath: configuredBinary() }).glossary(root());

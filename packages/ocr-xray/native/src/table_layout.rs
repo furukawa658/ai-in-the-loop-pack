@@ -29,13 +29,23 @@ struct Row {
 }
 
 pub fn reconstruct_tables(file_path: &str, words: &[OcrWord]) -> TableResult {
-    let median_height = median(&words.iter().filter_map(|word| {
-        (word.bbox.height > 0.0).then_some(word.bbox.height)
-    }).collect::<Vec<_>>()).unwrap_or(16.0);
-    let median_char_width = median(&words.iter().filter_map(|word| {
-        let count = word.text.chars().count();
-        (count > 0 && word.bbox.width > 0.0).then_some(word.bbox.width / count as f32)
-    }).collect::<Vec<_>>()).unwrap_or(10.0);
+    let median_height = median(
+        &words
+            .iter()
+            .filter_map(|word| (word.bbox.height > 0.0).then_some(word.bbox.height))
+            .collect::<Vec<_>>(),
+    )
+    .unwrap_or(16.0);
+    let median_char_width = median(
+        &words
+            .iter()
+            .filter_map(|word| {
+                let count = word.text.chars().count();
+                (count > 0 && word.bbox.width > 0.0).then_some(word.bbox.width / count as f32)
+            })
+            .collect::<Vec<_>>(),
+    )
+    .unwrap_or(10.0);
 
     let rows = group_rows(words, median_height * 0.6)
         .into_iter()
@@ -57,23 +67,39 @@ pub fn reconstruct_tables(file_path: &str, words: &[OcrWord]) -> TableResult {
             }
             if end - start >= 2 {
                 table_count += 1;
-                let (markdown, mut table_warnings) = build_table(file_path, &rows[start..end], median_char_width * 2.2);
+                let (markdown, mut table_warnings) =
+                    build_table(file_path, &rows[start..end], median_char_width * 2.2);
                 blocks.push(markdown);
                 warnings.append(&mut table_warnings);
                 index = end;
                 continue;
             }
         }
-        blocks.push(rows[index].cells.iter().map(|cell| cell.text.as_str()).collect::<Vec<_>>().join(" "));
+        blocks.push(
+            rows[index]
+                .cells
+                .iter()
+                .map(|cell| cell.text.as_str())
+                .collect::<Vec<_>>()
+                .join(" "),
+        );
         index += 1;
     }
 
-    TableResult { markdown: blocks.join("\n"), table_count, warnings }
+    TableResult {
+        markdown: blocks.join("\n"),
+        table_count,
+        warnings,
+    }
 }
 
 fn group_rows(words: &[OcrWord], tolerance: f32) -> Vec<Vec<OcrWord>> {
     let mut sorted = words.to_vec();
-    sorted.sort_by(|left, right| center_y(&left.bbox).partial_cmp(&center_y(&right.bbox)).unwrap());
+    sorted.sort_by(|left, right| {
+        center_y(&left.bbox)
+            .partial_cmp(&center_y(&right.bbox))
+            .unwrap()
+    });
     let mut grouped: Vec<(f32, Vec<OcrWord>)> = Vec::new();
     for word in sorted {
         let y = center_y(&word.bbox);
@@ -87,10 +113,13 @@ fn group_rows(words: &[OcrWord], tolerance: f32) -> Vec<Vec<OcrWord>> {
         }
         grouped.push((y, vec![word]));
     }
-    grouped.into_iter().map(|(_, mut row)| {
-        row.sort_by(|left, right| left.bbox.x.partial_cmp(&right.bbox.x).unwrap());
-        row
-    }).collect()
+    grouped
+        .into_iter()
+        .map(|(_, mut row)| {
+            row.sort_by(|left, right| left.bbox.x.partial_cmp(&right.bbox.x).unwrap());
+            row
+        })
+        .collect()
 }
 
 fn split_cells(words: &[OcrWord], gap_threshold: f32) -> Row {
@@ -107,14 +136,15 @@ fn split_cells(words: &[OcrWord], gap_threshold: f32) -> Row {
         if let Some(cell) = cells.last_mut() {
             let previous_right = cell.bbox.x + cell.bbox.width;
             if word.bbox.x - previous_right <= gap_threshold {
-                if cell.text.chars().last().is_some_and(|value| value.is_ascii_alphanumeric())
-                    && word.text.chars().next().is_some_and(|value| value.is_ascii_alphanumeric())
-                {
-                    cell.text.push(' ');
-                }
-                cell.text.push_str(&word.text);
+                cell.text = join_word_text(
+                    &cell.text,
+                    word,
+                    word.bbox.x - previous_right,
+                    gap_threshold,
+                );
                 let new_right = (word.bbox.x + word.bbox.width).max(previous_right);
-                let new_bottom = (word.bbox.y + word.bbox.height).max(cell.bbox.y + cell.bbox.height);
+                let new_bottom =
+                    (word.bbox.y + word.bbox.height).max(cell.bbox.y + cell.bbox.height);
                 cell.bbox.x = cell.bbox.x.min(word.bbox.x);
                 cell.bbox.y = cell.bbox.y.min(word.bbox.y);
                 cell.bbox.width = new_right - cell.bbox.x;
@@ -122,14 +152,29 @@ fn split_cells(words: &[OcrWord], gap_threshold: f32) -> Row {
                 continue;
             }
         }
-        cells.push(Cell { text: word.text.trim().to_string(), bbox: word.bbox.clone() });
+        cells.push(Cell {
+            text: word.text.trim().to_string(),
+            bbox: word.bbox.clone(),
+        });
     }
-    let bbox = BoundingBox { x: left, y: top, width: (right - left).max(0.0), height: (bottom - top).max(0.0) };
-    Row { cells, y_center: center_y(&bbox), bbox }
+    let bbox = BoundingBox {
+        x: left,
+        y: top,
+        width: (right - left).max(0.0),
+        height: (bottom - top).max(0.0),
+    };
+    Row {
+        cells,
+        y_center: center_y(&bbox),
+        bbox,
+    }
 }
 
 fn build_table(file_path: &str, rows: &[Row], merge_tolerance: f32) -> (String, Vec<TableWarning>) {
-    let mut positions = rows.iter().flat_map(|row| row.cells.iter().map(|cell| cell.bbox.x)).collect::<Vec<_>>();
+    let mut positions = rows
+        .iter()
+        .flat_map(|row| row.cells.iter().map(|cell| cell.bbox.x))
+        .collect::<Vec<_>>();
     positions.sort_by(|left, right| left.partial_cmp(right).unwrap());
     let mut anchors: Vec<(f32, usize)> = Vec::new();
     for position in positions {
@@ -142,7 +187,10 @@ fn build_table(file_path: &str, rows: &[Row], merge_tolerance: f32) -> (String, 
         }
         anchors.push((position, 1));
     }
-    let anchors = anchors.into_iter().map(|(position, _)| position).collect::<Vec<_>>();
+    let anchors = anchors
+        .into_iter()
+        .map(|(position, _)| position)
+        .collect::<Vec<_>>();
     let mut grid = Vec::new();
     let mut warnings = Vec::new();
     for (row_index, row) in rows.iter().enumerate() {
@@ -183,9 +231,49 @@ fn build_table(file_path: &str, rows: &[Row], merge_tolerance: f32) -> (String, 
 }
 
 fn nearest_column(position: f32, anchors: &[f32]) -> usize {
-    anchors.iter().enumerate().min_by(|(_, left), (_, right)| {
-        (position - **left).abs().partial_cmp(&(position - **right).abs()).unwrap()
-    }).map(|(index, _)| index).unwrap_or(0)
+    anchors
+        .iter()
+        .enumerate()
+        .min_by(|(_, left), (_, right)| {
+            (position - **left)
+                .abs()
+                .partial_cmp(&(position - **right).abs())
+                .unwrap()
+        })
+        .map(|(index, _)| index)
+        .unwrap_or(0)
+}
+
+fn join_word_text(existing: &str, next: &OcrWord, gap: f32, gap_threshold: f32) -> String {
+    let previous_last = existing.chars().last();
+    let next_first = next.text.chars().next();
+    let trailing_token = existing
+        .chars()
+        .rev()
+        .take_while(|value| !value.is_whitespace() && !is_japanese(*value))
+        .collect::<Vec<_>>();
+    let latin_boundary = trailing_token
+        .iter()
+        .any(|value| value.is_ascii_alphanumeric())
+        && next.text.chars().any(|value| value.is_ascii_alphanumeric())
+        && !next.text.chars().any(is_japanese);
+    let explicit_separator = gap > (gap_threshold * 0.55).max(1.0);
+    let separator = if latin_boundary
+        || (explicit_separator && is_non_japanese_boundary(previous_last, next_first))
+    {
+        " "
+    } else {
+        ""
+    };
+    format!("{}{}{}", existing, separator, next.text)
+}
+
+fn is_non_japanese_boundary(left: Option<char>, right: Option<char>) -> bool {
+    left.is_some_and(|value| !is_japanese(value)) && right.is_some_and(|value| !is_japanese(value))
+}
+
+fn is_japanese(value: char) -> bool {
+    matches!(value, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}')
 }
 
 fn center_y(bbox: &BoundingBox) -> f32 {

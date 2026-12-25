@@ -1,10 +1,13 @@
+use crate::image_orientation::{apply_exif_orientation, read_jpeg_exif_orientation};
 use crate::models::BoundingBox;
 use anyhow::Result;
 use image::{Rgba, RgbaImage};
 use std::path::Path;
 
 pub fn redact_to_copy(input: &Path, output: &Path, boxes: &[BoundingBox]) -> Result<usize> {
-    let image = image::open(input)?.to_rgba8();
+    let input_bytes = std::fs::read(input)?;
+    let orientation = read_jpeg_exif_orientation(&input_bytes);
+    let image = apply_exif_orientation(image::open(input)?.to_rgba8(), orientation);
     if boxes.is_empty() {
         image.save(output)?;
         return Ok(0);

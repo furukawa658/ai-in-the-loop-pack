@@ -32,6 +32,10 @@ enum Commands {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    Clipboard {
+        #[arg(long)]
+        output: PathBuf,
+    },
     Glossary {
         #[arg(long, default_value = ".")]
         root: PathBuf,
@@ -64,6 +68,9 @@ pub fn run() -> Result<()> {
                 "redacted_regions": redacted_regions,
                 "kinds": report.sensitive_matches.iter().map(|item| &item.kind).collect::<Vec<_>>()
             }));
+        }
+        Commands::Clipboard { output } => {
+            println!("{}", ocr_xray::clipboard::save_image(&output)?);
         }
         Commands::Glossary { root } => {
             let mut store = GlossaryStore::open(&root)?;

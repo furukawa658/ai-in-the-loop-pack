@@ -1,8 +1,8 @@
 {
   "name": "ocr-xray",
   "displayName": "OCR-X-RAY",
-  "description": "AI-agent OCR gate for images and scanned PDFs with repository glossary grounding, table reconstruction, and safe redaction copies.",
-  "version": "0.1.0",
+  "description": "Local Japanese OCR for screenshots and scanned PDFs with clipboard capture, Markdown export, AI-agent tools, and safe redaction copies.",
+  "version": "0.2.0",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -17,8 +17,8 @@
   "engines": {
     "vscode": "^1.102.0"
   },
-  "categories": ["AI", "Testing", "Linters"],
-  "keywords": ["ocr", "scanned-pdf", "screenshot", "mcp", "copilot", "ai-agent", "glossary", "table", "pii", "xray"],
+  "categories": ["AI", "Other", "Testing"],
+  "keywords": ["ocr", "japanese ocr", "日本語ocr", "screenshot to text", "image to text", "pdf to markdown", "scanned pdf", "clipboard", "mcp", "copilot", "ai agent", "glossary", "redaction", "xray"],
   "icon": "media/ocr-xray.jpg",
   "main": "./dist/extension.cjs",
   "bin": {
@@ -35,6 +35,9 @@
     "commands": [
       { "command": "ocrXray.scanActive", "title": "OCR-X-RAY: Scan Active Image or PDF" },
       { "command": "ocrXray.scanWorkspace", "title": "OCR-X-RAY: Scan Workspace Visual Assets" },
+      { "command": "ocrXray.copyMarkdown", "title": "OCR-X-RAY: Copy OCR as Markdown" },
+      { "command": "ocrXray.readClipboard", "title": "OCR-X-RAY: Read Clipboard Image as Markdown" },
+      { "command": "ocrXray.convertFolder", "title": "OCR-X-RAY: Convert Folder to Markdown" },
       { "command": "ocrXray.rebuildGlossary", "title": "OCR-X-RAY: Rebuild Repository Glossary" },
       { "command": "ocrXray.healActive", "title": "OCR-X-RAY: Create Sidecar and Safe Redaction Copy" },
       { "command": "ocrXray.copyAiReport", "title": "OCR-X-RAY: Copy AI Report" },
@@ -43,9 +46,22 @@
     "menus": {
       "explorer/context": [
         { "command": "ocrXray.scanActive", "when": "resourceExtname =~ /\\.(png|jpg|jpeg|webp|bmp|pdf)$/i", "group": "ocr-xray@1" },
-        { "command": "ocrXray.healActive", "when": "resourceExtname =~ /\\.(png|jpg|jpeg|webp|bmp|pdf)$/i", "group": "ocr-xray@2" }
+        { "command": "ocrXray.copyMarkdown", "when": "resourceExtname =~ /\\.(png|jpg|jpeg|webp|bmp|pdf)$/i", "group": "ocr-xray@2" },
+        { "command": "ocrXray.healActive", "when": "resourceExtname =~ /\\.(png|jpg|jpeg|webp|bmp|pdf)$/i", "group": "ocr-xray@3" }
       ]
     },
+    "walkthroughs": [
+      {
+        "id": "ocrXray.gettingStarted",
+        "title": "Read screenshots and scanned PDFs",
+        "description": "Convert visual assets to local, AI-readable Markdown without uploading the originals.",
+        "steps": [
+          { "id": "scan", "title": "Read an image or PDF", "description": "Select an image or scanned PDF in Explorer and run **OCR-X-RAY: Scan Active Image or PDF**.\n\n[Scan visual asset](command:ocrXray.scanActive)", "media": { "markdown": "media/walkthrough.md" }, "completionEvents": ["onCommand:ocrXray.scanActive"] },
+          { "id": "clipboard", "title": "Read from the clipboard", "description": "Copy a screenshot, then run **OCR-X-RAY: Read Clipboard Image as Markdown**.\n\n[Read clipboard image](command:ocrXray.readClipboard)", "completionEvents": ["onCommand:ocrXray.readClipboard"] },
+          { "id": "folder", "title": "Convert a folder", "description": "Choose a folder to create searchable `.ocr.md` files for every image and scanned PDF.\n\n[Convert folder](command:ocrXray.convertFolder)", "completionEvents": ["onCommand:ocrXray.convertFolder"] }
+        ]
+      }
+    ],
     "mcpServerDefinitionProviders": [
       { "id": "ocr-xray.local", "label": "OCR-X-RAY local visual and scanned PDF gate" }
     ],

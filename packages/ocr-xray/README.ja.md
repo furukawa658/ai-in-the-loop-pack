@@ -1,11 +1,14 @@
-[![Repository](https://img.shields.io/badge/source-GitHub-24292f)](https://github.com/furukawa658/ai-in-the-loop-pack)
+[![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/ShunsukeF.ocr-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ocr-xray)
+[![インストール数](https://vsmarketplacebadges.dev/installs/ShunsukeF.ocr-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ocr-xray)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
+
+![OCR-X-RAYのスクリーンショットからMarkdownへの変換](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/ocr-xray/media/ocr-xray-demo.gif)
 
 # OCR-X-RAY
 
-**AI agentが画像とスキャンPDFから、文字・表・BoundingBoxの決定論的な証跡を得るための拡張機能である。**
+**日本語スクリーンショット、クリップボード画像、スキャンPDFを、ローカルで検索できるMarkdownへ変換する。人とAI agentが利用できる。**
 
-OCR-X-RAYは、ワークスペース内の画像とスキャンPDFをWindows x64のローカルOCRへ渡し、機械可読な診断、リポジトリ辞書による補正、検索可能なMarkdownサイドカーを返す。agentは画像の推測ではなくOCR結果と座標を使って判断できる。
+OCR-X-RAYはWindowsのOCRをローカル実行する。日本語と英語が導入されている場合は両方で認識し、OCRが挿入した日本語の単語間空白を除去する。表の復元、リポジトリ用語の補正、秘密情報候補の黒塗りコピー生成にも対応する。
 
 - [English README](README.md)
 - [ソースとIssue](https://github.com/furukawa658/ai-in-the-loop-pack)
@@ -13,9 +16,10 @@ OCR-X-RAYは、ワークスペース内の画像とスキャンPDFをWindows x64
 
 ## クイックスタート
 
-1. VS Codeへ`ShunsukeF.ocr-xray`をインストールし、利用を承認する。
-2. Windows x64で信頼済みワークスペースを開き、必要なWindows OCR言語を導入する。
-3. AI agentから画像またはスキャンPDFのパスを指定して`#ocrx_read`を呼び出す。
+1. Windows x64のVS Codeへ`ShunsukeF.ocr-xray`をインストールし、日本語と英語のOCR言語を導入する。
+2. スクリーンショットをコピーし、`OCR-X-RAY: Read Clipboard Image as Markdown`を実行する。
+3. 画像・PDFの右クリックから`OCR-X-RAY: Copy OCR as Markdown`を実行する。複数ファイルは`Convert Folder to Markdown`で変換する。
+4. Copilot Chatから`#ocrx_read`、`#ocrx_scan`、`#ocrx_heal`、`#ocrx_glossary`を参照する。
 
 ```text
 #ocrx_read docs/error-screen.png
@@ -72,6 +76,9 @@ OCR-X-RAYは、ワークスペース内の画像とスキャンPDFをWindows x64
 
 ## コマンドと設定
 
+- `OCR-X-RAY: Read Clipboard Image as Markdown`
+- `OCR-X-RAY: Copy OCR as Markdown`
+- `OCR-X-RAY: Convert Folder to Markdown`
 - `OCR-X-RAY: Scan Active Image or PDF`
 - `OCR-X-RAY: Scan Workspace Visual Assets`
 - `OCR-X-RAY: Rebuild Repository Glossary`
@@ -87,11 +94,11 @@ OCR-X-RAYは、ワークスペース内の画像とスキャンPDFをWindows x64
 
 - OCRは`Windows.Media.Ocr`と`Windows.Data.Pdf`でローカル実行する。
 - 画像、PDF、OCR、辞書の内容は外部へ送信しない。
-- v0.1はWindows x64だけを対象とする。使用言語がWindowsへ導入されている必要がある。
+- v0.2はWindows x64だけを対象とする。日本語と英語の両方が導入されていれば同時認識し、なければ利用可能な言語を使う。
 - `Windows.Media.Ocr`は信頼度を公開しないため、`OCR-001`は文字化けの決定論的ヒューリスティクスを使い、架空の確率値は出さない。
 - PII検出は候補検出であり、完全性を保証しない。生成した赤塗りコピーを公開前に確認する。
 - PDF修復はサイドカー生成だけで、元PDFを上書き・赤塗りしない。
-- クリップボード画像読取とWindows以外のnative OCRはv0.1に含まれない。
+- クリップボード画像読取は同梱するWindows native binaryで動作する。Windows以外のnative OCRはv0.2に含まない。
 
 ## 単体CLI
 

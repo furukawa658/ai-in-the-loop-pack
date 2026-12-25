@@ -45,11 +45,15 @@ async function call(name: string, args: Record<string, unknown>): Promise<unknow
 
 readline.createInterface({ input: process.stdin, terminal: false }).on("line", async (line) => {
   let request: Request;
-  try { request = JSON.parse(line) as Request; } catch { return; }
+  try { request = JSON.parse(line) as Request; } catch (error: unknown) {
+    send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
+    console.error("OCR-X-RAY MCP JSON parse error:", error instanceof Error ? error.message : String(error));
+    return;
+  }
   if (request.id === undefined || request.id === null) return;
   try {
     if (request.method === "initialize") {
-      send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ocr-xray", version: "0.1.0" } } });
+      send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ocr-xray", version: "0.2.0" } } });
       return;
     }
     if (request.method === "tools/list") {

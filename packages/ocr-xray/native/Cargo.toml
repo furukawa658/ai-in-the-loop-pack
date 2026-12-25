@@ -1,6 +1,6 @@
 [package]
 name = "ocr-xray"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Deterministic Windows OCR core for OCR-X-RAY"
 license = "Apache-2.0"
@@ -19,6 +19,9 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 walkdir = "2.5"
 image = { version = "0.25", default-features = false, features = ["bmp", "jpeg", "png", "webp"] }
+
+[target.'cfg(windows)'.dependencies]
+arboard = "3.5"
 
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.58"

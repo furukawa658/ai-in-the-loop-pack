@@ -36,9 +36,11 @@ for (const required of [
   "extension/dist/mcp.cjs",
   "extension/dist/cli.cjs",
   "extension/bin/win32-x64/ocr-xray.exe",
-  "extension/media/ocr-xray.jpg"
+  "extension/media/ocr-xray.jpg",
+  "extension/media/ocr-xray-demo.gif",
+  "extension/media/walkthrough.md"
 ]) assert.ok(lower.includes(required), `Missing ${required}`);
-for (const forbidden of ["extension/src/", "extension/test/", "extension/dist-ts/", "extension/native/", "extension/node_modules/"]) {
+for (const forbidden of ["extension/src/", "extension/test/", "extension/dist-ts/", "extension/native/", "extension/node_modules/", "extension/.ocr-xray/"]) {
   assert.equal(lower.some((name) => name.startsWith(forbidden)), false, `Forbidden ${forbidden}`);
 }
 const manifest = JSON.parse(strFromU8(files[names.find((name) => name.toLowerCase() === "extension/package.json")]));
@@ -47,6 +49,10 @@ assert.equal(manifest.publisher, "ShunsukeF");
 assert.ok(manifest.contributes.languageModelTools.some((tool) => tool.name === "ocrx_read"));
 assert.ok(manifest.contributes.languageModelTools.some((tool) => tool.name === "ocrx_heal"));
 assert.ok(manifest.contributes.mcpServerDefinitionProviders.some((provider) => provider.id === "ocr-xray.local"));
+for (const command of ["ocrXray.copyMarkdown", "ocrXray.readClipboard", "ocrXray.convertFolder"]) {
+  assert.ok(manifest.contributes.commands.some((item) => item.command === command), `Missing command ${command}`);
+}
+assert.equal(manifest.contributes.walkthroughs[0].id, "ocrXray.gettingStarted");
 const icon = Buffer.from(files[names.find((name) => name.toLowerCase() === "extension/media/ocr-xray.jpg")]);
 const iconDimensions = jpegDimensions(icon);
 assert.deepEqual(iconDimensions, { width: 1024, height: 1024 });
