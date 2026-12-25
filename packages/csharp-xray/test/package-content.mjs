@@ -34,6 +34,8 @@ for (const required of [
   "extension/dist/extension.cjs",
   "extension/dist/mcp.cjs",
   "extension/dist/cli.cjs",
+  "extension/dist/roslyn/csharp-xray-roslyn.dll",
+  "extension/dist/roslyn/csharp-xray-roslyn.runtimeconfig.json",
   "extension/media/csharp-xray.jpg"
 ]) assert.ok(lower.includes(required), `Missing ${required}`);
 for (const prefix of ["extension/src/", "extension/test/", "extension/dist-ts/", "extension/node_modules/"]) {
@@ -47,4 +49,6 @@ assert.equal(manifest.name, "csharp-xray-analyzer");
 assert.equal(manifest.publisher, "ShunsukeF");
 assert.ok(manifest.contributes.commands.some((item) => item.command === "csharpXray.repairActive"));
 assert.ok(manifest.contributes.mcpServerDefinitionProviders.some((item) => item.id === "csharp-xray.local"));
+assert.ok(manifest.contributes.commands.some((item) => item.command === "csharpXray.verifyChange"));
+assert.ok(manifest.contributes.commands.some((item) => item.command === "csharpXray.saveSarif"));
 console.log(JSON.stringify({ vsixPath, entryCount: names.length, version: manifest.version, dimensions }, null, 2));

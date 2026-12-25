@@ -1,9 +1,13 @@
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 import type { ScanResult, XrayAnomaly } from "@ai-in-the-loop/xray-core";
 import type { CsharpMutationGuard, CsharpScanOptions, CsharpSourceEdit } from "./model.js";
 import { findMatchingBrace, maskCommentsAndLiterals, scanCsharp, scanCsharpContent } from "./scanner.js";
+
+const execFileAsync = promisify(execFile);
 
 export interface CsharpRepairResult {
   before: ScanResult;
@@ -108,6 +112,50 @@ function promotionEdits(source: string): CsharpSourceEdit[] {
   return edits;
 }
 
+async function nearestProjectFile(filePath: string): Promise<string | undefined> {
+  let directory = path.dirname(filePath);
+  const root = path.parse(directory).root;
+  while (true) {
+    const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
+    const project = entries.find((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".csproj"));
+    if (project) return path.join(directory, project.name);
+    if (directory === root) return undefined;
+    directory = path.dirname(directory);
+  }
+}
+
+async function compileErrors(projectFile: string): Promise<string[] | undefined> {
+  let output: string;
+  try {
+    const { stdout, stderr } = await execFileAsync("dotnet", ["build", projectFile, "--no-restore", "--nologo", "-v:minimal"], {
+      encoding: "utf8",
+      maxBuffer: 16 * 1024 * 1024,
+      env: { ...process.env, DOTNET_CLI_TELEMETRY_OPTOUT: "1", DOTNET_NOLOGO: "1" }
+    });
+    output = `${stdout}\n${stderr}`;
+  } catch (error: unknown) {
+    const failed = error as { stdout?: string; stderr?: string };
+    output = `${failed.stdout ?? ""}\n${failed.stderr ?? ""}`;
+    if (!/\berror\s+CS\d+\s*:/i.test(output)) return undefined;
+  }
+  if (/\berror\s+(?:MSB|NETSDK)\d+\s*:/i.test(output)) return undefined;
+  return [...output.matchAll(/\berror\s+(CS\d+)\s*:\s*([^\r\n]+)/gi)]
+    .map((match) => `${match[1]?.toUpperCase()}:${(match[2] ?? "").replace(/\s+\[[^\]]+\]\s*$/, "").trim()}`)
+    .sort();
+}
+
+function introducedCompilerErrors(before: string[], after: string[]): string[] {
+  const available = new Map<string, number>();
+  for (const diagnostic of before) available.set(diagnostic, (available.get(diagnostic) ?? 0) + 1);
+  const introduced: string[] = [];
+  for (const diagnostic of after) {
+    const count = available.get(diagnostic) ?? 0;
+    if (count > 0) available.set(diagnostic, count - 1);
+    else introduced.push(diagnostic);
+  }
+  return introduced;
+}
+
 function regressions(before: ScanResult, after: ScanResult): XrayAnomaly[] {
   const available = new Map<string, number>();
   for (const finding of before.anomalies.filter((item) => item.severity === "error")) {
@@ -133,6 +181,7 @@ export async function repairCsharp(filePath: string, options: CsharpScanOptions 
   const bytes = await readFile(absolute);
   if (hash(bytes) !== before.targetHash) throw new Error("The C# file changed between scan and repair; no repair was applied.");
   const source = bytes.toString("utf8");
+  if (!Buffer.from(source, "utf8").equals(bytes)) throw new Error("The C# file is not valid UTF-8; no repair was applied.");
   const firstPass = applyCsharpEdits(source, editsFromScan(source, before));
   const repairedAsync = firstPass.source !== source && before.anomalies.some((item) => item.code === "CS-001");
   const promoted = repairedAsync
@@ -153,12 +202,30 @@ export async function repairCsharp(filePath: string, options: CsharpScanOptions 
     afterErrors: provisional.anomalies.filter((item) => item.severity === "error").length
   };
   if (!guard.allowed || promoted.source === source) return { before, after: before, modified: false, actions: [], guard };
+  const projectFile = await nearestProjectFile(absolute);
+  const compileBefore = projectFile ? await compileErrors(projectFile) : undefined;
+  if (projectFile && !compileBefore) {
+    return {
+      before,
+      after: before,
+      modified: false,
+      actions: [],
+      guard: {
+        ...guard,
+        allowed: false,
+        violations: ["Compiler verification was unavailable for the enclosing project; no repair was applied."]
+      }
+    };
+  }
   await writeFile(absolute, promoted.source, "utf8");
   try {
     const after = await scanCsharp(absolute, options);
+    const compileAfter = projectFile ? await compileErrors(projectFile) : undefined;
     const verificationRegressions = regressions(before, after);
-    if (verificationRegressions.length > 0 || after.summary.errorCount > before.summary.errorCount) {
-      await writeFile(absolute, source, "utf8");
+    const introducedCompile = compileBefore && compileAfter ? introducedCompilerErrors(compileBefore, compileAfter) : [];
+    const compileUnavailable = Boolean(projectFile) && !compileAfter;
+    if (verificationRegressions.length > 0 || after.summary.errorCount > before.summary.errorCount || introducedCompile.length > 0 || compileUnavailable) {
+      await writeFile(absolute, bytes);
       const restored = await scanCsharp(absolute, options);
       return {
         before,
@@ -167,7 +234,11 @@ export async function repairCsharp(filePath: string, options: CsharpScanOptions 
         actions: [],
         guard: {
           allowed: false,
-          violations: verificationRegressions.map((item) => `Repair introduced ${item.code}: ${item.message}`),
+          violations: [
+            ...verificationRegressions.map((item) => `Repair introduced ${item.code}: ${item.message}`),
+            ...introducedCompile.map((diagnostic) => `Repair introduced compiler error ${diagnostic}.`),
+            ...(compileUnavailable ? ["Compiler verification became unavailable; the original file was restored."] : [])
+          ],
           beforeErrors: before.summary.errorCount,
           afterErrors: restored.summary.errorCount
         }
@@ -175,7 +246,7 @@ export async function repairCsharp(filePath: string, options: CsharpScanOptions 
     }
     return { before, after, modified: true, actions, guard: { ...guard, afterErrors: after.summary.errorCount } };
   } catch (error: unknown) {
-    await writeFile(absolute, source, "utf8");
+    await writeFile(absolute, bytes);
     throw error;
   }
 }

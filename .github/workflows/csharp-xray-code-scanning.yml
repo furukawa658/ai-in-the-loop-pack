@@ -1,0 +1,54 @@
+name: CSHARP-X-RAY Code Scanning
+
+on:
+  pull_request:
+    paths:
+      - '**/*.cs'
+      - 'packages/csharp-xray/**'
+  push:
+    branches: [main]
+    paths:
+      - '**/*.cs'
+      - 'packages/csharp-xray/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  verify-change:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: npm ci
+      - run: npm run build --workspace csharp-xray-analyzer
+      - name: Generate changed-line SARIF
+        id: sarif
+        shell: bash
+        run: |
+          BASE_REF="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [[ -z "$BASE_REF" || "$BASE_REF" =~ ^0+$ ]]; then
+            BASE_REF=HEAD^
+          fi
+          node packages/csharp-xray/dist/cli.cjs verify-change . --base-ref "$BASE_REF" --format sarif --json csharp-xray.sarif
+      - name: Upload CSHARP-X-RAY SARIF
+        if: always() && hashFiles('csharp-xray.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: csharp-xray.sarif
+          category: csharp-xray
+      - name: Fail on new CSHARP-X-RAY errors
+        if: always() && hashFiles('csharp-xray.sarif') != ''
+        run: |
+          node -e 'const fs=require("fs"); const s=JSON.parse(fs.readFileSync("csharp-xray.sarif","utf8")); const n=(s.runs[0]?.results??[]).filter(r=>r.level==="error").length; console.log(`CSHARP-X-RAY error findings: ${n}`); process.exitCode=n>0?1:0'

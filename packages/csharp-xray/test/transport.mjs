@@ -47,6 +47,20 @@ try {
   const tools = responses.find((item) => item.id === 2)?.result?.tools ?? [];
   assert.ok(tools.some((item) => item.name === "csx_scan_project"));
   assert.ok(tools.some((item) => item.name === "csx_inspect_structure"));
+  assert.ok(tools.some((item) => item.name === "csx_verify_change"));
+  const roslynMcp = spawnSync("dotnet", [path.join(packageRoot, "dist", "roslyn", "csharp-xray-roslyn.dll"), "mcp"], {
+    input: `${JSON.stringify({ jsonrpc: "2.0", id: 10, method: "initialize", params: {} })}\n${JSON.stringify({ jsonrpc: "2.0", id: 11, method: "tools/list", params: {} })}\n`,
+    encoding: "utf8"
+  });
+  assert.equal(roslynMcp.status, 0, roslynMcp.stderr);
+  const roslynResponses = roslynMcp.stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line));
+  const roslynTools = roslynResponses.find((item) => item.id === 11)?.result?.tools ?? [];
+  assert.equal(roslynTools.length, 3);
+  const sarif = spawnSync(process.execPath, [path.join(packageRoot, "dist", "cli.cjs"), "scan", sample, "--format", "sarif"], { encoding: "utf8" });
+  assert.equal(sarif.status, 0, sarif.stderr);
+  const sarifReport = JSON.parse(sarif.stdout);
+  assert.equal(sarifReport.version, "2.1.0");
+  assert.ok(sarifReport.runs[0].results.some((item) => item.ruleId === "CS-001"));
   mcp.kill();
   console.log(JSON.stringify({ cliAnomalies: report.anomalies.length, mcpTools: tools.length }));
 } finally {

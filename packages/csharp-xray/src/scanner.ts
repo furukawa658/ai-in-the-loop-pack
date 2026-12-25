@@ -3,6 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import type { ArtifactUnit, ScanResult, XrayAnomaly } from "@ai-in-the-loop/xray-core";
 import type { CsharpRuleFinding, CsharpScanOptions, CsharpSourceEdit } from "./model.js";
+import { analyzeWithRoslyn, type RoslynFinding } from "./roslyn.js";
 
 export const CSHARP_RULES = [
   "CS-001", "CS-002", "CS-003", "CS-004", "CS-005", "CS-006", "CS-007",
@@ -213,12 +214,16 @@ export function scanCsharpCoreSource(filePath: string, source: string): XrayAnom
     /([A-Za-z_][A-Za-z0-9_.]*(?:\s*<[^>]+>)?\s*\((?:[^(){};\r\n]|\([^(){};\r\n]*\))*\))\s*(\.\s*GetAwaiter\s*\(\s*\)\s*\.\s*GetResult\s*\(\s*\)|\.\s*Result\b|\.\s*Wait\s*\(\s*\))/g,
     (match) => {
       const expression = `${match[1]}${match[2]}`.replace(/\s+/g, " ");
+      const isTaskLike = /\b[A-Za-z0-9_]+Async\s*(?:<[^>]+>)?\s*\(/.test(match[1] ?? "") || match[2]?.includes("GetAwaiter") || /\b(?:Task|ValueTask)\b/.test(match[1] ?? "");
+      if (!isTaskLike) return undefined;
       const replacement = `await ${normalizeFindAsyncTrap(match[1] ?? "")}`;
+      const context = methodContext(source, match.index);
+      const breaksPublicApi = context ? /\bpublic\b/.test(context.prefix) && !context.isAsync : false;
       return {
         code: "CS-001", severity: "error", offset: match.index, endOffset: match.index + match[0].length,
         message: `Sync-over-Async blocks ${expression.trim()}.`,
         remediationHint: "Await the asynchronous operation and promote the enclosing method or lambda to async.",
-        edit: { start: match.index, end: match.index + match[0].length, replacement, description: "Replace synchronous wait with await" }
+        edit: breaksPublicApi ? undefined : { start: match.index, end: match.index + match[0].length, replacement, description: "Replace synchronous wait with await" }
       };
     });
 
@@ -262,11 +267,16 @@ export function scanCsharpCoreSource(filePath: string, source: string): XrayAnom
     /(^|[;{}])([ \t\r\n]*)(var|[A-Za-z0-9_<>?.,\[\]]+)\s+([A-Za-z0-9_]+)\s*=\s*new\s+(SqlConnection|NpgsqlConnection|SqliteConnection|FileStream|MemoryStream|StreamWriter|StreamReader)\s*\(/gm,
     (match) => {
       const declarationStart = match.index + (match[1]?.length ?? 0) + (match[2]?.length ?? 0);
+      const variable = match[4] ?? "";
+      const context = methodContext(source, declarationStart);
+      const body = context ? source.slice(context.bodyStart, context.bodyEnd) : source.slice(declarationStart);
+      const escapedName = variable.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const ownershipEscapes = new RegExp(`\\breturn\\s+(?:[^;]*\\b)?${escapedName}\\b|\\b${escapedName}\\.Dispose(?:Async)?\\s*\\(|\\busing\\s*\\(|=>\\s*${escapedName}\\b`).test(body);
       return {
         code: "CS-006", severity: "warning", offset: declarationStart, endOffset: match.index + match[0].length,
         message: `${match[5]} is created without a using declaration.`,
         remediationHint: "Dispose the resource with a using declaration.",
-        edit: { start: declarationStart, end: declarationStart, replacement: "using ", description: "Add using declaration" }
+        edit: ownershipEscapes ? undefined : { start: declarationStart, end: declarationStart, replacement: "using ", description: "Add using declaration" }
       };
     });
 
@@ -381,8 +391,7 @@ export function scanCsharpCoreSource(filePath: string, source: string): XrayAnom
       code: "CS-014", severity: "error", offset: endpointMatch.index, endOffset: semicolonOffset + 1,
       message: `${endpointMatch[2]} ${route} has no authorization declaration.`,
       remediationHint: "Require authorization or explicitly declare AllowAnonymous().", cwe: "CWE-862",
-      evidence: { route },
-      edit: { start: semicolonOffset, end: semicolonOffset + 1, replacement: ".RequireAuthorization();", description: "Require authorization on the endpoint" }
+      evidence: { route }
     });
   }
 
@@ -403,8 +412,7 @@ export function scanCsharpCoreSource(filePath: string, source: string): XrayAnom
     findings.push({
       code: "CS-016", severity: "error", offset: writeMatch.index, endOffset: writeMatch.index + writeMatch[0].length,
       message: `File.${writeMatch[1]} writes to relative path ${relativePath}.`,
-      remediationHint: "Resolve the output path against ContentRootPath or a known temporary directory.", cwe: "CWE-73",
-      edit: { start: writeMatch.index, end: writeMatch.index + writeMatch[0].length, replacement: `File.${writeMatch[1]}(Path.Combine(Path.GetTempPath(), "${relativePath}")`, description: "Use an absolute temporary path" }
+      remediationHint: "Resolve the output path against ContentRootPath or an application-owned writable directory.", cwe: "CWE-73"
     });
   }
 
@@ -437,8 +445,8 @@ function units(filePath: string): ArtifactUnit[] {
   return [{ index: 0, name: path.basename(filePath), hidden: false, sourcePath: path.resolve(filePath), shapes: [] }];
 }
 
-export function makeCsharpScanResult(filePath: string, source: string, anomalies: XrayAnomaly[], extraUnits: ArtifactUnit[] = []): ScanResult {
-  const bytes = Buffer.from(source, "utf8");
+export function makeCsharpScanResult(filePath: string, source: string, anomalies: XrayAnomaly[], extraUnits: ArtifactUnit[] = [], originalBytes?: Buffer): ScanResult {
+  const bytes = originalBytes ?? Buffer.from(source, "utf8");
   const absolute = path.resolve(filePath);
   const targetHash = hash(bytes);
   const allUnits = extraUnits.length > 0 ? extraUnits : units(absolute);
@@ -461,6 +469,58 @@ export function makeCsharpScanResult(filePath: string, source: string, anomalies
   };
 }
 
+function semanticAnomaly(filePath: string, source: string, finding: RoslynFinding): XrayAnomaly {
+  const base = lineAndColumn(source, finding.start);
+  const end = lineAndColumn(source, finding.end);
+  const anomalyId = `${finding.code}-roslyn-${finding.start}-${createHash("sha1").update(filePath + finding.code + finding.message).digest("hex").slice(0, 8)}`;
+  return {
+    id: anomalyId,
+    code: finding.code,
+    severity: finding.severity,
+    unitIndex: 0,
+    targetIds: [path.basename(filePath)],
+    message: finding.message,
+    evidence: finding.evidence ? Object.fromEntries(Object.entries(finding.evidence)) : { analyzer: "roslyn" },
+    location: { ...base, endLine: end.line, endColumn: end.column },
+    remediationHint: finding.remediationHint,
+    suggestedPatches: finding.suggestedPatch
+      ? [{
+          id: `${anomalyId}-patch`,
+          signature: `${finding.suggestedPatch.start}:${finding.suggestedPatch.end}:${finding.suggestedPatch.replacement}`,
+          anomalyId,
+          op: "replace-text",
+          unitIndex: 0,
+          targetId: "source",
+          arguments: {
+            start: finding.suggestedPatch.start,
+            end: finding.suggestedPatch.end,
+            replacement: finding.suggestedPatch.replacement
+          },
+          rationale: finding.suggestedPatch.description
+        }]
+      : undefined
+  };
+}
+
+export function mergeRoslynFindings(filePath: string, source: string, base: XrayAnomaly[], semantic?: RoslynFinding[]): XrayAnomaly[] {
+  const semanticFindings = (semantic ?? []).map((finding) => semanticAnomaly(filePath, source, finding));
+  const roslynAvailable = semantic !== undefined;
+  const semanticCodes = new Set(semanticFindings.map((finding) => finding.code));
+  const merged = base.filter((finding) => !(
+    (finding.code === "CS-006" || finding.code === "CS-011") && roslynAvailable
+    || finding.code === "CS-001" && semanticCodes.has("CS-001")
+  ));
+  const seen = new Set(merged.map((finding) => `${finding.code}:${finding.location?.line}:${finding.location?.column}`));
+  for (const finding of semanticFindings) {
+    const key = `${finding.code}:${finding.location?.line}:${finding.location?.column}`;
+    if (!seen.has(key)) {
+      merged.push(finding);
+      seen.add(key);
+    }
+  }
+  return merged.sort((left, right) => (left.location?.line ?? 0) - (right.location?.line ?? 0) || left.code.localeCompare(right.code));
+}
+
 export async function scanCsharp(filePath: string, options: CsharpScanOptions = {}): Promise<ScanResult> {
   const absolute = path.resolve(filePath);
   if (!isSupportedCsharpFile(absolute)) throw new Error(`Unsupported C# input: ${path.extname(absolute) || "(none)"}`);
@@ -469,5 +529,9 @@ export async function scanCsharp(filePath: string, options: CsharpScanOptions = 
   if (information.size > maxBytes) throw new Error(`C# file exceeds maxBytes (${information.size} > ${maxBytes}).`);
   const bytes = await readFile(absolute);
   const source = bytes.toString("utf8");
-  return makeCsharpScanResult(absolute, source, scanCsharpContent(absolute, source));
+  const base = scanCsharpContent(absolute, source);
+  const roslyn = absolute.toLowerCase().endsWith(".cs") ? await analyzeWithRoslyn("analyze-file", absolute) : undefined;
+  const semantic = roslyn?.files.find((file) => path.resolve(file.filePath) === absolute)?.findings;
+  const anomalies = mergeRoslynFindings(absolute, source, base, semantic);
+  return makeCsharpScanResult(absolute, source, anomalies, [], bytes);
 }

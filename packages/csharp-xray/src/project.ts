@@ -3,7 +3,8 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import type { ArtifactUnit, ScanResult, XrayAnomaly } from "@ai-in-the-loop/xray-core";
 import type { CsharpScanOptions } from "./model.js";
-import { findMatchingBrace, isSupportedCsharpFile, lineAndColumn, maskCommentsAndLiterals, scanCsharpContent } from "./scanner.js";
+import { analyzeWithRoslyn } from "./roslyn.js";
+import { findMatchingBrace, isSupportedCsharpFile, lineAndColumn, maskCommentsAndLiterals, mergeRoslynFindings, scanCsharpContent } from "./scanner.js";
 
 export type DiLifetime = "Singleton" | "Scoped" | "Transient";
 
@@ -35,8 +36,8 @@ export interface CsharpProjectResult {
 const IGNORED_DIRECTORIES = new Set(["bin", "obj", ".git", ".vs", "node_modules", "Migrations", "dist", "dist-ts"]);
 const BUILTIN_DI_TYPES = new Set([
   "ILogger", "IConfiguration", "IWebHostEnvironment", "IHostEnvironment", "IHttpClientFactory",
-  "IMemoryCache", "IDistributedCache", "IHttpContextAccessor", "IServiceProvider", "IServiceScopeFactory",
-  "TimeProvider", "HttpContext", "CancellationToken", "LinkGenerator", "IOptions", "IOptionsSnapshot", "IOptionsMonitor"
+  "IMemoryCache", "IDistributedCache", "IHttpContextAccessor", "IServiceProvider", "IServiceScopeFactory", "IHostApplicationLifetime",
+  "IHostLifetime", "IHost", "DbContextOptions", "TimeProvider", "HttpContext", "CancellationToken", "LinkGenerator", "IOptions", "IOptionsSnapshot", "IOptionsMonitor"
 ]);
 
 function normalizeType(raw: string): string {
@@ -200,6 +201,11 @@ export async function scanCsharpProject(rootPath: string, options: CsharpScanOpt
   const registrations: CsharpDiRegistration[] = [];
   const classes: CsharpClassNode[] = [];
   const anomalies: XrayAnomaly[] = [];
+  const roslyn = await analyzeWithRoslyn("analyze-project", root, {
+    maxFiles: options.maxFiles ?? 1000,
+    maxBytes: options.maxBytes ?? 4 * 1024 * 1024
+  });
+  const roslynFiles = new Map((roslyn?.files ?? []).map((file) => [path.resolve(file.filePath), file]));
 
   for (const filePath of files) {
     const information = await stat(filePath);
@@ -210,15 +216,31 @@ export async function scanCsharpProject(rootPath: string, options: CsharpScanOpt
     fileUnit.set(filePath, unitIndex);
     sources.set(filePath, source);
     units.push({ index: unitIndex, name: path.relative(root, filePath), hidden: false, sourcePath: filePath, shapes: [] });
-    const fileAnomalies = scanCsharpContent(filePath, source).map((item) => ({
+    const semanticFile = roslynFiles.get(path.resolve(filePath));
+    const fileAnomalies = mergeRoslynFindings(filePath, source, scanCsharpContent(filePath, source), semanticFile?.findings).map((item) => ({
       ...item,
       unitIndex,
       targetIds: [path.relative(root, filePath)]
     }));
     anomalies.push(...fileAnomalies);
     if (filePath.toLowerCase().endsWith(".cs")) {
-      registrations.push(...extractDiRegistrations(filePath, source));
-      classes.push(...extractCsharpClasses(filePath, source));
+      if (semanticFile) {
+        registrations.push(...semanticFile.registrations.map((registration) => ({
+          ...registration,
+          filePath: path.resolve(filePath)
+        })));
+        classes.push(...semanticFile.classes.map((node) => ({
+          className: node.name,
+          interfaces: node.interfaces,
+          constructorParams: node.constructorParameters,
+          filePath: path.resolve(filePath),
+          line: node.line,
+          offset: node.offset
+        })));
+      } else {
+        registrations.push(...extractDiRegistrations(filePath, source));
+        classes.push(...extractCsharpClasses(filePath, source));
+      }
     }
   }
 

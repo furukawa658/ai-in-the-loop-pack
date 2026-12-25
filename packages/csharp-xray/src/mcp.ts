@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
 import { diffScanResults, type ScanResult } from "@ai-in-the-loop/xray-core";
+import { verifyCsharpChange } from "./change.js";
 import { scanCsharpProject } from "./project.js";
 import { repairCsharp } from "./repair.js";
 import { scanCsharp } from "./scanner.js";
@@ -24,7 +25,8 @@ function definitions(): unknown[] {
     { name: "csx_repair", description: "Apply safe deterministic C# source repairs and verify by rescanning.", inputSchema: { type: "object", required: ["filePath"], properties: { filePath: { type: "string" } } } },
     { name: "csx_scan_project", description: "Scan an entire C# project and verify cross-file DI rules CS-019 through CS-021.", inputSchema: { type: "object", required: ["rootDir"], properties: { rootDir: { type: "string" }, maxFiles: { type: "number", default: 1000 } } } },
     { name: "csx_inspect_structure", description: "Inspect C# endpoints, DbContext shape, DI registrations, authorization, and IIS configuration.", inputSchema: { type: "object", required: ["filePath"], properties: { filePath: { type: "string" } } } },
-    { name: "csx_diff_scans", description: "Compare two CSHARP-X-RAY scan reports.", inputSchema: { type: "object", required: ["baseReportPath", "targetReportPath"], properties: { baseReportPath: { type: "string" }, targetReportPath: { type: "string" } } } }
+    { name: "csx_diff_scans", description: "Compare two CSHARP-X-RAY scan reports.", inputSchema: { type: "object", required: ["baseReportPath", "targetReportPath"], properties: { baseReportPath: { type: "string" }, targetReportPath: { type: "string" } } } },
+    { name: "csx_verify_change", description: "Verify a C# Git change and return findings introduced on changed lines.", inputSchema: { type: "object", properties: { rootDir: { type: "string" }, baseRef: { type: "string", default: "HEAD" } } } }
   ];
 }
 
@@ -56,6 +58,7 @@ async function call(name: string, args: Record<string, unknown>): Promise<unknow
   }
   if (name === "csx_inspect_structure") return inspectCsharpStructure(requiredString(args, "filePath"));
   if (name === "csx_diff_scans") return diffScanResults(await report(args.baseReportPath), await report(args.targetReportPath));
+  if (name === "csx_verify_change") return verifyCsharpChange(workspaceRoot(args), typeof args.baseRef === "string" ? args.baseRef : "HEAD");
   throw new Error(`Unknown tool: ${name}`);
 }
 
@@ -66,7 +69,7 @@ readline.createInterface({ input: process.stdin, terminal: false }).on("line", a
   if (request.id === undefined || request.id === null) return;
   try {
     if (request.method === "initialize") {
-      send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "csharp-xray", version: "0.1.1" } } });
+      send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "csharp-xray", version: "0.2.0" } } });
       return;
     }
     if (request.method === "tools/list") {
