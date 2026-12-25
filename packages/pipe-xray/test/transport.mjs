@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
@@ -44,6 +44,15 @@ try {
     assert.equal(JSON.parse(explanation.result.content[0].text).cwe, "CWE-78");
     const trace = await mcp.request("tools/call", { name: "pipex_trace_dependency", arguments: { filePath: file, workspaceRoot: temporary, jobId: "build" } });
     assert.deepEqual(JSON.parse(trace.result.content[0].text).downstream, ["test"]);
+    for (const name of ["pipex_compare_workflows", "pipex_fix_drift", "pipex_restore_drift_fix"]) assert.ok(listed.result.tools.some((tool) => tool.name === name), name);
+    const single = await mcp.request("tools/call", { name: "pipex_compare_workflows", arguments: { workspaceRoot: temporary } });
+    assert.equal(single.result.isError, true);
+    const sibling = await createFixtureWorkflow(path.join(temporary, ".github", "workflows", "ci-copy.yml"));
+    await writeFile(sibling, (await readFile(sibling, "utf8")).replace("timeout-minutes: 5", "timeout-minutes: 9"), "utf8");
+    const drift = await mcp.request("tools/call", { name: "pipex_compare_workflows", arguments: { workspaceRoot: temporary, baselinePath: ".github/workflows/ci.yml" } });
+    assert.deepEqual(JSON.parse(drift.result.content[0].text).settings.map((setting) => setting.settingKey), ["jobs.test.timeout-minutes"]);
+    const cliDrift = JSON.parse((await exec(process.execPath, [path.join(root, "dist", "cli.cjs"), "drift", "--workspace", temporary, "--baseline", ".github/workflows/ci.yml"])).stdout);
+    assert.equal(cliDrift.summary.fixableCount, 1);
   } finally { mcp.close(); }
   assert.equal(hash(await readFile(file)), hash(before));
   console.log(JSON.stringify({ status: "passed", anomalyCount: cli.anomalies.length }));

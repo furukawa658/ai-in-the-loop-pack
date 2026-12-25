@@ -1,10 +1,13 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { diffScanResults, type ScanResult } from "@ai-in-the-loop/xray-core";
+import { compareWorkflows, fixDrift, restoreDriftFix } from "./drift.js";
 import { scanWorkflow } from "./scanner.js";
 
 function flag(args: string[], name: string): string | undefined { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : undefined; }
-function usage(): string { return ["Usage:", "  pipe-xray scan <workflow.yml> [--workspace <root>] [--format json|sarif] [--json <report.json>] [--fail-on-error]", "  pipe-xray diff <before.json> <after.json> [--fail-on-regressed]"].join("\n"); }
+function flags(args: string[], name: string): string[] { return args.flatMap((arg, index) => arg === name && args[index + 1] !== undefined && !args[index + 1]!.startsWith("--") ? [args[index + 1]!] : []); }
+function usage(): string { return ["Usage:", "  pipe-xray scan <workflow.yml> [--workspace <root>] [--format json|sarif] [--json <report.json>] [--fail-on-error]", "  pipe-xray diff <before.json> <after.json> [--fail-on-regressed]", "  pipe-xray drift [--workspace <root>] [--pattern <publish-*.yml>] [--baseline <workflow.yml>] [--fail-on-drift]", "  pipe-xray fix-drift --setting <settingKey>... [--workspace <root>] [--pattern <p>] [--baseline <workflow.yml>] [--apply --plan-id <planId>]", "  pipe-xray restore-drift <snapshotId> [--workspace <root>]"].join("\n"); }
+function group(args: string[]): { workspaceRoot?: string; pattern?: string; baselinePath?: string } { return { workspaceRoot: flag(args, "--workspace"), pattern: flag(args, "--pattern"), baselinePath: flag(args, "--baseline") }; }
 async function report(file: string): Promise<ScanResult> { return JSON.parse(await readFile(path.resolve(file), "utf8")) as ScanResult; }
 function sarif(result: ScanResult, workspaceRoot?: string): Record<string, unknown> {
   const rules = [...new Map(result.anomalies.map((anomaly) => [anomaly.code, anomaly])).values()];
@@ -65,6 +68,23 @@ async function main(): Promise<void> {
     const result = diffScanResults(await report(args[0]), await report(args[1]));
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     if (args.includes("--fail-on-regressed") && result.regressed.length > 0) process.exitCode = 1;
+    return;
+  }
+  if (command === "drift") {
+    const result = await compareWorkflows(group(args));
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    if (args.includes("--fail-on-drift") && result.summary.driftSettingCount > 0) process.exitCode = 1;
+    return;
+  }
+  if (command === "fix-drift") {
+    const result = await fixDrift({ ...group(args), settings: flags(args, "--setting"), apply: args.includes("--apply"), expectedPlanId: flag(args, "--plan-id") });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    if (result.status === "rolled_back") process.exitCode = 1;
+    return;
+  }
+  if (command === "restore-drift") {
+    if (!args[0]) throw new Error("restore-drift requires <snapshotId>.");
+    process.stdout.write(`${JSON.stringify(await restoreDriftFix({ workspaceRoot: flag(args, "--workspace"), snapshotId: args[0] }), null, 2)}\n`);
     return;
   }
   throw new Error(`Unknown command: ${command}\n\n${usage()}`);

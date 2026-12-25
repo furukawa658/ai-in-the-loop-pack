@@ -2,7 +2,7 @@
   "name": "pipe-xray",
   "displayName": "PIPE-X-RAY: GitHub Actions Security MCP",
   "description": "AI-agent MCP static analyzer for GitHub Actions security, dependencies, permissions, and workflow impact.",
-  "version": "0.2.5",
+  "version": "0.3.0",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -104,7 +104,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node build.mjs",
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js && npm run build && node test/transport.mjs",
+    "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js dist-ts/test/drift.test.js && npm run build && node test/transport.mjs",
     "package": "npm run build && vsce package --no-dependencies"
   },
   "dependencies": {
