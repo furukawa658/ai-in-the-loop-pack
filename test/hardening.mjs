@@ -166,7 +166,7 @@ assert.match(slidePatchSource, /runPatchLifecycle/, "SLIDEX-RAY shared lifecycle
 
 const packRoot = path.join(root, "packages", "extension-pack");
 const pack = JSON.parse(await readFile(path.join(packRoot, "package.json"), "utf8"));
-assert.equal(pack.version, "0.19.0", "Pack version");
+assert.equal(pack.version, "0.19.1", "Pack version");
 assert.deepEqual(pack.extensionPack, [
   ...products.filter((product) => !["openapi-xray", "zod-xray"].includes(product.directory)).map((product) => product.id),
   "ShunsukeF.typescript-xray",
