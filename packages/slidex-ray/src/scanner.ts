@@ -10,7 +10,7 @@ import {
   placeholderAnomalies,
   resolveAllowedFont
 } from "./brand.js";
-import { loadAndValidateConfig, type SlidexConfig } from "./config.js";
+import { loadAndValidateConfig, type SafeMargin, type SlidexConfig } from "./config.js";
 import { scanPptxNative } from "./native.js";
 
 export const QUALITY_PROFILES = ["presentation", "plan", "partial"] as const;
@@ -19,17 +19,13 @@ export type SlidexScanResult = ScanResult & {
   profile: QualityProfile;
   configPath: string | null;
   configHash: string;
+  safeMargin: SafeMargin;
 };
 
 export interface ScanOptions {
   includeHidden?: boolean;
   profile?: QualityProfile;
-  safeMargin?: {
-    left: number;
-    right: number;
-    top: number;
-    bottom: number;
-  };
+  safeMargin?: SafeMargin;
   configPath?: string;
   nativeWasmPath?: string;
 }
@@ -851,6 +847,10 @@ function brandTypographyAnomalies(
         ? shape.metrics.fontNames.filter((name): name is string => typeof name === "string")
         : [];
       for (const actual of names) {
+        // Theme references are reported as FONT_INHERITED and have no literal typeface to replace.
+        if (actual.startsWith("+")) {
+          continue;
+        }
         const replacement = resolveAllowedFont(actual, allowed);
         if (!replacement) {
           continue;
@@ -987,7 +987,8 @@ export async function scanPptx(targetPath: string, options: ScanOptions = {}): P
   const profile = parseQualityProfile(options.profile ?? resolvedConfig.config?.defaultProfile);
   const bytes = await readFile(resolvedPath);
   const targetHash = createHash("sha256").update(bytes).digest("hex");
-  const native = await scanPptxNative(bytes, options.safeMargin ?? DEFAULT_MARGIN, options.nativeWasmPath);
+  const safeMargin = { ...(resolvedConfig.config?.layout?.safeMargin ?? DEFAULT_MARGIN), ...options.safeMargin };
+  const native = await scanPptxNative(bytes, safeMargin, options.nativeWasmPath);
   const units = options.includeHidden === false
     ? native.units.filter((unit) => !unit.hidden)
     : native.units;
@@ -1030,6 +1031,7 @@ export async function scanPptx(targetPath: string, options: ScanOptions = {}): P
     profile,
     configPath: resolvedConfig.configPath,
     configHash: resolvedConfig.configHash,
+    safeMargin,
     targetPath: resolvedPath,
     targetHash,
     scannedAt: new Date().toISOString(),

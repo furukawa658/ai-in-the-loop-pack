@@ -254,8 +254,8 @@ test("initializes config from presets and approved PPTX decks", async () => {
       force: true
     });
     assert.equal(extracted.source, "extracted:brand-master.pptx");
-    assert.ok((extracted.config.typography?.allowedFontFamilies?.length ?? 0) > 0);
-    assert.ok((extracted.config.palette?.allowedHex?.length ?? 0) > 0);
+    assert.equal(extracted.report?.needsReview, true);
+    assert.ok(extracted.report?.candidates.some((entry) => entry.field === "typography.allowedFontFamilies"));
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }

@@ -1,6 +1,6 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { extractBrandFromPptx } from "./brand.js";
+import { extractBrandFromPptx, type BrandExtraction } from "./brand-extract.js";
 import type { SlidexConfig } from "./config.js";
 
 export interface InitOptions {
@@ -75,45 +75,42 @@ async function exists(filePath: string): Promise<boolean> {
   }
 }
 
+export interface BrandReport extends Omit<BrandExtraction, "config"> {
+  schemaVersion: "1.0.0";
+  sourcePath: string;
+  configPath: string;
+}
+
+export function brandReportPath(configPath: string): string {
+  return `${configPath.replace(/\.json$/i, "")}.evidence.json`;
+}
+
 export async function runInitCommand(options: InitOptions = {}): Promise<{
   writtenPath: string;
   config: SlidexConfig;
   source: string;
+  reportPath?: string;
+  report?: BrandReport;
 }> {
   const writtenPath = path.resolve(options.outPath ?? "slidex.config.json");
-  if (await exists(writtenPath) && !options.force) {
-    throw new Error(`SLIDEX_INIT_EXISTS: ${writtenPath} already exists. Pass --force to overwrite it.`);
+  if (!writtenPath.toLowerCase().endsWith(".json")) {
+    throw new Error("SLIDEX_INIT_INVALID_OUTPUT: The output path must end with .json.");
+  }
+  const reportPath = options.fromPptx ? brandReportPath(writtenPath) : undefined;
+  for (const candidate of [writtenPath, reportPath]) {
+    if (candidate && !options.force && await exists(candidate)) {
+      throw new Error(`SLIDEX_INIT_EXISTS: ${candidate} already exists. Pass --force to overwrite it.`);
+    }
   }
 
   let config: SlidexConfig;
   let source: string;
+  let report: BrandReport | undefined;
   if (options.fromPptx) {
     const sourcePath = path.resolve(options.fromPptx);
-    const extracted = extractBrandFromPptx(await readFile(sourcePath));
-    config = {
-      version: 1,
-      defaultProfile: "presentation",
-      typography: {
-        allowedFontFamilies: extracted.fontFamilies.length > 0
-          ? extracted.fontFamilies
-          : ["Meiryo UI", "Segoe UI"],
-        minBodyFontSizePt: Math.max(10, extracted.minObservedBodyPt),
-        minTitleFontSizePt: Math.max(18, extracted.minObservedTitlePt),
-        enforceConsistentFamily: true
-      },
-      palette: {
-        allowedHex: extracted.topHexColors.length > 0
-          ? extracted.topHexColors.slice(0, 6)
-          : ["#0F172A", "#2563EB", "#F8FAFC"],
-        toleranceDeltaE: 3,
-        checkShapes: true,
-        checkText: true
-      },
-      delivery: {
-        enableDefaultPlaceholders: true,
-        disallowHiddenSlides: true
-      }
-    };
+    const { config: extracted, ...evidence } = await extractBrandFromPptx(await readFile(sourcePath));
+    config = extracted;
+    report = { schemaVersion: "1.0.0", sourcePath, configPath: writtenPath, ...evidence };
     source = `extracted:${path.basename(sourcePath)}`;
   } else {
     const preset = options.preset ?? "default";
@@ -126,9 +123,10 @@ export async function runInitCommand(options: InitOptions = {}): Promise<{
   }
 
   await mkdir(path.dirname(writtenPath), { recursive: true });
-  await writeFile(writtenPath, `${JSON.stringify(config, null, 2)}\n`, {
-    encoding: "utf8",
-    flag: options.force ? "w" : "wx"
-  });
-  return { writtenPath, config, source };
+  const writeOptions = { encoding: "utf8" as const, flag: options.force ? "w" : "wx" };
+  await writeFile(writtenPath, `${JSON.stringify(config, null, 2)}\n`, writeOptions);
+  if (reportPath && report) {
+    await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`, writeOptions);
+  }
+  return { writtenPath, config, source, ...(report ? { reportPath, report } : {}) };
 }

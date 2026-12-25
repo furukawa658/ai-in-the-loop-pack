@@ -24,13 +24,6 @@ export interface TextBudget {
   unit: "weighted-chars";
 }
 
-export interface ExtractedDeckBrand {
-  fontFamilies: string[];
-  topHexColors: string[];
-  minObservedBodyPt: number;
-  minObservedTitlePt: number;
-}
-
 export function measureWeightedChars(text: string): {
   rawLength: number;
   weightedLength: number;
@@ -246,21 +239,6 @@ export function computeTextHash(text: string): string {
   return `sha256:${createHash("sha256").update(text.replace(/\r\n/g, "\n"), "utf8").digest("hex")}`;
 }
 
-function decodeXml(value: string): string {
-  return value
-    .replace(/&#(x[0-9a-f]+|\d+);/giu, (match, encoded: string) => {
-      const number = encoded.toLowerCase().startsWith("x")
-        ? Number.parseInt(encoded.slice(1), 16)
-        : Number.parseInt(encoded, 10);
-      return Number.isFinite(number) ? String.fromCodePoint(number) : match;
-    })
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'");
-}
-
 function slideShapeXml(xml: string, rawShapeId: string): string {
   const shape = [...xml.matchAll(/<p:sp\b[^>]*>[\s\S]*?<\/p:sp>/g)]
     .find((match) => new RegExp(`<p:cNvPr\\b[^>]*\\bid="${rawShapeId}"`).test(match[0]));
@@ -298,81 +276,4 @@ export function indexShapeColors(
     }
   }
   return index;
-}
-
-function parseThemeFonts(xml: string): Map<string, string> {
-  const output = new Map<string, string>();
-  const major = xml.match(/<a:majorFont\b[^>]*>([\s\S]*?)<\/a:majorFont>/u)?.[1] ?? "";
-  const minor = xml.match(/<a:minorFont\b[^>]*>([\s\S]*?)<\/a:minorFont>/u)?.[1] ?? "";
-  for (const [body, prefix] of [[major, "+mj-"], [minor, "+mn-"]] as const) {
-    for (const slot of ["latin", "ea", "cs"] as const) {
-      const typeface = body.match(new RegExp(`<a:${slot}\\b[^>]*\\btypeface="([^"]+)"`, "u"))?.[1];
-      if (typeface) {
-        output.set(`${prefix}${slot === "latin" ? "lt" : slot}`, decodeXml(typeface));
-      }
-    }
-  }
-  return output;
-}
-
-export function extractBrandFromPptx(bytes: Uint8Array): ExtractedDeckBrand {
-  const files = unzipSync(bytes) as Record<string, Uint8Array>;
-  const slideEntries = Object.keys(files)
-    .filter((name) => /^ppt\/slides\/slide\d+\.xml$/iu.test(name))
-    .sort((left, right) => Number(left.match(/slide(\d+)/iu)?.[1] ?? 0) - Number(right.match(/slide(\d+)/iu)?.[1] ?? 0));
-  if (slideEntries.length === 0) {
-    throw new Error("SLIDEX_EXTRACT_NO_SLIDES: No slide XML files found.");
-  }
-  const theme = files["ppt/theme/theme1.xml"] ? parseThemeFonts(strFromU8(files["ppt/theme/theme1.xml"]!)) : new Map<string, string>();
-  const fonts = new Map<string, number>();
-  const colors = new Map<string, number>();
-  let minimumBody = Number.POSITIVE_INFINITY;
-  let minimumTitle = Number.POSITIVE_INFINITY;
-  for (const entry of slideEntries) {
-    const xml = strFromU8(files[entry]!);
-    for (const match of xml.matchAll(/<a:(?:latin|ea)\b[^>]*\btypeface="([^"]+)"/gu)) {
-      const raw = decodeXml(match[1]!);
-      const resolved = theme.get(raw) ?? raw;
-      if (!resolved.startsWith("+")) {
-        fonts.set(resolved, (fonts.get(resolved) ?? 0) + 1);
-      }
-    }
-    for (const match of xml.matchAll(/<a:srgbClr\b[^>]*\bval="([0-9a-f]{6})"/giu)) {
-      const color = `#${match[1]!.toUpperCase()}`;
-      colors.set(color, (colors.get(color) ?? 0) + 1);
-    }
-    for (const shape of xml.matchAll(/<p:sp\b[^>]*>[\s\S]*?<\/p:sp>/gu)) {
-      const title = /<p:ph\b[^>]*(?:\btype="(?:title|ctrTitle)")/u.test(shape[0]);
-      for (const size of shape[0].matchAll(/<a:(?:rPr|defRPr|endParaRPr)\b[^>]*\bsz="(\d+)"/gu)) {
-        const points = Number(size[1]) / 100;
-        if (points < 6 || points > 144) {
-          continue;
-        }
-        if (title) {
-          minimumTitle = Math.min(minimumTitle, points);
-        } else {
-          minimumBody = Math.min(minimumBody, points);
-        }
-      }
-    }
-  }
-  const fontFamilies = [...fonts.entries()]
-    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
-    .slice(0, 6)
-    .map(([font]) => font);
-  const topHexColors = [...colors.entries()]
-    .map(([color, count]) => {
-      const channels = [color.slice(1, 3), color.slice(3, 5), color.slice(5, 7)].map((part) => Number.parseInt(part, 16));
-      const spread = Math.max(...channels) - Math.min(...channels);
-      return { color, score: spread < 12 ? count * 0.4 : count };
-    })
-    .sort((left, right) => right.score - left.score || left.color.localeCompare(right.color))
-    .slice(0, 6)
-    .map((entry) => entry.color);
-  return {
-    fontFamilies,
-    topHexColors,
-    minObservedBodyPt: Number.isFinite(minimumBody) ? Math.round(minimumBody) : 11,
-    minObservedTitlePt: Number.isFinite(minimumTitle) ? Math.round(minimumTitle) : 20
-  };
 }

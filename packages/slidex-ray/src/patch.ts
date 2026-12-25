@@ -15,6 +15,7 @@ import type {
   XrayPatchSet
 } from "@ai-in-the-loop/xray-core";
 import { computeTextHash, isCjkFontName } from "./brand.js";
+import type { SafeMargin } from "./config.js";
 import { scanPptx, scanQualityProfile, type ScanOptions, type SlidexScanResult } from "./scanner.js";
 
 const SUPPORTED_OPERATIONS = new Set([
@@ -421,12 +422,7 @@ export function validateSlidePatchSet(scan: ScanResult, patchSet: XrayPatchSet):
   return { valid: issues.length === 0, issues };
 }
 
-export interface SafeMargin {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
+export type { SafeMargin };
 
 export function isRepairableAnomaly(code: string): boolean {
   return code === "SAFE_MARGIN_VIOLATION"
@@ -498,7 +494,11 @@ export function createRepairPatchSet(scan: ScanResult, anomalyId: string): XrayP
     throw new Error("The requested finding does not exist in the scan report.");
   }
   if (anomaly.code === "SAFE_MARGIN_VIOLATION") {
-    return createSafeMarginPatchSet(scan, anomalyId, { left: 0.05, right: 0.05, top: 0.06, bottom: 0.07 });
+    return createSafeMarginPatchSet(
+      scan,
+      anomalyId,
+      (scan as Partial<SlidexScanResult>).safeMargin ?? { left: 0.05, right: 0.05, top: 0.06, bottom: 0.07 }
+    );
   }
   const unit = scan.units.find((candidate) => candidate.index === anomaly.unitIndex);
   if (!unit) {
@@ -705,7 +705,10 @@ function setFontFamily(shapeXml: string, fontFamily: string): string {
     (_whole, tag: string, attributes: string, body = "") => {
       replacements += 1;
       const withoutFonts = body.replace(/<a:(?:latin|ea|cs)\b[^>]*\/>/g, "");
-      return `<a:${tag}${attributes}>${fontTags}${withoutFonts}</a:${tag}>`;
+      // Font elements follow fill and effect elements and precede these in the schema order.
+      const following = withoutFonts.match(/<a:(?:sym|hlinkClick|hlinkMouseOver|rtl)\b|<a:extLst>(?:(?!<a:extLst>)[\s\S])*<\/a:extLst>\s*$/);
+      const position = following?.index ?? withoutFonts.length;
+      return `<a:${tag}${attributes}>${withoutFonts.slice(0, position)}${fontTags}${withoutFonts.slice(position)}</a:${tag}>`;
     }
   );
   if (replacements === 0) {
@@ -825,17 +828,34 @@ function replaceFontFamily(
   return updated;
 }
 
+// Explicit empty values override the theme style; deleting the element would let p:style draw it again.
+function overrideShapeProperty(properties: string, element: string, remove: RegExp, following: RegExp): string {
+  const inner = properties.replace(/^<p:spPr\b[^>]*>|<\/p:spPr>$/g, "");
+  const extensions = inner.match(/<a:extLst>(?:(?!<a:extLst>)[\s\S])*<\/a:extLst>\s*$/)?.[0] ?? "";
+  const head = inner.slice(0, inner.length - extensions.length).replace(remove, "");
+  const position = head.match(following)?.index ?? head.length;
+  const open = properties.match(/^<p:spPr\b[^>]*>/)![0];
+  return `${open}${head.slice(0, position)}${element}${head.slice(position)}${extensions}</p:spPr>`;
+}
+
 function removeShapeOutline(shapeXml: string): string {
-  return replaceShapeProperties(shapeXml, (properties) => properties.replace(
-    /<a:ln\b[^>]*(?:\/>|>[\s\S]*?<\/a:ln>)/g,
-    ""
+  return replaceShapeProperties(shapeXml, (properties) => overrideShapeProperty(
+    properties,
+    "<a:ln><a:noFill/></a:ln>",
+    /<a:ln\b(?:[^>]*?\/>|[^>]*(?<!\/)>[\s\S]*?<\/a:ln>)/g,
+    /<a:(?:effectLst|effectDag|scene3d|sp3d)\b/
   ));
 }
 
 function removeShapeEffects(shapeXml: string): string {
-  return shapeXml
-    .replace(/<a:effectLst\b[^>]*(?:\/>|>[\s\S]*?<\/a:effectLst>)/g, "")
-    .replace(/<a:sp3d\b[^>]*(?:\/>|>[\s\S]*?<\/a:sp3d>)/g, "");
+  const effects = /<a:effectLst\b(?:[^>]*?\/>|[^>]*(?<!\/)>[\s\S]*?<\/a:effectLst>)/g;
+  const bevels = /<a:sp3d\b(?:[^>]*?\/>|[^>]*(?<!\/)>[\s\S]*?<\/a:sp3d>)/g;
+  return replaceShapeProperties(shapeXml.replace(effects, "").replace(bevels, ""), (properties) => overrideShapeProperty(
+    properties,
+    "<a:effectLst/>",
+    effects,
+    /<a:(?:scene3d|sp3d)\b/
+  ));
 }
 
 function normalizeTableBorders(frameXml: string): string {
@@ -1161,7 +1181,7 @@ export async function applySlidePatchSet(
   const scanOptions: ScanOptions = {
     includeHidden: options.includeHidden,
     profile: options.profile ?? scanQualityProfile(baseScan),
-    safeMargin: options.safeMargin,
+    safeMargin: options.safeMargin ?? (baseScan as Partial<SlidexScanResult>).safeMargin,
     configPath: options.configPath ?? (baseScan as Partial<SlidexScanResult>).configPath ?? undefined
   };
   const canvas = baseScan.canvas;
@@ -1317,6 +1337,7 @@ export async function rollbackSlidePatch(
   const verificationScan = await scanPptx(targetPath, {
     ...options,
     profile: options.profile ?? scanQualityProfile(applied.verificationScan ?? applied as unknown as ScanResult),
+    safeMargin: options.safeMargin ?? applied.verificationScan?.safeMargin,
     configPath: options.configPath
       ?? (applied.verificationScan as Partial<SlidexScanResult> | undefined)?.configPath
       ?? undefined

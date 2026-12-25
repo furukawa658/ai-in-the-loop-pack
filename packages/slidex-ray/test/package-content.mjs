@@ -88,8 +88,8 @@ assert.match(changelog, /peak RSS/);
 assert.match(changelog, /benchmark:native/);
 assert.equal(manifest.main, "./dist/extension.cjs");
 assert.ok(
-  manifest.contributes.commands.some((command) => command.command === "slidexRay.previewSafeMarginRepair"),
-  "Missing safe-margin preview command"
+  manifest.contributes.commands.some((command) => command.command === "slidexRay.previewRepair"),
+  "Missing repair preview command"
 );
 assert.ok(
   manifest.contributes.commands.some((command) => command.command === "slidex-ray.initConfig"),
