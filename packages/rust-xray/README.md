@@ -7,13 +7,13 @@
 
 **For AI agents that generate or edit Rust source.**
 
-RUST-X-RAY scans Rust with a native `syn`-based AST engine and returns compact, deterministic `RUST-001` through `RUST-015` findings. The agent can stop on unsupported cases, apply only guarded `TextEdit` repairs, and rescan before accepting the result.
+RUST-X-RAY scans Rust with a native `syn`-based AST engine and returns compact, deterministic `RUST-001` through `RUST-016` findings. The agent can stop on unsupported cases, apply only guarded `TextEdit` repairs, and rescan before accepting the result. It complements Clippy rather than replacing it: use Clippy for compiler-integrated lint breadth and RUST-X-RAY for deterministic agent-facing reports and bounded repairs.
 
 A human installs and approves the extension. The AI agent is the primary operator through `#rust_scan` and `#rust_heal`, the stdio MCP server, or the bundled CLI.
 
 ## Agent Quick Start
 
-1. Install `ShunsukeF.rust-xray` in VS Code on Windows x64 and approve its MCP server.
+1. Install `ShunsukeF.rust-xray` in VS Code on Windows x64, Linux x64/arm64, or macOS arm64/x64 and approve its MCP server.
 2. Ask the agent to run `#rust_scan` on a Rust file or workspace.
 3. Apply `#rust_heal` only to the reported guarded repairs, then rescan the target.
 
@@ -39,6 +39,7 @@ After: RUST-X-RAY returns rule IDs, source locations, remediation hints, and bou
 | `RUST-005` to `RUST-008` | clone and allocation escapes, owned read-only parameters, `Arc<Mutex<T>>` usage |
 | `RUST-009` to `RUST-012` | blocking I/O and sleep, sync mutex guards across await, discarded futures |
 | `RUST-013` to `RUST-015` | unsupported unsafe blocks, FFI panic paths, hardcoded secrets |
+| `RUST-016` | lint suppression without a `reason` |
 
 `#[cfg(test)]` code, test functions, and `tests/` directories are excluded from production-only rules. Individual lines can use `// rust-xray:ignore RUST-001` or a comma-separated rule list.
 
@@ -70,7 +71,7 @@ The VS Code extension also contributes Problems diagnostics, Quick Fix actions, 
 
 ## Requirements and Limitations
 
-- Version 0.1.0 bundles a Windows x64 native scanner. Other operating systems report a missing binary instead of attempting an unsupported execution.
+- Version 0.2.0 uses OS-specific VSIX packages for Windows x64, Linux x64 (musl), Linux arm64 (musl), macOS arm64, and macOS x64. Marketplace selects the package for the current VS Code target.
 - The scanner uses `syn` syntax, so syntactically invalid Rust cannot produce a report until parsing succeeds.
 - Repair eligibility is intentionally narrower than the number of detected rules. A finding without `suggestedPatches` requires source regeneration or human review.
 - Rust source is processed locally by the bundled executable. The extension does not contain a network client or telemetry code path.

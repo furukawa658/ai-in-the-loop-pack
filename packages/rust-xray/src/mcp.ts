@@ -21,7 +21,7 @@ function definitions(): unknown[] {
   return [
     {
       name: "rust_scan",
-      description: "Scan Rust source for RUST-001 through RUST-015 and return an X-RAY ScanResult.",
+      description: "Scan Rust source for RUST-001 through RUST-016 and return an X-RAY ScanResult.",
       inputSchema: {
         type: "object",
         required: ["path"],
@@ -70,7 +70,7 @@ async function handleLine(line: string): Promise<void> {
   if (request.id === undefined || request.id === null) return;
   try {
     if (request.method === "initialize") {
-      send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "rust-xray", version: "0.1.1" } } });
+      send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "rust-xray", version: "0.2.0" } } });
       return;
     }
     if (request.method === "tools/list") {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- Publish target-specific VSIX packages for Windows x64, Linux x64/arm64, and macOS arm64/x64.
+- Add RUST-016 for `#[allow(...)]` attributes without a recorded reason.
+
 ## 0.1.1
 
 - Prevent nested synchronous functions and closures from inheriting an outer async repair context.

@@ -5,13 +5,13 @@
 
 **Rustソースを生成・編集するAIエージェント向け。**
 
-RUST-X-RAYは、`syn`を使うRust製ASTエンジンで`RUST-001`から`RUST-015`を検出し、短い決定論的なJSONへまとめる。エージェントは自動修復できない事項で停止し、修復候補がある診断だけへ`TextEdit`を適用して再スキャンする。
+RUST-X-RAYは、`syn`を使うRust製ASTエンジンで`RUST-001`から`RUST-016`を検出し、短い決定論的なJSONへまとめる。エージェントは自動修復できない事項で停止し、修復候補がある診断だけへ`TextEdit`を適用して再スキャンする。Clippyの代替ではなく併用する拡張であり、Clippyの広いlintと、RUST-X-RAYの機械可読なレポートと限定修復を組み合わせる。
 
 人間が拡張機能をインストールしてMCPサーバーを承認し、その後はAIエージェントが`#rust_scan`、`#rust_heal`、stdio MCP、CLIを主に利用する。
 
 ## エージェント向け導入
 
-1. Windows x64版VS Codeへ`ShunsukeF.rust-xray`をインストールし、MCPサーバーを承認する。
+1. Windows x64、Linux x64/arm64、macOS arm64/x64版VS Codeへ`ShunsukeF.rust-xray`をインストールし、MCPサーバーを承認する。
 2. エージェントにRustファイルまたはワークスペースを`#rust_scan`で検査させる。
 3. レポートへ含まれる安全な修復だけを`#rust_heal`で適用し、再スキャンする。
 
@@ -37,6 +37,7 @@ RUST-X-RAYは、`syn`を使うRust製ASTエンジンで`RUST-001`から`RUST-015
 | `RUST-005`〜`RUST-008` | clone逃避、ループ内割当て、値渡し引数、`Arc<Mutex<T>>` |
 | `RUST-009`〜`RUST-012` | 非同期内ブロッキングI/Oとsleep、await越しMutexGuard、未await Future |
 | `RUST-013`〜`RUST-015` | 根拠のないunsafe、FFIパニック経路、ハードコード機密値 |
+| `RUST-016` | 理由を記載していないlint抑制 |
 
 `#[cfg(test)]`、テスト関数、`tests/`配下は本番限定ルールから除外する。行単位では`// rust-xray:ignore RUST-001`またはカンマ区切りの複数指定を使える。
 
@@ -68,7 +69,7 @@ VS Code拡張はProblems診断、Quick Fix、MCPツール、Language Model Tools
 
 ## 前提と制限
 
-- 0.1.0はWindows x64版ネイティブ検査バイナリを同梱する。その他のOSでは未対応実行を試みず、バイナリ未検出エラーを返す。
+- 0.2.0はWindows x64、Linux x64（musl）、Linux arm64（musl）、macOS arm64、macOS x64向けのOS別VSIXを公開する。Marketplaceが現在のVS Code対象向け版を選ぶ。
 - Rust文法が壊れている場合、`syn`によるパース前には診断を返せない。
 - 検出ルール数と自動修復可能件数は同じではない。`suggestedPatches`がない診断は、ソース再生成または人間確認が必要である。
 - Rustソースは同梱実行ファイルでローカル処理する。拡張機能にネットワーククライアントやテレメトリ送信経路はない。

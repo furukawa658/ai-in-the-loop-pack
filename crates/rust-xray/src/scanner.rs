@@ -8,9 +8,24 @@ use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{
     Attribute, Block, Expr, ExprAsync, ExprCall, ExprClosure, ExprIndex, ExprLit, ExprMethodCall,
-    FnArg, ItemConst, ItemFn, ItemMod, ItemStatic, Lit, Local, Pat, ReturnType, Stmt,
+    FnArg, ImplItem, Item, ItemConst, ItemFn, ItemMod, ItemStatic, Lit, Local, Meta, Pat, ReturnType,
+    Stmt,
 };
 use walkdir::WalkDir;
+
+fn report_path(path: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        let value = path.to_string_lossy();
+        if let Some(rest) = value.strip_prefix(r"\\?\UNC\") {
+            return PathBuf::from(format!(r"\\{rest}"));
+        }
+        if let Some(rest) = value.strip_prefix(r"\\?\") {
+            return PathBuf::from(rest);
+        }
+    }
+    path.to_path_buf()
+}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -69,13 +84,17 @@ pub struct ProjectContext {
 
 impl ProjectContext {
     pub fn detect_for_path(path: &Path) -> Self {
-        let mut current = if path.is_file() {
-            path.parent().map(Path::to_path_buf)
+        let normalized = fs::canonicalize(path).unwrap_or_else(|_| {
+            std::env::current_dir()
+                .map(|directory| directory.join(path))
+                .unwrap_or_else(|_| path.to_path_buf())
+        });
+        let mut current = if normalized.is_file() {
+            normalized.parent().map(Path::to_path_buf)
         } else {
-            Some(path.to_path_buf())
+            Some(normalized)
         };
-        for _ in 0..8 {
-            let Some(directory) = current else { break };
+        while let Some(directory) = current {
             let candidate = directory.join("Cargo.toml");
             if candidate.is_file() {
                 if let Ok(source) = fs::read_to_string(&candidate) {
@@ -109,7 +128,7 @@ impl ProjectContext {
         );
         let (offset, text) = dependency_insert(&source, dependency);
         Some(TextEdit {
-            file: Some(cargo_path.to_string_lossy().to_string()),
+            file: Some(report_path(cargo_path).to_string_lossy().to_string()),
             start_offset: offset,
             end_offset: offset,
             new_text: text,
@@ -323,13 +342,15 @@ pub fn scan_path(target: &Path) -> Result<ScanReport, String> {
 }
 
 pub fn scan_path_with_options(target: &Path, options: &ScanOptions) -> Result<ScanReport, String> {
+    let target = fs::canonicalize(target)
+        .map_err(|error| format!("Path does not exist: {} ({error})", target.display()))?;
     let mut files = Vec::new();
     if target.is_file() {
         if target.extension().and_then(|value| value.to_str()) == Some("rs") {
-            files.push(target.to_path_buf());
+            files.push(target.clone());
         }
     } else if target.is_dir() {
-        for entry in WalkDir::new(target).into_iter().filter_entry(|entry| {
+        for entry in WalkDir::new(&target).into_iter().filter_entry(|entry| {
             let name = entry.file_name().to_string_lossy();
             name != "target" && !name.starts_with('.')
         }) {
@@ -346,9 +367,19 @@ pub fn scan_path_with_options(target: &Path, options: &ScanOptions) -> Result<Sc
     files.sort();
     let mut diagnostics = Vec::new();
     for file in &files {
-        let in_tests = file
+        let context = ProjectContext::detect_for_path(file);
+        let scope_root = context
+            .cargo_toml_path
+            .as_deref()
+            .and_then(Path::parent)
+            .or_else(|| if target.is_dir() { Some(target.as_path()) } else { file.parent() });
+        let relative_file = scope_root
+            .and_then(|root| file.strip_prefix(root).ok())
+            .unwrap_or(file);
+        let in_tests = relative_file
             .components()
-            .any(|component| component.as_os_str() == "tests");
+            .any(|component| component.as_os_str() == "tests" || component.as_os_str() == "benches")
+            || file.file_stem().and_then(|value| value.to_str()) == Some("tests");
         diagnostics.extend(scan_file_with_options(file, options, in_tests)?);
     }
     Ok(ScanReport {
@@ -372,7 +403,7 @@ pub fn scan_file_with_options(
         .map_err(|error| format!("Failed to read {}: {error}", path.display()))?;
     let context = ProjectContext::detect_for_path(path);
     scan_source_internal(
-        &path.to_string_lossy(),
+        &report_path(path).to_string_lossy(),
         &source,
         options,
         &context,
@@ -463,11 +494,85 @@ impl Scanner<'_> {
     }
 
     fn cfg_test(attributes: &[Attribute]) -> bool {
-        attributes.iter().any(|attribute| {
-            attribute.path().is_ident("test")
-                || (attribute.path().is_ident("cfg")
-                    && quote::quote!(#attribute).to_string().contains("test"))
-        })
+        attributes.iter().any(Self::test_attribute)
+    }
+
+    fn test_attribute(attribute: &Attribute) -> bool {
+        if attribute
+            .path()
+            .segments
+            .last()
+            .is_some_and(|segment| segment.ident == "test")
+        {
+            return true;
+        }
+        if !attribute.path().is_ident("cfg") {
+            return false;
+        }
+        attribute
+            .parse_args::<Meta>()
+            .map(|meta| Self::cfg_requires_test(&meta))
+            .unwrap_or(false)
+    }
+
+    fn allow_has_reason(attribute: &Attribute) -> bool {
+        let mut has_reason = false;
+        let parsed = attribute.parse_nested_meta(|meta| {
+            if meta.path.is_ident("reason") {
+                let value: syn::LitStr = meta.value()?.parse()?;
+                has_reason = !value.value().trim().is_empty();
+            }
+            Ok(())
+        });
+        parsed.is_ok() && has_reason
+    }
+
+    fn cfg_requires_test(meta: &Meta) -> bool {
+        match meta {
+            Meta::Path(path) => path.is_ident("test"),
+            Meta::List(list) if list.path.is_ident("all") => {
+                let nested = syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated;
+                list.parse_args_with(nested)
+                    .is_ok_and(|values| values.iter().any(Self::cfg_requires_test))
+            }
+            Meta::List(list) if list.path.is_ident("any") => {
+                let nested = syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated;
+                list.parse_args_with(nested)
+                    .is_ok_and(|values| !values.is_empty() && values.iter().all(Self::cfg_requires_test))
+            }
+            _ => false,
+        }
+    }
+
+    fn impl_item_attributes(item: &ImplItem) -> &[Attribute] {
+        match item {
+            ImplItem::Const(value) => &value.attrs,
+            ImplItem::Fn(value) => &value.attrs,
+            ImplItem::Macro(value) => &value.attrs,
+            ImplItem::Type(value) => &value.attrs,
+            _ => &[],
+        }
+    }
+
+    fn item_attributes(item: &Item) -> &[Attribute] {
+        match item {
+            Item::Const(value) => &value.attrs,
+            Item::Enum(value) => &value.attrs,
+            Item::ExternCrate(value) => &value.attrs,
+            Item::Fn(value) => &value.attrs,
+            Item::ForeignMod(value) => &value.attrs,
+            Item::Impl(value) => &value.attrs,
+            Item::Macro(value) => &value.attrs,
+            Item::Mod(value) => &value.attrs,
+            Item::Static(value) => &value.attrs,
+            Item::Struct(value) => &value.attrs,
+            Item::Trait(value) => &value.attrs,
+            Item::TraitAlias(value) => &value.attrs,
+            Item::Type(value) => &value.attrs,
+            Item::Union(value) => &value.attrs,
+            Item::Use(value) => &value.attrs,
+            _ => &[],
+        }
     }
 
     fn result_return(output: &ReturnType) -> bool {
@@ -539,6 +644,43 @@ impl<'ast> Visit<'ast> for IdentCollector {
 }
 
 impl<'ast> Visit<'ast> for Scanner<'_> {
+    fn visit_file(&mut self, node: &'ast syn::File) {
+        let previous = self.in_test;
+        self.in_test |= Self::cfg_test(&node.attrs);
+        visit::visit_file(self, node);
+        self.in_test = previous;
+    }
+
+    fn visit_item(&mut self, node: &'ast Item) {
+        let previous = self.in_test;
+        self.in_test |= Self::cfg_test(Self::item_attributes(node));
+        visit::visit_item(self, node);
+        self.in_test = previous;
+    }
+
+    fn visit_impl_item(&mut self, node: &'ast ImplItem) {
+        let previous = self.in_test;
+        self.in_test |= Self::cfg_test(Self::impl_item_attributes(node));
+        visit::visit_impl_item(self, node);
+        self.in_test = previous;
+    }
+
+    fn visit_attribute(&mut self, node: &'ast Attribute) {
+        if !self.in_test && node.path().is_ident("allow") {
+            if !Self::allow_has_reason(node) {
+                self.emit(
+                    "RUST-016",
+                    "warning",
+                    node.span(),
+                    "`#[allow(...)]` suppresses a lint without recording why it is safe",
+                    "Add `reason = \"...\"` or remove the suppression after fixing the underlying lint.",
+                    None,
+                );
+            }
+        }
+        visit::visit_attribute(self, node);
+    }
+
     fn visit_item_mod(&mut self, node: &'ast ItemMod) {
         let previous = self.in_test;
         self.in_test |= Self::cfg_test(&node.attrs);
