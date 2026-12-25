@@ -1,5 +1,5 @@
 use rust_xray::healer::{apply_edits_to_str, heal_path, heal_path_with_options};
-use rust_xray::scanner::{scan_path, scan_source, ScanOptions};
+use rust_xray::scanner::{scan_path, scan_path_with_options, scan_source, ScanOptions};
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -42,10 +42,11 @@ impl Drop for Fixture {
 }
 
 #[test]
-fn detects_all_fifteen_rules_from_ast() {
+fn detects_all_sixteen_rules_from_ast() {
     let source = r#"
 use std::sync::{Arc, Mutex};
 
+#[allow(dead_code)]
 async fn worker_async() {}
 
 #[no_mangle]
@@ -89,7 +90,7 @@ fn consume(_value: String) {}
         .map(|diagnostic| diagnostic.rule_id.as_str())
         .collect::<HashSet<_>>();
 
-    for rule in 1..=15 {
+    for rule in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] {
         let expected = format!("RUST-{rule:03}");
         assert!(
             rules.contains(expected.as_str()),
@@ -123,6 +124,72 @@ pub fn display() -> String {
     assert!(repaired.contains("std::fs::read_to_string(path)?"));
     assert!(repaired.contains("Some(\"value\").unwrap()"));
     assert!(repaired.contains("日本語"));
+}
+
+#[test]
+fn accepts_allow_attributes_with_reasons() {
+    let source = r#"
+#[allow(dead_code, reason = "temporary compatibility shim")]
+pub fn compatibility_shim() {}
+"#;
+    let diagnostics = scan_source("src/lib.rs", source).expect("valid Rust source");
+    assert!(diagnostics
+        .iter()
+        .all(|diagnostic| diagnostic.rule_id != "RUST-016"));
+
+    let empty_reason = scan_source(
+        "src/lib.rs",
+        "#[allow(dead_code, reason = \"   \")]\npub fn unnamed() {}\n",
+    )
+    .expect("valid Rust source with an empty reason");
+    assert!(empty_reason
+        .iter()
+        .any(|diagnostic| diagnostic.rule_id == "RUST-016"));
+}
+
+#[test]
+fn excludes_test_scoped_allow_attributes() {
+    let source = r#"
+#![cfg(test)]
+
+#[allow(dead_code)]
+fn module_test() {}
+
+struct Demo;
+impl Demo {
+    #[tokio::test]
+    #[allow(dead_code)]
+    async fn async_test(&self) {}
+}
+"#;
+    let diagnostics = scan_source("src/lib.rs", source).expect("valid Rust source");
+    assert!(diagnostics
+        .iter()
+        .all(|diagnostic| diagnostic.rule_id != "RUST-016"));
+
+    let production = scan_source(
+        "src/lib.rs",
+        "#[cfg(not(test))]\n#[allow(dead_code)]\npub fn production() {}\n",
+    )
+    .expect("valid production Rust source");
+    assert!(production
+        .iter()
+        .any(|diagnostic| diagnostic.rule_id == "RUST-016"));
+}
+
+#[test]
+fn excludes_tests_rs_from_production_linting() {
+    let fixture = Fixture::new("pub fn clean() {}\n");
+    fs::write(
+        fixture.directory.join("src").join("tests.rs"),
+        "#[allow(dead_code)]\nfn helper() {}\n",
+    )
+    .expect("write tests.rs");
+    let report = scan_path(&fixture.directory).expect("scan fixture directory");
+    assert!(report
+        .diagnostics
+        .iter()
+        .all(|diagnostic| diagnostic.rule_id != "RUST-016"));
 }
 
 #[test]
@@ -209,6 +276,20 @@ pub async fn run() {
     let options = ScanOptions {
         add_missing_deps: true,
     };
+    let planned = scan_path_with_options(&fixture.directory, &options).expect("plan dependency heal");
+    let cargo_edit_paths = planned
+        .diagnostics
+        .iter()
+        .filter_map(|diagnostic| diagnostic.fix.as_ref())
+        .flat_map(|fix| fix.edits.iter())
+        .filter_map(|edit| edit.file.as_deref())
+        .filter(|file| file.ends_with("Cargo.toml"))
+        .collect::<Vec<_>>();
+    assert!(!cargo_edit_paths.is_empty());
+    #[cfg(windows)]
+    assert!(cargo_edit_paths
+        .iter()
+        .all(|file| !file.starts_with(r"\\?\")));
     let result = heal_path_with_options(
         &fixture.directory,
         Some(&["RUST-009".to_string(), "RUST-010".to_string()]),
@@ -254,6 +335,118 @@ fn scans_directories_and_excludes_tests_directory() {
     let report = scan_path(&fixture.directory).expect("scan fixture directory");
     assert_eq!(report.files_scanned, 2);
     assert!(report.diagnostics.is_empty());
+}
+
+#[test]
+fn excludes_tests_and_benches_for_file_and_directory_targets() {
+    let cargo = "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n";
+    let fixture = Fixture::in_directory("pub fn clean() {}\n", Some(cargo));
+    for directory in ["tests", "benches"] {
+        let test_directory = fixture.directory.join(directory).join("nested");
+        fs::create_dir_all(&test_directory).expect("create test target directory");
+        let file = test_directory.join("integration.rs");
+        fs::write(
+            &file,
+            "#[allow(dead_code)]\nfn test_only() { Some(1).unwrap(); }\n",
+        )
+        .expect("write test fixture");
+        for target in [&fixture.directory, &file] {
+            let report = scan_path(target).expect("scan test target");
+            assert!(report
+                .diagnostics
+                .iter()
+                .all(|diagnostic| !matches!(diagnostic.rule_id.as_str(), "RUST-001" | "RUST-016")));
+        }
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn reports_windows_paths_without_verbatim_prefixes() {
+    let fixture = Fixture::new("pub fn value() -> Result<String, std::io::Error> { std::fs::read_to_string(\"x\").unwrap(); Ok(String::new()) }\n");
+    let output = Command::new(env!("CARGO_BIN_EXE_rust-xray"))
+        .args(["scan", &fixture.file.to_string_lossy()])
+        .output()
+        .expect("run rust-xray for Windows path");
+    assert!(output.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("parse report");
+    let diagnostics = report["diagnostics"].as_array().expect("diagnostics array");
+    assert!(!diagnostics.is_empty());
+    assert!(diagnostics.iter().all(|item| {
+        item["file"].as_str().is_some_and(|file| !file.starts_with(r"\\?\"))
+    }));
+}
+
+#[test]
+fn scans_relative_test_targets_without_production_diagnostics() {
+    let cargo = "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n";
+    let fixture = Fixture::in_directory("pub fn clean() {}\n", Some(cargo));
+    let mut deep = fixture.directory.join("tests").join("nested");
+    fs::create_dir_all(&deep).expect("create nested test directory");
+    let file = deep.join("integration.rs");
+    fs::write(
+        &file,
+        "#[allow(dead_code)]\nfn test_only() { Some(1).unwrap(); }\n",
+    )
+    .expect("write relative test fixture");
+
+    for target in ["nested", "."] {
+        let output = Command::new(env!("CARGO_BIN_EXE_rust-xray"))
+            .current_dir(fixture.directory.join("tests"))
+            .args(["scan", target])
+            .output()
+            .expect("run rust-xray for relative test target");
+        assert!(output.status.success());
+        let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("parse report");
+        assert!(report["diagnostics"].as_array().is_some_and(|diagnostics| diagnostics.iter().all(|item| {
+            !matches!(item["ruleId"].as_str(), Some("RUST-001" | "RUST-016"))
+        })));
+    }
+
+    for depth in 0..10 {
+        deep = deep.join(format!("level-{depth}"));
+    }
+    fs::create_dir_all(&deep).expect("create deep test directory");
+    let deep_file = deep.join("deep.rs");
+    fs::write(
+        &deep_file,
+        "#[allow(dead_code)]\nfn deep_test() { Some(1).unwrap(); }\n",
+    )
+    .expect("write deep test fixture");
+    let report = scan_path(&deep_file).expect("scan deeply nested test file");
+    assert!(report
+        .diagnostics
+        .iter()
+        .all(|diagnostic| !matches!(diagnostic.rule_id.as_str(), "RUST-001" | "RUST-016")));
+}
+
+#[test]
+fn ignores_test_directory_names_outside_the_scan_target() {
+    for parent in ["tests", "benches"] {
+        let id = NEXT_TEST.fetch_add(1, Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!("rust-xray-parent-{id}"));
+        let project = root.join(parent).join("project");
+        fs::create_dir_all(project.join("src")).expect("create project directory");
+        let file = project.join("src").join("lib.rs");
+        fs::write(
+            &file,
+            "#[allow(dead_code)]\npub fn load() -> Result<String, std::io::Error> { std::fs::read_to_string(\"x\").map_err(|error| error).unwrap(); Ok(String::new()) }\n",
+        )
+        .expect("write production fixture");
+
+        for target in [&project, &file] {
+            let report = scan_path(target).expect("scan production source");
+            assert!(report
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.rule_id == "RUST-001"));
+            assert!(report
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.rule_id == "RUST-016"));
+        }
+        fs::remove_dir_all(root).expect("remove parent fixture");
+    }
 }
 
 #[test]

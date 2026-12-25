@@ -4,7 +4,10 @@ import path from "node:path";
 import { strFromU8, unzipSync } from "fflate";
 
 const vsixPath = process.argv[2];
-if (!vsixPath) throw new Error("Usage: node test/package-content.mjs <file.vsix>");
+const target = process.argv[3];
+if (!vsixPath || !target) throw new Error("Usage: node test/package-content.mjs <file.vsix> <target>");
+const executable = target.startsWith("win32-") ? "rust-xray.exe" : "rust-xray";
+const binaryEntry = `extension/bin/${target}/${executable}`;
 
 const files = unzipSync(await readFile(path.resolve(vsixPath)));
 const names = Object.keys(files);
@@ -18,9 +21,12 @@ for (const required of [
   "extension/dist/extension.cjs",
   "extension/dist/mcp.cjs",
   "extension/dist/cli.cjs",
-  "extension/bin/win32-x64/rust-xray.exe",
+  binaryEntry,
   "extension/media/rust-xray.jpg"
 ]) assert.ok(lower.includes(required), `Missing ${required}`);
+assert.equal(lower.filter((name) => name.startsWith("extension/bin/")).length, 1, "VSIX must contain one target binary");
+const vsixManifest = strFromU8(files[names.find((name) => name.toLowerCase() === "extension.vsixmanifest")]);
+assert.match(vsixManifest, new RegExp(`TargetPlatform="${target}"`));
 for (const prefix of ["extension/src/", "extension/test/", "extension/dist-ts/", "extension/node_modules/"]) {
   assert.equal(lower.some((name) => name.startsWith(prefix)), false, `Forbidden ${prefix}`);
 }

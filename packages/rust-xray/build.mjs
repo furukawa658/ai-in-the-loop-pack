@@ -6,19 +6,21 @@ import { build } from "esbuild";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const crate = path.resolve(root, "..", "..", "crates", "rust-xray");
-const binaryDirectory = path.join(root, "bin", "win32-x64");
-const binaryPath = path.join(binaryDirectory, "rust-xray.exe");
-const executable = process.platform === "win32" ? "rust-xray.exe" : "rust-xray";
+const hostTarget = `${process.platform}-${process.arch}`;
+const target = process.env.RUST_XRAY_TARGET || hostTarget;
+const executable = target.startsWith("win32-") ? "rust-xray.exe" : "rust-xray";
+const binaryDirectory = path.join(root, "bin", target);
+const binaryPath = path.join(binaryDirectory, executable);
 const releaseBinary = path.join(crate, "target", "release", executable);
 
-const cargo = spawnSync("cargo", ["build", "--release"], { cwd: crate, stdio: "inherit" });
-if (cargo.status !== 0) process.exit(cargo.status ?? 1);
-if (process.platform === "win32") {
+if (target === hostTarget && process.env.RUST_XRAY_USE_PREBUILT !== "1") {
+  const cargo = spawnSync("cargo", ["build", "--release"], { cwd: crate, stdio: "inherit" });
+  if (cargo.status !== 0) process.exit(cargo.status ?? 1);
   mkdirSync(binaryDirectory, { recursive: true });
   copyFileSync(releaseBinary, binaryPath);
 }
-if (!existsSync(binaryPath)) throw new Error(`Windows Rust-X-RAY binary is missing: ${binaryPath}`);
-if (statSync(binaryPath).size > 5 * 1024 * 1024) throw new Error("rust-xray.exe exceeds 5MB.");
+if (!existsSync(binaryPath)) throw new Error(`RUST-X-RAY binary is missing for ${target}: ${binaryPath}`);
+if (statSync(binaryPath).size > 5 * 1024 * 1024) throw new Error(`${executable} exceeds 5MB.`);
 
 const common = {
   bundle: true,

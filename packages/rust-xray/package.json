@@ -2,7 +2,7 @@
   "name": "rust-xray",
   "displayName": "RUST-X-RAY: Rust AST Analyzer MCP",
   "description": "Deterministic Rust AST gate and guarded repair for AI-generated code, async workflows, and FFI boundaries.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -32,7 +32,10 @@
     "tokio",
     "ffi",
     "self-healing",
-    "cargo"
+    "cargo",
+    "linter",
+    "mcp-server",
+    "code-quality"
   ],
   "icon": "media/rust-xray.jpg",
   "main": "./dist/extension.cjs",
@@ -100,7 +103,7 @@
         ],
         "toolReferenceName": "rust_scan",
         "displayName": "RUST-X-RAY: Scan Rust Source",
-        "modelDescription": "Scan Rust source for RUST-001 through RUST-015 and return a compact deterministic X-RAY ScanResult.",
+        "modelDescription": "Scan Rust source for RUST-001 through RUST-016 and return a compact deterministic X-RAY ScanResult.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",

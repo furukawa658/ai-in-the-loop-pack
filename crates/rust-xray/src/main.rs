@@ -128,7 +128,7 @@ fn mcp_server() {
                 "result": { "tools": [
                     {
                         "name": "rust_scan",
-                        "description": "Scan Rust files for RUST-001 through RUST-015 and return compact JSON diagnostics.",
+                        "description": "Scan Rust files for RUST-001 through RUST-016 and return compact JSON diagnostics.",
                         "inputSchema": {
                             "type": "object",
                             "properties": {

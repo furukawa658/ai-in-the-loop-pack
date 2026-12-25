@@ -123,12 +123,18 @@ jobs:
           VSIX_FILE=$(find packages/blazor-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/blazor-xray/test/package-content.mjs "$VSIX_FILE"
       - name: Package RUST-X-RAY
-        run: npm run package --workspace rust-xray
+        shell: bash
+        run: |
+          TARGET=$(node -e 'const p=process.platform; process.stdout.write(`${p}-${process.arch}`)')
+          RUST_XRAY_TARGET="$TARGET" npm run build --workspace rust-xray
+          (cd packages/rust-xray && npx @vscode/vsce package --no-dependencies --target "$TARGET")
       - name: Verify RUST-X-RAY VSIX contents
         shell: bash
         run: |
-          VSIX_FILE=$(find packages/rust-xray -maxdepth 1 -name '*.vsix' -print -quit)
-          node packages/rust-xray/test/package-content.mjs "$VSIX_FILE"
+          TARGET=$(node -e 'const p=process.platform; process.stdout.write(`${p}-${process.arch}`)')
+          VSIX_FILE=$(find packages/rust-xray -maxdepth 1 -name "rust-xray-${TARGET}-*.vsix" -print -quit)
+          test -n "$VSIX_FILE"
+          node packages/rust-xray/test/package-content.mjs "$VSIX_FILE" "$TARGET"
       - name: Package PYTHON-X-RAY
         run: npm run package --workspace python-xray
       - name: Verify PYTHON-X-RAY VSIX contents
