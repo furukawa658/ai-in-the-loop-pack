@@ -126,6 +126,7 @@ jobs:
         shell: bash
         run: |
           TARGET=$(node -e 'const p=process.platform; process.stdout.write(`${p}-${process.arch}`)')
+          rm -rf packages/rust-xray/bin
           RUST_XRAY_TARGET="$TARGET" npm run build --workspace rust-xray
           (cd packages/rust-xray && npx @vscode/vsce package --no-dependencies --target "$TARGET")
       - name: Verify RUST-X-RAY VSIX contents
