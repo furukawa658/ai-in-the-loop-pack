@@ -1,8 +1,8 @@
 {
   "name": "csharp-xray-analyzer",
   "displayName": "CSHARP-X-RAY",
-  "description": "Deterministic C# scanner and safe repair guard for AI-generated ASP.NET Core, EF Core, and IIS code.",
-  "version": "0.1.1",
+  "description": "Roslyn C# analyzer, safe repair guard, Git change verifier, and SARIF/MCP scanner for ASP.NET Core, EF Core, Blazor, and IIS.",
+  "version": "0.2.0",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -24,8 +24,11 @@
   ],
   "keywords": [
     "csharp",
+    "csharp-analyzer",
     "dotnet",
     "aspnetcore",
+    "blazor",
+    "entity-framework",
     "efcore",
     "minimal-api",
     "iis",
@@ -33,6 +36,11 @@
     "copilot",
     "ai-agent",
     "static-analysis",
+    "roslyn",
+    "code-review",
+    "sarif",
+    "github-actions",
+    "change-verification",
     "self-healing"
   ],
   "icon": "media/csharp-xray.jpg",
@@ -78,6 +86,14 @@
       {
         "command": "csharpXray.copyMcpConfig",
         "title": "CSHARP-X-RAY: Copy MCP Configuration"
+      },
+      {
+        "command": "csharpXray.verifyChange",
+        "title": "CSHARP-X-RAY: Verify Git Change"
+      },
+      {
+        "command": "csharpXray.saveSarif",
+        "title": "CSHARP-X-RAY: Save SARIF Report"
       }
     ],
     "mcpServerDefinitionProviders": [
@@ -115,7 +131,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node build.mjs",
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "tsc -p tsconfig.json && node --test dist-ts/test/scanner.test.js && npm run build && node test/transport.mjs",
+    "test": "npm run build && node --test dist-ts/test/scanner.test.js && node test/transport.mjs",
     "package": "npm run build && vsce package --no-dependencies"
   },
   "dependencies": {

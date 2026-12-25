@@ -5,3 +5,4 @@
 !LICENSE.txt
 !media/csharp-xray.jpg
 !dist/*.cjs
+!dist/roslyn/**

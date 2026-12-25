@@ -2,8 +2,10 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { diffScanResults, type ScanResult } from "@ai-in-the-loop/xray-core";
 import type { CsharpScanOptions } from "./model.js";
+import { verifyCsharpChange } from "./change.js";
 import { scanCsharpProject } from "./project.js";
 import { repairCsharp } from "./repair.js";
+import { toSarif } from "./sarif.js";
 import { scanCsharp } from "./scanner.js";
 import { inspectCsharpStructure } from "./structure.js";
 
@@ -23,9 +25,10 @@ function options(args: string[]): CsharpScanOptions {
 function usage(): string {
   return [
     "Usage:",
-    "  csharp-xray scan <file|directory> [--json report.json] [--fail-on-error] [--max-files 1000]",
+    "  csharp-xray scan <file|directory> [--json report.json] [--format sarif] [--fail-on-error] [--max-files 1000]",
     "  csharp-xray repair <file> [--max-files 1000]",
-    "  csharp-xray scan-project <directory> [--json report.json] [--fail-on-error] [--max-files 1000]",
+    "  csharp-xray scan-project <directory> [--json report.json] [--format sarif] [--fail-on-error] [--max-files 1000]",
+    "  csharp-xray verify-change <directory> [--base-ref HEAD] [--format sarif] [--fail-on-error]",
     "  csharp-xray inspect-structure <file>",
     "  csharp-xray diff <before.json> <after.json> [--fail-on-regressed]"
   ].join("\n");
@@ -56,20 +59,33 @@ async function main(): Promise<void> {
   if (command === "scan" || command === "scan-project") {
     const target = args[0];
     if (!target) throw new Error(`${command} requires a file or directory.`);
+    const format = flag(args, "--format") ?? "json";
+    if (format !== "json" && format !== "sarif") throw new Error("--format must be json or sarif.");
     if (command === "scan" && /\.(?:cs|csproj|config)$/i.test(target)) {
       const result = await scanCsharp(target, options(args));
-      await outputJson(result, args);
+      await outputJson(format === "sarif" ? toSarif(result) : result, args);
       if (args.includes("--fail-on-error") && result.summary.errorCount > 0) process.exitCode = 1;
     } else {
       const result = await scanCsharpProject(target, options(args));
-      await outputJson(result.scan, args);
+      await outputJson(format === "sarif" ? toSarif(result.scan) : result.scan, args);
       if (args.includes("--fail-on-error") && result.scan.summary.errorCount > 0) process.exitCode = 1;
     }
     return;
   }
+  if (command === "verify-change") {
+    if (!args[0]) throw new Error("verify-change requires a project directory.");
+    const format = flag(args, "--format") ?? "json";
+    if (format !== "json" && format !== "sarif") throw new Error("--format must be json or sarif.");
+    const result = await verifyCsharpChange(args[0], flag(args, "--base-ref") ?? "HEAD");
+    await outputJson(format === "sarif" ? toSarif(result.scan) : result, args);
+    if (args.includes("--fail-on-error") && result.scan.summary.errorCount > 0) process.exitCode = 1;
+    return;
+  }
   if (command === "repair") {
     if (!args[0]) throw new Error("repair requires a C# file.");
-    await outputJson(await repairCsharp(args[0], options(args)), args);
+    const result = await repairCsharp(args[0], options(args));
+    await outputJson(result, args);
+    if (!result.guard.allowed) process.exitCode = 1;
     return;
   }
   if (command === "inspect-structure") {

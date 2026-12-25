@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+    env:
+      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -23,6 +25,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
       - run: npm ci
       - run: npm run check
       - run: npm test
@@ -33,6 +38,10 @@ jobs:
           npm run package --workspace csharp-xray-analyzer
           VSIX_FILE=$(find packages/csharp-xray -maxdepth 1 -name '*.vsix' -print -quit)
           node packages/csharp-xray/test/package-content.mjs "$VSIX_FILE"
+      - name: Package CSHARP-X-RAY NuGet distributions
+        run: |
+          dotnet pack packages/csharp-xray/dotnet/CSharpXray.Analyzers/CSharpXray.Analyzers.csproj -c Release --nologo
+          dotnet pack packages/csharp-xray/dotnet/CSharpXray.Roslyn/CSharpXray.Roslyn.csproj -c Release --nologo
       - name: Resolve version
         id: version
         shell: bash
@@ -45,11 +54,19 @@ jobs:
           RELEASE_VERSION: ${{ steps.version.outputs.value }}
         shell: bash
         run: |
+          ARTIFACTS=(packages/csharp-xray/*.vsix packages/csharp-xray/artifacts/nuget/*.nupkg)
           if gh release view "$RELEASE_VERSION" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_VERSION" packages/csharp-xray/*.vsix --clobber
+            gh release upload "$RELEASE_VERSION" "${ARTIFACTS[@]}" --clobber
           else
-            gh release create "$RELEASE_VERSION" packages/csharp-xray/*.vsix --title "CSHARP-X-RAY v${RELEASE_VERSION#csharp-v}" --generate-notes --target "$GITHUB_SHA"
+            gh release create "$RELEASE_VERSION" "${ARTIFACTS[@]}" --title "CSHARP-X-RAY v${RELEASE_VERSION#csharp-v}" --generate-notes --target "$GITHUB_SHA"
           fi
+      - name: Publish NuGet packages
+        if: ${{ env.NUGET_API_KEY != '' }}
+        shell: bash
+        run: |
+          for PACKAGE in packages/csharp-xray/artifacts/nuget/*.nupkg; do
+            dotnet nuget push "$PACKAGE" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          done
       - name: Publish to Marketplace
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}

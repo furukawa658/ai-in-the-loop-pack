@@ -1,12 +1,22 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { verifyCsharpChange } from "../src/change.js";
 import { scanCsharpProject } from "../src/project.js";
 import { repairCsharp } from "../src/repair.js";
-import { CSHARP_RULES, scanCsharpContent } from "../src/scanner.js";
+import { resolvedPathKey } from "../src/roslyn.js";
+import { toSarif } from "../src/sarif.js";
+import { CSHARP_RULES, scanCsharp, scanCsharpContent } from "../src/scanner.js";
 import { inspectCsharpStructureContent } from "../src/structure.js";
+
+const execFileAsync = promisify(execFile);
+const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+process.env.CSHARP_XRAY_ROSLYN_REQUIRED = "1";
 
 function codes(source: string, file = "Sample.cs"): Set<string> {
   return new Set(scanCsharpContent(file, source).map((item) => item.code));
@@ -32,6 +42,13 @@ const singleFileCases: Array<[string, string, string?]> = [
   ["CS-017", "public class A { private static Dictionary<string, object> Cache = new(); }"],
   ["CS-018", "builder.WebHost.UseKestrel(options => options.ListenAnyIP(5000));"]
 ];
+
+test("Roslyn path identity is stable across Windows casing and short paths", () => {
+  const first = path.resolve("Sample.cs");
+  const second = first.replace(/sample\.cs$/i, process.platform === "win32" ? "SAMPLE.CS" : "Sample.cs");
+  assert.equal(resolvedPathKey(first), resolvedPathKey(second));
+  assert.equal(resolvedPathKey(os.tmpdir()), resolvedPathKey(path.resolve(os.tmpdir())));
+});
 
 test("Gemini sample's comments and strings do not create false positives", () => {
   const source = `
@@ -72,8 +89,10 @@ app.MapPost("/orders/export", (int orderId, AppDbContext db, CancellationToken c
     assert.match(afterSource, /async \(int orderId/);
     assert.match(afterSource, /FindAsync\(new object\?\[\] \{ orderId \}, ct\)/);
     assert.match(afterSource, /using var connection = new SqlConnection/);
-    assert.match(afterSource, /Path\.Combine\(Path\.GetTempPath\(\), "export\.csv"\)/);
-    assert.match(afterSource, /\}\)\.RequireAuthorization\(\);/);
+    assert.match(afterSource, /File\.WriteAllText\("export\.csv"/);
+    assert.doesNotMatch(afterSource, /\}\)\.RequireAuthorization\(\);/);
+    assert.ok(result.after.anomalies.some((item) => item.code === "CS-014" && !item.suggestedPatches));
+    assert.ok(result.after.anomalies.some((item) => item.code === "CS-016" && !item.suggestedPatches));
     assert.equal(result.after.anomalies.filter((item) => item.suggestedPatches?.length).length, 0);
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -90,6 +109,103 @@ test("ordinary method repair promotes a sync-over-async method", async () => {
     assert.equal(result.modified, true, JSON.stringify(result.guard));
     assert.match(after, /async Task<string> Get\(\)/);
     assert.match(after, /return await service\.GetAsync\(\)/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("CS-001 does not rewrite Result on a non-Task-like value", () => {
+  const source = "public class A { string Validate(Outcome outcome) { return outcome.Validate().Result; } }";
+  assert.equal(codes(source).has("CS-001"), false);
+});
+
+test("Roslyn reports each Task wait form exactly once", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "csharp-xray-waits-"));
+  try {
+    const file = path.join(directory, "Waits.cs");
+    await writeFile(file, `
+using System.Threading.Tasks;
+public sealed class A
+{
+  private Task<string> Work() => Task.FromResult("ok");
+  async Task M()
+  {
+    var one = Work().Result;
+    Work().Wait();
+    var three = Work().GetAwaiter().GetResult();
+    await Task.Yield();
+  }
+}
+`, "utf8");
+    const result = await scanCsharp(file);
+    assert.equal(result.anomalies.filter((item) => item.code === "CS-001").length, 3);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("public synchronous API signatures are not auto-promoted", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "csharp-xray-public-api-"));
+  try {
+    const file = path.join(directory, "Service.cs");
+    const source = "public class A { public string Get() { return service.GetAsync().Result; } }";
+    await writeFile(file, source, "utf8");
+    const result = await repairCsharp(file);
+    assert.equal(result.modified, false);
+    assert.equal(await (await import("node:fs/promises")).readFile(file, "utf8"), source);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("repair fails closed when project compilation is unavailable", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "csharp-xray-compile-guard-"));
+  try {
+    const file = path.join(directory, "Service.cs");
+    const source = "public class A { string Get() { return service.GetAsync().Result; } }";
+    await writeFile(file, source, "utf8");
+    await writeFile(path.join(directory, "App.csproj"), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>', "utf8");
+    const result = await repairCsharp(file);
+    assert.equal(result.modified, false);
+    assert.equal(result.guard.allowed, false);
+    assert.match(result.guard.violations.join(" "), /Compiler verification was unavailable/);
+    assert.equal(await (await import("node:fs/promises")).readFile(file, "utf8"), source);
+    await assert.rejects(
+      execFileAsync(process.execPath, [path.join(packageRoot, "dist", "cli.cjs"), "repair", file]),
+      (error: unknown) => {
+        const failed = error as NodeJS.ErrnoException & { stdout?: string };
+        assert.equal(failed.code, 1);
+        assert.match(failed.stdout ?? "", /"allowed": false/);
+        return true;
+      }
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("await using is not reported as an undisposed resource", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "csharp-xray-await-using-"));
+  try {
+    const file = path.join(directory, "Reader.cs");
+    await writeFile(file, "public class A { public async Task M(string path) { await using (var stream = new FileStream(path, FileMode.Open)) { } } }", "utf8");
+    const result = await repairCsharp(file);
+    assert.equal(result.before.anomalies.some((item) => item.code === "CS-006"), false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("CS-006 does not dispose a stream whose ownership is returned", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "csharp-xray-ownership-"));
+  try {
+    const file = path.join(directory, "StreamFactory.cs");
+    const source = "public class A { MemoryStream Create() { var stream = new MemoryStream(); return stream; } }";
+    await writeFile(file, source, "utf8");
+    const result = await repairCsharp(file);
+    const after = await (await import("node:fs/promises")).readFile(file, "utf8");
+    assert.equal(result.modified, false);
+    assert.equal(after, source);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -144,6 +260,36 @@ public class MissingService(IUnregisteredGateway gateway) { }
   }
 });
 
+test("Roslyn DI analysis recognizes inferred and extension registrations", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "csharp-xray-di-"));
+  try {
+    await writeFile(path.join(directory, "Program.cs"), `
+var settings = new PersistenceSettings();
+builder.Services.AddSingleton(settings);
+builder.Services.AddPersistence();
+builder.Services.AddScoped<IReportService, ReportService>();
+`, "utf8");
+    await writeFile(path.join(directory, "Persistence.cs"), `
+public sealed class PersistenceSettings { }
+public interface IReportService { }
+public sealed class ReportService(PersistenceSettings settings) : IReportService { }
+public interface IPersistenceService { }
+public sealed class PersistenceService { }
+public static class PersistenceExtensions
+{
+  public static IServiceCollection AddPersistence(this IServiceCollection services)
+      => services.AddScoped<IPersistenceService, PersistenceService>();
+}
+`, "utf8");
+    const result = await scanCsharpProject(directory);
+    assert.equal(result.scan.anomalies.some((item) => item.code === "CS-020"), false);
+    assert.ok(result.registrations.some((item) => item.serviceType === "PersistenceSettings"));
+    assert.ok(result.registrations.some((item) => item.serviceType === "IPersistenceService"));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("project units remain contiguous when oversized files are skipped", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "csharp-xray-size-"));
   try {
@@ -153,6 +299,71 @@ test("project units remain contiguous when oversized files are skipped", async (
     assert.equal(result.scan.units.length, 1);
     assert.equal(result.scan.units[0]?.index, 0);
     assert.ok(result.scan.anomalies.some((item) => item.code === "CS-001" && item.unitIndex === 0));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("CS-011 recognizes a transactional coordinator wrapper", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "csharp-xray-transaction-wrapper-"));
+  try {
+    await writeFile(path.join(directory, "Service.cs"), `
+public sealed class WriteCoordinator
+{
+  public Task RunAsync(Func<Task> action) => action();
+}
+public sealed class Service
+{
+  public Task Save(WriteCoordinator writes, AppDbContext db) => writes.RunAsync(async () =>
+  {
+    await db.SaveChangesAsync();
+    await db.SaveChangesAsync();
+  });
+}
+`, "utf8");
+    const result = await scanCsharpProject(directory);
+    assert.equal(result.scan.anomalies.some((item) => item.code === "CS-011"), false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("CS-011 keeps independent endpoint lambdas in separate transaction scopes", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "csharp-xray-transaction-"));
+  try {
+    await writeFile(path.join(directory, "Endpoints.cs"), `
+public static class Endpoints
+{
+  public static void MapCommon(WebApplication app)
+  {
+    app.MapPost("/one", async (AppDbContext db) => { await db.SaveChangesAsync(); });
+    app.MapPost("/two", async (AppDbContext db) => { await db.SaveChangesAsync(); });
+  }
+}
+`, "utf8");
+    const result = await scanCsharpProject(directory);
+    assert.equal(result.scan.anomalies.some((item) => item.code === "CS-011"), false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("verify-change reports only findings on added lines and emits SARIF", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "csharp-xray-change-"));
+  try {
+    await execFileAsync("git", ["init", "-q"], { cwd: directory });
+    await writeFile(path.join(directory, "Sample.cs"), "public class A { string Stable() => \"ok\"; }\n", "utf8");
+    await execFileAsync("git", ["add", "Sample.cs"], { cwd: directory });
+    await execFileAsync("git", ["-c", "user.name=CSX", "-c", "user.email=csx@example.test", "commit", "-qm", "baseline"], { cwd: directory });
+    await writeFile(path.join(directory, "Sample.cs"), "public class A { string Stable() => \"ok\"; string Read() => service.GetAsync().Result; }\n", "utf8");
+    await writeFile(path.join(directory, "Untracked.cs"), "public class B\n{ }\n", "utf8");
+    const result = await verifyCsharpChange(directory, "HEAD");
+    assert.deepEqual(result.scan.anomalies.map((item) => item.code), ["CS-001"]);
+    assert.deepEqual(result.changedFiles, ["Sample.cs", "Untracked.cs"]);
+    assert.deepEqual(result.changedLines["Untracked.cs"], [1, 2]);
+    const sarif = toSarif(result.scan);
+    assert.equal(sarif.version, "2.1.0");
+    assert.equal(sarif.runs[0]?.results.length, 1);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

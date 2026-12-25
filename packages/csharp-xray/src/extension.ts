@@ -1,8 +1,10 @@
 import * as vscode from "vscode";
 import path from "node:path";
 import { renderScanMarkdown, type ScanResult, type XrayAnomaly } from "@ai-in-the-loop/xray-core";
+import { verifyCsharpChange } from "./change.js";
 import { scanCsharpProject } from "./project.js";
 import { repairCsharp } from "./repair.js";
+import { toSarif } from "./sarif.js";
 import { isSupportedCsharpFile, scanCsharp } from "./scanner.js";
 
 const cache = new Map<string, ScanResult>();
@@ -70,14 +72,7 @@ async function latest(): Promise<ScanResult | undefined> {
   return selected ? scanUri(selected) : undefined;
 }
 
-async function scanProject(): Promise<void> {
-  const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  if (!root) {
-    void vscode.window.showWarningMessage("CSHARP-X-RAY requires an open workspace to scan a project.");
-    return;
-  }
-  const maxFiles = vscode.workspace.getConfiguration("csharpXray").get<number>("maxFiles", 1000);
-  const result = (await scanCsharpProject(root, { maxFiles })).scan;
+function updateProjectDiagnostics(result: ScanResult): void {
   for (const [unitIndex, unit] of result.units.entries()) {
     const unitAnomalies = result.anomalies.filter((item) => item.unitIndex === unitIndex);
     const unitResult = { ...result, units: [unit], summary: {
@@ -88,8 +83,18 @@ async function scanProject(): Promise<void> {
     }, anomalies: unitAnomalies };
     update(vscode.Uri.file(unit.sourcePath), unitResult);
   }
-  const synthetic = vscode.Uri.file(path.join(root, "csharp-xray-project.json"));
-  cache.set(synthetic.fsPath, result);
+}
+
+async function scanProject(): Promise<void> {
+  const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  if (!root) {
+    void vscode.window.showWarningMessage("CSHARP-X-RAY requires an open workspace to scan a project.");
+    return;
+  }
+  const maxFiles = vscode.workspace.getConfiguration("csharpXray").get<number>("maxFiles", 1000);
+  const result = (await scanCsharpProject(root, { maxFiles })).scan;
+  updateProjectDiagnostics(result);
+  cache.set(path.join(root, "csharp-xray-project.json"), result);
   void vscode.window.showInformationMessage(`CSHARP-X-RAY scanned ${result.summary.targetCount} file(s): ${result.summary.errorCount} error(s), ${result.summary.warningCount} warning(s).`);
 }
 
@@ -121,14 +126,33 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("csharpXray.saveAiReport", async () => {
       const result = await latest();
       if (!result) return;
-      const target = await vscode.window.showSaveDialog({ filters: { JSON: ["json"], Markdown: ["md"] }, saveLabel: "Save CSHARP-X-RAY Report" });
+      const target = await vscode.window.showSaveDialog({ filters: { JSON: ["json"], Markdown: ["md"], SARIF: ["sarif"] }, saveLabel: "Save CSHARP-X-RAY Report" });
       if (!target) return;
-      await vscode.workspace.fs.writeFile(target, Buffer.from(target.fsPath.toLowerCase().endsWith(".md") ? renderScanMarkdown(result) : JSON.stringify(result, null, 2), "utf8"));
+      const output = target.fsPath.toLowerCase().endsWith(".md")
+        ? renderScanMarkdown(result)
+        : target.fsPath.toLowerCase().endsWith(".sarif")
+          ? JSON.stringify(toSarif(result), null, 2)
+          : JSON.stringify(result, null, 2);
+      await vscode.workspace.fs.writeFile(target, Buffer.from(output, "utf8"));
       await vscode.window.showTextDocument(target);
     }),
     vscode.commands.registerCommand("csharpXray.copyMcpConfig", async () => {
       const serverPath = context.asAbsolutePath(path.join("dist", "mcp.cjs"));
       await vscode.env.clipboard.writeText(JSON.stringify({ servers: { "csharp-xray": { type: "stdio", command: process.execPath, args: [serverPath] } } }, null, 2));
+    }),
+    vscode.commands.registerCommand("csharpXray.verifyChange", async () => {
+      const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      if (!root) return;
+      const result = (await verifyCsharpChange(root)).scan;
+      updateProjectDiagnostics(result);
+      cache.set(path.join(root, "csharp-xray-change.json"), result);
+      void vscode.window.showInformationMessage(`CSHARP-X-RAY found ${result.summary.errorCount} error(s) and ${result.summary.warningCount} warning(s) on changed C# lines.`);
+    }),
+    vscode.commands.registerCommand("csharpXray.saveSarif", async () => {
+      const result = await latest();
+      if (!result) return;
+      const target = await vscode.window.showSaveDialog({ filters: { SARIF: ["sarif"] }, saveLabel: "Save CSHARP-X-RAY SARIF" });
+      if (target) await vscode.workspace.fs.writeFile(target, Buffer.from(JSON.stringify(toSarif(result), null, 2), "utf8"));
     }),
     vscode.languages.registerCodeActionsProvider(["csharp", "xml"], {
       provideCodeActions(document, _actionRange, actionContext) {

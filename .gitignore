@@ -9,3 +9,6 @@ dist-ts/
 .vscode-test/
 coverage/
 target/
+bin/
+obj/
+artifacts/
