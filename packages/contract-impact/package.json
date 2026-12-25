@@ -1,0 +1,27 @@
+{
+  "name": "contract-impact",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Traces an OpenAPI change through Zod, TypeScript, form controls, and accessibility findings.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "contract-impact": "./dist-ts/contract-impact/src/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && node --test dist-ts/contract-impact/test/trace.test.js dist-ts/contract-impact/test/regression.test.js"
+  },
+  "dependencies": {
+    "@ai-in-the-loop/xray-core": "0.1.0",
+    "axe-core": "^4.12.0",
+    "jsdom": "^27.0.0",
+    "typescript": "^5.9.3",
+    "yaml": "^2.8.1"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^27.0.0",
+    "@types/node": "^24.0.0"
+  }
+}

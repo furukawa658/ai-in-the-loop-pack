@@ -1,0 +1,8 @@
+{
+  "window_title": "利用者登録",
+  "window_rect": { "x": 0, "y": 0, "w": 800, "h": 600 },
+  "elapsed_ms": 1,
+  "elements": [
+    { "id": 1, "fp": "nick", "role": "Input", "name": "ニックネーム", "rect": { "x": 0, "y": 0, "w": 10, "h": 10 }, "enabled": true, "focused": false, "source": "cdp" }
+  ]
+}
