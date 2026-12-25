@@ -1,6 +1,5 @@
 # MOCK-X-RAY
 
-[![VS Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.mock-xray?style=flat-square&label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mock-xray)
 [![Zero-LLM Deterministic](https://img.shields.io/badge/Zero--LLM-Deterministic-10b981?style=flat-square)](https://github.com/furukawa658/ai-in-the-loop-pack)
 [![MCP Ready](https://img.shields.io/badge/MCP-Ready-00d2ff?style=flat-square)](https://github.com/furukawa658/ai-in-the-loop-pack)
 

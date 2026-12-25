@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Remove the retired Visual Studio Marketplace badge while keeping the direct Marketplace installation link.
+
 ## 0.2.0
 
 - Share the TypeScript AST Zod contract parser with ZOD-X-RAY through `@ai-in-the-loop/xray-core`.
