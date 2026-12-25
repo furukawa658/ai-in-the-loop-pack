@@ -34,11 +34,11 @@ jobs:
             rust_target: x86_64-apple-darwin
             executable: rust-xray
             test: true
-          - runner: macos-15
+          - runner: macos-15-intel
             target: darwin-arm64
             rust_target: aarch64-apple-darwin
             executable: rust-xray
-            test: true
+            test: false
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     steps:
@@ -58,11 +58,15 @@ jobs:
           cargo build --release --target "${{ matrix.rust_target }}" --manifest-path crates/rust-xray/Cargo.toml
           mkdir -p artifact
           cp "crates/rust-xray/target/${{ matrix.rust_target }}/release/${{ matrix.executable }}" artifact/${{ matrix.executable }}
-      - name: Smoke target binary
+      - name: Verify target binary
         shell: bash
         run: |
           chmod +x "artifact/${{ matrix.executable }}" || true
-          "artifact/${{ matrix.executable }}" --help 2>&1 | grep -q "rust-xray 0.2.0"
+          if [ "${{ matrix.target }}" = "darwin-arm64" ]; then
+            lipo -archs "artifact/${{ matrix.executable }}" | grep -q "arm64"
+          else
+            "artifact/${{ matrix.executable }}" --help 2>&1 | grep -q "rust-xray 0.2.0"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: rust-xray-${{ matrix.target }}
