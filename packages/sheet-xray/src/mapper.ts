@@ -5,6 +5,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { normalizeFormulaToR1C1 } from "./formula.js";
 import { scanSheet } from "./scanner.js";
 import { scanXlsxNative, type NativeScanShape, type NativeScanUnit } from "./native.js";
+import { boundsLabel, workbookPrintAreas, type SheetPrintArea } from "./tracer.js";
 export { normalizeFormulaToR1C1 } from "./formula.js";
 
 export interface SheetMapOptions {
@@ -28,6 +29,7 @@ export interface MappedSheet {
   formulaCount: number;
   headers: string[];
   mergedRanges: string[];
+  printAreas: string[];
   formulaPatterns: SheetFormulaPattern[];
   referencesHiddenSheets: boolean;
 }
@@ -85,7 +87,7 @@ function referencesHiddenSheets(unit: NativeScanUnit, hiddenNames: Set<string>):
   return unit.shapes.some((shape) => hiddenPattern.some((pattern) => pattern.test(shape.formula)));
 }
 
-function mappedSheet(unit: NativeScanUnit, hiddenNames: Set<string>, headerLimit: number): MappedSheet {
+function mappedSheet(unit: NativeScanUnit, hiddenNames: Set<string>, headerLimit: number, printAreas: SheetPrintArea[]): MappedSheet {
   const firstRow = Math.min(...unit.shapes.map((shape) => shape.metrics.row));
   const headers = unit.shapes
     .filter((shape) => shape.metrics.row === firstRow)
@@ -101,12 +103,13 @@ function mappedSheet(unit: NativeScanUnit, hiddenNames: Set<string>, headerLimit
     formulaCount: unit.shapes.filter((shape) => shape.metrics.hasFormula).length,
     headers,
     mergedRanges: unit.mergeRanges,
+    printAreas: printAreas.filter((area) => area.sheet === unit.name).map(boundsLabel),
     formulaPatterns: formulaPatterns(unit.shapes),
     referencesHiddenSheets: referencesHiddenSheets(unit, hiddenNames)
   };
 }
 
-function workbookMetadata(entries: Record<string, Uint8Array>): { namedRanges: string[]; hasMacros: boolean } {
+function workbookMetadata(entries: Record<string, Uint8Array>): { namedRanges: string[]; hasMacros: boolean; printAreas: SheetPrintArea[] } {
   const workbookBytes = entries["xl/workbook.xml"];
   const workbook = workbookBytes ? strFromU8(workbookBytes) : "";
   const namedRanges = [...workbook.matchAll(/<definedName\b[^>]*\bname="([^"]+)"[^>]*>/g)]
@@ -114,6 +117,7 @@ function workbookMetadata(entries: Record<string, Uint8Array>): { namedRanges: s
     .filter((name) => !name.startsWith("_xlnm."));
   return {
     namedRanges,
+    printAreas: workbookPrintAreas(workbook),
     hasMacros: Object.keys(entries).some((entry) => /vbaProject\.bin$/i.test(entry))
   };
 }
@@ -135,7 +139,7 @@ async function mapXlsx(targetPath: string, options: SheetMapOptions, bytes: Uint
     namedRanges: metadata.namedRanges,
     hasExternalLinks: Object.keys(entries).some((entry) => entry.startsWith("xl/externalLinks/")),
     hasMacros: metadata.hasMacros,
-    sheets: visibleUnits.map((unit) => mappedSheet(unit, hiddenNames, options.headerSampleLimit ?? 20))
+    sheets: visibleUnits.map((unit) => mappedSheet(unit, hiddenNames, options.headerSampleLimit ?? 20, metadata.printAreas))
   };
 }
 
@@ -177,6 +181,7 @@ async function mapCsv(targetPath: string, bytes: Uint8Array): Promise<SheetMapRe
         .filter((shape) => shape.metrics?.row === firstRow)
         .map((shape) => (shape.text ?? "").slice(0, 120)),
       mergedRanges: [],
+      printAreas: [],
       formulaPatterns: [],
       referencesHiddenSheets: false
     }] : []

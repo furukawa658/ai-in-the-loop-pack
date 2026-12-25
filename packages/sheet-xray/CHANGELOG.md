@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 - 2026-12-25
+
+- Added read-only `sheetx_impact` and CLI `impact`: downstream formulas and print areas reached by a cell, range, or column edit, before the workbook is saved.
+- Separated direct edits from cells that need an Excel recalculation, with reasons for dependent, volatile, and `INDIRECT`/`OFFSET` formulas.
+- Added Mermaid flowcharts keyed by stable cell IDs to `sheetx_impact` and, with `includeDiagram`, to `sheetx_trace`.
+- Followed whole-column, whole-row, and oversized range references when tracing dependents; they were previously skipped.
+- Added print areas to `sheetx_map` and a stable `cellId` to every trace node, including empty referenced cells.
+
 ## 0.4.2 - 2026-12-25
 
 - Updated Marketplace discovery metadata and README acquisition guidance.

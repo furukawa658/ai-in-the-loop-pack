@@ -18,7 +18,7 @@ A human installs and approves the extension in VS Code. VS Code only hosts the l
 
 1. Install `ShunsukeF.sheet-xray` and approve its MCP server.
 2. Let the active AI agent discover the contributed local stdio server.
-3. Map a workbook before reading cell data, trace a target cell when changing dependencies, and scan after generation.
+3. Map a workbook before reading cell data, run `sheetx_impact` on the cell, range, or column you are about to change, and scan after generation.
 4. Review `sheetx_plan` candidates without mutating the workbook, then use `sheetx_patch` only in preview or with an explicit output path.
 5. Rescan the patched artifact and compare reports before accepting the change.
 
@@ -46,6 +46,9 @@ The agent receives workbook, sheet, cell, formula, reference, and anomaly identi
 - Detect dominant formula-pattern breaks caused by adjacent hardcoded values.
 - Compress an existing workbook into ranges, headers, formula patterns, merged ranges, named ranges, hidden-sheet dependencies, macros, and external-link evidence.
 - Trace bounded precedent, dependent, named-range, cross-sheet, cycle, and unresolved-reference relationships from a target cell.
+- Before a cell, range, or column is edited, list the downstream formulas and print areas it reaches, including whole-column references such as `SUM(B:B)`.
+- Separate cells that take the edit as-is from cells that need an Excel recalculation, and flag volatile and `INDIRECT`/`OFFSET` formulas that static analysis cannot decide.
+- Draw cell and cross-sheet formula references as a Mermaid flowchart keyed by stable cell IDs.
 - Return read-only repair candidates for numeric text and dominant-formula breaks, with rationale, risks, and verification requirements.
 - Preview or apply deterministic column-width, print-fit, and freeze-header changes to a separate output file.
 - Scan one file or a workspace and compare saved JSON reports without mutating source spreadsheet data.
@@ -54,10 +57,11 @@ The agent receives workbook, sheet, cell, formula, reference, and anomaly identi
 ## Agent Inputs and Outputs
 
 - Input: `.xlsx`, `.csv`.
-- Tools: `sheetx_scan`, `sheetx_scan_workspace`, `sheetx_map`, `sheetx_trace`, `sheetx_plan`, `sheetx_patch`, and `sheetx_diff_scans`.
+- Tools: `sheetx_scan`, `sheetx_scan_workspace`, `sheetx_map`, `sheetx_trace`, `sheetx_impact`, `sheetx_plan`, `sheetx_patch`, and `sheetx_diff_scans`.
 - Scan output: prioritized findings with IDs, source locations, severity, structured evidence, and remediation hints. The `reportPath` JSON contains every finding without the per-cell dump.
 - Map output: a token-bounded structural summary, not a full-cell dump.
-- Trace output: bounded precedent/dependent nodes, formula edges, cycles, and unresolved references.
+- Trace output: bounded precedent/dependent nodes, formula edges, cycles, and unresolved references. `includeDiagram` adds a Mermaid flowchart.
+- Impact output: downstream formula cells with stable IDs, `calculation.withoutCalculation` and `calculation.requiresExcelRecalculation` ranges with reasons, affected print areas, and a Mermaid flowchart. Formulas are not evaluated, so cached values of recalculation-required cells are stale.
 - Plan output: read-only repair candidates. It never applies cell or formula changes.
 - Patch output: a preview or applied result with target hash, output hash, and exact change list.
 - Verification: save the before report, apply only the allowed action, rescan, and compare the reports.
@@ -69,6 +73,7 @@ AI-operated automation can invoke the packaged CLI from a build or extension dir
 ```powershell
 node dist/cli.cjs map <target>
 node dist/cli.cjs trace <target> <sheet> <address> --direction both --include-hidden
+node dist/cli.cjs impact <target> <sheet> <cell|range|column> --include-hidden
 node dist/cli.cjs scan <target>
 node dist/cli.cjs plan <target> --include-hidden
 node dist/cli.cjs patch <target> --auto-fit-columns --fit-page-width --freeze-header
@@ -84,6 +89,7 @@ CLI subcommands and repair inputs are extension-specific. The MCP tools listed a
 - `sheetx_patch` is preview-only unless `apply` is explicit and an output path is provided.
 - Patching changes only worksheet column definitions, print-fit settings, and freeze-pane view XML.
 - `sheetx_trace` is bounded by direction, depth, and node count. Excluded hidden sheets and external workbooks are reported as unresolved rather than silently followed.
+- `sheetx_impact` is read-only and never recalculates. External data connections, macros, and Excel-compatible formula evaluation are out of scope; `limits` in the result states what was not traced.
 - `sheetx_plan` is read-only. It returns reviewable candidates but never changes cell values or formulas.
 - Cell values, formulas, styles, VBA, and workbook relationships are not rewritten by `sheetx_patch`.
 - Stale scan hashes, unsupported structures, ambiguous intent, or missing worksheet parts reject mutation.

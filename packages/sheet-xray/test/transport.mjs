@@ -83,6 +83,16 @@ try {
   ])).stdout);
   assert.equal(cliTrace.domain, "sheet-xray-trace");
   assert.ok(cliTrace.nodes.some((node) => node.key === "Hidden!B1"));
+  const cliImpact = JSON.parse((await execFileAsync(process.execPath, [
+    path.join(packageRoot, "dist", "cli.cjs"),
+    "impact",
+    xlsxPath,
+    "Data",
+    "D4",
+    "--include-hidden"
+  ])).stdout);
+  assert.equal(cliImpact.domain, "sheet-xray-impact");
+  assert.equal(cliImpact.summary.downstreamCellCount, 3);
   const cliPlan = JSON.parse((await execFileAsync(process.execPath, [
     path.join(packageRoot, "dist", "cli.cjs"),
     "plan",
@@ -107,9 +117,17 @@ try {
     assert.equal(initialized.result.serverInfo.name, "sheet-xray");
     assert.equal(initialized.result.serverInfo.version, packageVersion);
     const listed = await client.request("tools/list", {});
-    for (const name of ["sheetx_scan", "sheetx_scan_workspace", "sheetx_diff_scans", "sheetx_map", "sheetx_trace", "sheetx_plan", "sheetx_patch"]) {
+    for (const name of ["sheetx_scan", "sheetx_scan_workspace", "sheetx_diff_scans", "sheetx_map", "sheetx_trace", "sheetx_impact", "sheetx_plan", "sheetx_patch"]) {
       assert.ok(listed.result.tools.some((tool) => tool.name === name));
     }
+    const impactResponse = await client.request("tools/call", {
+      name: "sheetx_impact",
+      arguments: { filePath: xlsxPath, sheet: "Data", target: "D", includeHidden: true }
+    });
+    const impact = JSON.parse(impactResponse.result.content[0].text);
+    assert.equal(impact.domain, "sheet-xray-impact");
+    assert.ok(impact.downstream.some((node) => node.key === "Hidden!B1"));
+    assert.match(impact.diagram.source, /^flowchart LR/);
     const mapResponse = await client.request("tools/call", {
       name: "sheetx_map",
       arguments: { filePath: xlsxPath, includeHidden: true }

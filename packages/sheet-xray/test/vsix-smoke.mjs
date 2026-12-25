@@ -88,7 +88,7 @@ try {
     const expectedVersion = JSON.parse(await readFile(path.join(packageRoot, "package.json"), "utf8")).version;
     assert.equal(initialized.result.serverInfo.version, expectedVersion);
     const listed = await client.request("tools/list", {});
-    for (const name of ["sheetx_trace", "sheetx_plan"]) {
+    for (const name of ["sheetx_trace", "sheetx_impact", "sheetx_plan"]) {
       assert.ok(listed.result.tools.some((tool) => tool.name === name));
     }
     const response = await client.request("tools/call", { name: "sheetx_scan", arguments: { filePath: workbook, includeHidden: true } });
@@ -115,5 +115,6 @@ try {
   process.stdout.write(`${JSON.stringify({ status: "passed", vsixPath, version: packagedVersion, wasmBytes: wasm.byteLength })}\n`);
   process.stdout.write(`SHEET-X-RAY v${packagedVersion} VSIX checks passed\n`);
 } finally {
-  await rm(temporary, { recursive: true, force: true });
+  // Windows can keep the directory locked briefly after the MCP child is killed.
+  await rm(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
