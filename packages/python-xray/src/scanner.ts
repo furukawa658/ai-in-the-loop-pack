@@ -3,7 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import type { ArtifactUnit, ScanResult, XrayAnomaly, XrayPatch } from "@ai-in-the-loop/xray-core";
 import { collectPythonFiles, parsePythonModule } from "./parser.js";
-import type { PythonScanIssue } from "./types.js";
+import type { PythonCall, PythonScanIssue } from "./types.js";
 
 export interface PythonScanOptions {
   maxFiles?: number;
@@ -64,46 +64,17 @@ function issue(
   };
 }
 
-function matchingCloseParenthesis(source: string, openIndex: number): number | undefined {
-  let depth = 0;
-  let quote = "";
-  let escaped = false;
-  for (let index = openIndex; index < source.length; index += 1) {
-    const character = source[index] ?? "";
-    if (quote) {
-      if (escaped) escaped = false;
-      else if (character === "\\") escaped = true;
-      else if (character === quote) quote = "";
-      continue;
-    }
-    if (character === "\"" || character === "'") {
-      quote = character;
-      continue;
-    }
-    if (character === "(") depth += 1;
-    if (character === ")") {
-      depth -= 1;
-      if (depth === 0) return index;
-    }
-  }
-  return undefined;
-}
-
-function openEncodingEdit(context: ScanContext, lineIndex: number): PythonScanIssue["edit"] | undefined {
-  const line = context.lines[lineIndex] ?? "";
-  const call = /\bopen\s*\(/.exec(line);
-  if (!call || /\bencoding\s*=/.test(line) || /["'][^"']*[rwxa+]*b[^"']*["']/.test(line)) return undefined;
-  const openIndex = line.indexOf("(", call.index);
-  const close = matchingCloseParenthesis(line, openIndex);
-  if (close === undefined) return undefined;
-  const start = offsetAt(context.source, lineIndex + 1, 1) + close;
+function openEncodingEdit(context: ScanContext, call: PythonCall): PythonScanIssue["edit"] | undefined {
+  const callSource = context.source.slice(call.start, call.end);
+  if (/\bencoding\s*=/.test(callSource) || /["'][^"']*[rwxa+]*b[^"']*["']/.test(callSource)) return undefined;
+  const start = call.end - 1;
+  if (context.source[start] !== ")") return undefined;
   return { filePath: context.file, start, end: start, replacement: ', encoding="utf-8"', description: "Add explicit UTF-8 text decoding." };
 }
 
-function asyncioImportEdit(context: ScanContext): PythonScanIssue["edit"] | undefined {
-  if (/^\s*(?:import\s+asyncio\b|from\s+asyncio\s+import\b)/m.test(context.source)) return undefined;
-  const futureMatch = /^from __future__ import [^\n]+\n/.exec(context.source);
-  const start = futureMatch?.[0].length ?? 0;
+function asyncioImportEdit(context: ScanContext, moduleImports: Awaited<ReturnType<typeof parsePythonModule>>): PythonScanIssue["edit"] | undefined {
+  if (moduleImports.imports.some((item) => item.kind === "import" && item.bindings.includes("asyncio"))) return undefined;
+  const start = moduleImports.asyncioImportOffset;
   const newline = context.source.includes("\r\n") ? "\r\n" : "\n";
   return { filePath: context.file, start, end: start, replacement: `import asyncio${newline}`, description: "Add asyncio import for the rewritten async sleep call." };
 }
@@ -150,8 +121,9 @@ function anomaliesFor(context: ScanContext, sourcePath: string, moduleImports: A
         "Pydantic v1-style validation or serialization needs a version-aware migration review.",
         { pattern: "pydantic-v1" }, "human_review"));
     }
-    if (!ignoredLine(raw, "PY-005") && /\bopen\s*\(/.test(raw)) {
-      const edit = openEncodingEdit(context, index);
+    if (!ignoredLine(raw, "PY-005")) {
+      const call = moduleImports.calls.find((item) => item.line === index + 1 && item.name === "open");
+      const edit = call ? openEncodingEdit(context, call) : undefined;
       if (edit) issues.push(issue(context, "PY-005", "error", index + 1,
         'Text open() lacks explicit encoding="utf-8".',
         { pattern: "open-without-encoding" }, "automatic", edit));
@@ -171,38 +143,36 @@ function anomaliesFor(context: ScanContext, sourcePath: string, moduleImports: A
     }
   }
 
-  const asyncRanges = moduleImports.symbols.filter((symbol) => symbol.kind.startsWith("async_"));
-  for (let index = 0; index < lines.length; index += 1) {
-    const lineNumber = index + 1;
-    const raw = lines[index] ?? "";
+  for (const call of moduleImports.calls.filter((item) => item.isAsyncContext)) {
+    const raw = lines[call.line - 1] ?? "";
     if (ignoredLine(raw, "PY-006")) continue;
-    if (!asyncRanges.some((symbol) => lineNumber > symbol.line && lineNumber <= symbol.endLine)) continue;
-    const match = /\btime\.sleep\s*\(/.exec(raw);
-    if (match) {
-      const start = offsetAt(source, lineNumber, 1) + match.index;
-      issues.push(issue(context, "PY-006", "error", lineNumber,
+    if (call.name === "time.sleep") {
+      issues.push(issue(context, "PY-006", "error", call.line,
         "Blocking time.sleep() inside async code freezes the event loop.",
         { pattern: "blocking-sleep" }, "automatic", {
-          start,
-          end: start + "time.sleep".length,
+          start: call.start,
+          end: call.start + "time.sleep".length,
           replacement: "await asyncio.sleep",
           description: "Replace blocking sleep with awaited asyncio.sleep."
         }));
     }
-    if (/\brequests\.(?:get|post|put|delete|patch|request)\s*\(/.test(raw)) {
-      issues.push(issue(context, "PY-006", "error", lineNumber,
+    if (/^requests\.(?:get|post|put|delete|patch|request)$/.test(call.name)) {
+      issues.push(issue(context, "PY-006", "error", call.line,
         "Blocking requests call inside async code needs an async HTTP client.",
         { pattern: "blocking-requests" }, "ai_review"));
     }
-    if (/\bopen\s*\(/.test(raw)) {
-      issues.push(issue(context, "PY-006", "warning", lineNumber,
+    if (call.name === "open") {
+      issues.push(issue(context, "PY-006", "warning", call.line,
         "Synchronous file I/O inside async code may block the event loop.",
         { pattern: "blocking-file-io" }, "ai_review"));
     }
   }
 
-  if (/\basyncio\./.test(source)) {
-    const edit = asyncioImportEdit(context);
+  const needsAsyncioImport = moduleImports.calls.some((call) =>
+    call.isAsyncContext && (call.name === "time.sleep" || call.name === "asyncio.sleep")
+  );
+  if (needsAsyncioImport) {
+    const edit = asyncioImportEdit(context, moduleImports);
     if (edit) {
       issues.push(issue(context, "PY-006", "error", 1,
         'asyncio usage lacks "import asyncio".',

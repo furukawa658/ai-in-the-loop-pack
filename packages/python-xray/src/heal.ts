@@ -1,5 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 import type { ScanResult, XrayAnomaly } from "@ai-in-the-loop/xray-core";
+import { parsePythonModule } from "./parser.js";
 import { scanPython } from "./scanner.js";
 
 export interface PythonHealOptions {
@@ -95,8 +97,11 @@ async function apply(candidates: TextPatch[]): Promise<{ applied: number; skippe
   }
   let applied = 0;
   const skipped: string[] = [];
+  const prepared = new Map<string, string>();
   for (const [file, edits] of grouped) {
-    let source = await readFile(file, "utf8");
+    const original = await readFile(file, "utf8");
+    const originalModule = await parsePythonModule(path.dirname(file), file, original);
+    let source = original;
     const sorted = [...edits].sort((left, right) => right.start - left.start || right.end - left.end);
     let lastStart = source.length + 1;
     for (const edit of sorted) {
@@ -108,8 +113,13 @@ async function apply(candidates: TextPatch[]): Promise<{ applied: number; skippe
       lastStart = edit.start;
       applied += 1;
     }
-    await writeFile(file, source, "utf8");
+    const proposedModule = await parsePythonModule(path.dirname(file), file, source);
+    if (proposedModule.parseErrors.length > originalModule.parseErrors.length) {
+      throw new Error(`Repair would increase Python syntax errors in ${file}`);
+    }
+    prepared.set(file, source);
   }
+  for (const [file, source] of prepared) await writeFile(file, source, "utf8");
   return { applied, skipped };
 }
 

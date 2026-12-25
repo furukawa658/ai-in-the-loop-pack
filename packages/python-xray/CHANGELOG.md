@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1
+
+- Restrict automatic async repairs to real calls in the nearest async function.
+- Preserve BOM, shebang, comments, module docstrings, and `__future__` import placement.
+- Reject syntax-regressing repairs before writing and use unsaved editor text for Quick Fix positions.
+- Add `ELECTRON_RUN_AS_NODE` to copied MCP configuration and remove a duplicate command declaration.
+
 ## 0.1.0
 
 - Add compact project mapping, symbol impact analysis, and preview-only Python scaffolding for AI agents.

@@ -52,7 +52,7 @@ assert.ok(manifestName, "Missing package manifest");
 const manifest = JSON.parse(strFromU8(files[manifestName]));
 assert.equal(manifest.name, "python-xray");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.1.0");
+assert.equal(manifest.version, "0.1.1");
 assert.equal(manifest.contributes.languageModelTools.length, 5);
 assert.ok(manifest.contributes.mcpServerDefinitionProviders.some((provider) => provider.id === "python-xray.local"));
 console.log(JSON.stringify({ vsixPath, entryCount: names.length, version: manifest.version, iconDimensions: dimensions }, null, 2));
