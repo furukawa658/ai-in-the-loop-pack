@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5 - 2026-12-25
+
+- Updated Marketplace discovery metadata and README acquisition guidance.
+
 ## 0.2.4 - 2026-12-07
 
 - Added a feature spotlight GIF to the Marketplace README first view.

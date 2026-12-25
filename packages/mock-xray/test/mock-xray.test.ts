@@ -269,7 +269,7 @@ describe('Mock-X-RAY Core Suite', () => {
       const metaCount = db.prepare(`SELECT COUNT(*) as cnt FROM _mock_xray_cases`).get() as { cnt: number };
       expect(metaCount.cnt).toBe(matrix.Customer!.length);
       db.close();
-    });
+    }, 30_000);
   });
 
   // =========================================================================

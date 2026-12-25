@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 - 2026-12-25
+
+- Updated Marketplace discovery metadata and README acquisition guidance.
+
 ## 0.1.1
 
 - Prevent bounded repairs from dropping load-time side effects behind conditional package exports/imports or nested tsconfig files.

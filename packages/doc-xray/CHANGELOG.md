@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 - 2026-12-25
+
+- Updated Marketplace discovery metadata and README acquisition guidance.
+
 ## 0.3.0 - 2026-12-21
 
 - Add `docx_read_slice` to read a Markdown heading subtree or one DOCX block by stable ID with hash locking, reference resolution, Unicode-safe character limits, and block-count limits.

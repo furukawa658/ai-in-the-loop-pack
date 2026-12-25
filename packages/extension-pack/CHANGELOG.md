@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.1 - 2026-12-25
+
+- Updated Marketplace discovery metadata, README acquisition guidance, and synchronized release validation.
+
 ## 0.19.0 - 2026-12-24
 
 - Added A11Y-X-RAY 0.1.0 and TYPESCRIPT-X-RAY 0.1.1 to the Complete Pack install graph.

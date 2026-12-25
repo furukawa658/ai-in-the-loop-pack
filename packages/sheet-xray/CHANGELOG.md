@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2 - 2026-12-25
+
+- Updated Marketplace discovery metadata and README acquisition guidance.
+
 ## 0.4.1 - 2026-12-24
 
 - Expanded Excel shared formulas before scan, trace, and formula-pattern analysis.

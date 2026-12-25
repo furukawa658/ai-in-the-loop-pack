@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 - 2026-12-25
+
+- Updated Marketplace discovery metadata and README acquisition guidance.
+
 ## 0.2.0 - 2026-12-24
 
 - Added Roslyn semantic scanning for sync-over-async, disposable ownership, transaction scopes, and DI graphs.
