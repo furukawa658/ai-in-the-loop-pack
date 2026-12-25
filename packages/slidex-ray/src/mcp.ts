@@ -28,7 +28,7 @@ import { analyzeRenderedSlides } from "./visual.js";
 
 const DEFAULT_MARGIN: SafeMargin = { left: 0.05, right: 0.05, top: 0.06, bottom: 0.07 };
 const DEFAULT_MAX_ANOMALIES = 30;
-const SERVER_VERSION = "0.8.0";
+const SERVER_VERSION = "0.8.1";
 
 const INSTRUCTIONS = [
   `SLIDEX-RAY v${SERVER_VERSION}. Core loop: slidex_scan -> inspect findings -> deterministic slidex_plan_patch or agent rewrite -> slidex_apply_patch -> rescan and slidex_diff_scans.`,
@@ -471,7 +471,7 @@ input.on("line", async (line: string) => {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "slidex-ray", version: "0.8.0" },
+          serverInfo: { name: "slidex-ray", version: "0.8.1" },
           instructions: INSTRUCTIONS
         }
       });

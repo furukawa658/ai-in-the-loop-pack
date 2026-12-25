@@ -1,8 +1,8 @@
 {
   "name": "pdf-xray",
-  "displayName": "PDF-X-RAY",
+  "displayName": "PDF-X-RAY: PDF Validator & Repair MCP",
   "description": "AI-agent MCP scanner and bounded repair engine for PDF fonts, pages, links, metadata, and image DPI.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -34,7 +34,10 @@
     "ai-agent",
     "self-healing",
     "document",
-    "xray"
+    "xray",
+    "pdf-linter",
+    "pdf-validator",
+    "document-quality"
   ],
   "icon": "media/pdf-xray.jpg",
   "main": "./dist/extension.cjs",

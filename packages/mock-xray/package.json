@@ -1,6 +1,6 @@
 {
   "name": "mock-xray",
-  "displayName": "MOCK-X-RAY",
+  "displayName": "MOCK-X-RAY: Mock Server & Test Data MCP",
   "description": "Deterministic edge-case fixture generator, test-data linter, and contract-aware fixture server for AI agents. OpenAPI, Zod, and C# DTO to boundary, evil-string, and null-storm fixtures.",
   "version": "0.2.1",
   "publisher": "ShunsukeF",
@@ -17,11 +17,31 @@
   "engines": {
     "vscode": "^1.102.0"
   },
-  "categories": ["AI", "Testing", "Linters"],
+  "categories": [
+    "AI",
+    "Testing",
+    "Linters"
+  ],
   "keywords": [
-    "mock", "mock-server", "fixtures", "test-data", "edge-cases", "boundary-testing",
-    "chaos-testing", "openapi", "zod", "csharp", "dto", "sqlite", "japanese",
-    "cp932", "unicode", "mcp", "copilot", "ai-agent", "self-healing"
+    "mock",
+    "mock-server",
+    "fixtures",
+    "test-data",
+    "edge-cases",
+    "boundary-testing",
+    "chaos-testing",
+    "openapi",
+    "zod",
+    "csharp",
+    "dto",
+    "sqlite",
+    "japanese",
+    "cp932",
+    "unicode",
+    "mcp",
+    "copilot",
+    "ai-agent",
+    "self-healing"
   ],
   "icon": "media/mock-xray.jpg",
   "main": "./dist/extension.cjs",
@@ -34,16 +54,27 @@
   ],
   "contributes": {
     "commands": [
-      { "command": "mockXray.scanActive", "title": "MOCK-X-RAY: Scan Active Fixture" },
-      { "command": "mockXray.healActive", "title": "MOCK-X-RAY: Heal Active Fixture" },
-      { "command": "mockXray.copyMcpConfig", "title": "MOCK-X-RAY: Copy MCP Server Configuration" }
+      {
+        "command": "mockXray.scanActive",
+        "title": "MOCK-X-RAY: Scan Active Fixture"
+      },
+      {
+        "command": "mockXray.healActive",
+        "title": "MOCK-X-RAY: Heal Active Fixture"
+      },
+      {
+        "command": "mockXray.copyMcpConfig",
+        "title": "MOCK-X-RAY: Copy MCP Server Configuration"
+      }
     ],
     "configuration": {
       "title": "MOCK-X-RAY",
       "properties": {
         "mockXray.schemaPaths": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "default": [],
           "description": "OpenAPI JSON, Zod TypeScript, or C# DTO files and directories used to derive expected fixture fields. Relative paths resolve from the workspace root."
         },
@@ -55,7 +86,10 @@
       }
     },
     "mcpServerDefinitionProviders": [
-      { "id": "mock-xray.local", "label": "MOCK-X-RAY" }
+      {
+        "id": "mock-xray.local",
+        "label": "MOCK-X-RAY"
+      }
     ]
   },
   "scripts": {
@@ -77,4 +111,3 @@
     "vitest": "^3.2.0"
   }
 }
-

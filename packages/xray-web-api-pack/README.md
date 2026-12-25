@@ -2,6 +2,8 @@
 [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.xray-web-api-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-web-api-pack)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
+![xray-web-api-pack feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/xray-web-api-pack/media/xray-web-api-pack.jpg)
+
 # X-RAY Web and API Testing Pack
 
 **For AI agents that validate TypeScript projects, accessibility, API contracts, browser tests, mock data, and browser or desktop UI state.**
@@ -38,3 +40,9 @@ Choose the [AI-IN-THE-LOOP Complete Pack](https://marketplace.visualstudio.com/i
 - [Source and issues](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 Apache License 2.0.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-web-api-pack&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

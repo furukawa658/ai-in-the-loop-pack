@@ -1,6 +1,6 @@
 {
   "name": "rust-xray",
-  "displayName": "RUST-X-RAY",
+  "displayName": "RUST-X-RAY: Rust AST Analyzer MCP",
   "description": "Deterministic Rust AST gate and guarded repair for AI-generated code, async workflows, and FFI boundaries.",
   "version": "0.1.1",
   "publisher": "ShunsukeF",
@@ -31,7 +31,8 @@
     "ai-agent",
     "tokio",
     "ffi",
-    "self-healing"
+    "self-healing",
+    "cargo"
   ],
   "icon": "media/rust-xray.jpg",
   "main": "./dist/extension.cjs",
@@ -53,48 +54,101 @@
   ],
   "contributes": {
     "commands": [
-      { "command": "rustXray.scanActive", "title": "RUST-X-RAY: Scan Active File" },
-      { "command": "rustXray.scanWorkspace", "title": "RUST-X-RAY: Scan Workspace" },
-      { "command": "rustXray.healActive", "title": "RUST-X-RAY: Apply Safe Repairs to Active File" },
-      { "command": "rustXray.healWorkspace", "title": "RUST-X-RAY: Apply Safe Repairs to Workspace" },
-      { "command": "rustXray.copyAiReport", "title": "RUST-X-RAY: Copy AI Report" },
-      { "command": "rustXray.saveAiReport", "title": "RUST-X-RAY: Save AI Report" },
-      { "command": "rustXray.copyMcpConfig", "title": "RUST-X-RAY: Copy MCP Configuration" }
+      {
+        "command": "rustXray.scanActive",
+        "title": "RUST-X-RAY: Scan Active File"
+      },
+      {
+        "command": "rustXray.scanWorkspace",
+        "title": "RUST-X-RAY: Scan Workspace"
+      },
+      {
+        "command": "rustXray.healActive",
+        "title": "RUST-X-RAY: Apply Safe Repairs to Active File"
+      },
+      {
+        "command": "rustXray.healWorkspace",
+        "title": "RUST-X-RAY: Apply Safe Repairs to Workspace"
+      },
+      {
+        "command": "rustXray.copyAiReport",
+        "title": "RUST-X-RAY: Copy AI Report"
+      },
+      {
+        "command": "rustXray.saveAiReport",
+        "title": "RUST-X-RAY: Save AI Report"
+      },
+      {
+        "command": "rustXray.copyMcpConfig",
+        "title": "RUST-X-RAY: Copy MCP Configuration"
+      }
     ],
     "mcpServerDefinitionProviders": [
-      { "id": "rust-xray.local", "label": "RUST-X-RAY local Rust scanner" }
+      {
+        "id": "rust-xray.local",
+        "label": "RUST-X-RAY local Rust scanner"
+      }
     ],
     "languageModelTools": [
       {
         "name": "rust_scan",
-        "tags": ["rust", "static-analysis", "mcp", "ai-agent"],
+        "tags": [
+          "rust",
+          "static-analysis",
+          "mcp",
+          "ai-agent"
+        ],
         "toolReferenceName": "rust_scan",
         "displayName": "RUST-X-RAY: Scan Rust Source",
         "modelDescription": "Scan Rust source for RUST-001 through RUST-015 and return a compact deterministic X-RAY ScanResult.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
-          "required": ["path"],
+          "required": [
+            "path"
+          ],
           "properties": {
-            "path": { "type": "string" },
-            "addMissingDeps": { "type": "boolean", "default": false }
+            "path": {
+              "type": "string"
+            },
+            "addMissingDeps": {
+              "type": "boolean",
+              "default": false
+            }
           }
         }
       },
       {
         "name": "rust_heal",
-        "tags": ["rust", "repair", "mcp", "ai-agent"],
+        "tags": [
+          "rust",
+          "repair",
+          "mcp",
+          "ai-agent"
+        ],
         "toolReferenceName": "rust_heal",
         "displayName": "RUST-X-RAY: Apply Guarded Rust Repairs",
         "modelDescription": "Apply only guarded deterministic TextEdit repairs for Rust source and Cargo.toml, then rescan and return before/after evidence.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
-          "required": ["path"],
+          "required": [
+            "path"
+          ],
           "properties": {
-            "path": { "type": "string" },
-            "rules": { "type": "array", "items": { "type": "string" } },
-            "addMissingDeps": { "type": "boolean", "default": false }
+            "path": {
+              "type": "string"
+            },
+            "rules": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "addMissingDeps": {
+              "type": "boolean",
+              "default": false
+            }
           }
         }
       }

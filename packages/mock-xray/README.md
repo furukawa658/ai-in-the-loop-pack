@@ -1,3 +1,5 @@
+![mock-xray feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/mock-xray/media/mock-xray.jpg)
+
 # MOCK-X-RAY
 
 [![Zero-LLM Deterministic](https://img.shields.io/badge/Zero--LLM-Deterministic-10b981?style=flat-square)](https://github.com/furukawa658/ai-in-the-loop-pack)
@@ -102,3 +104,9 @@ OpenAPI JSON included in `--schema` is also used to report response type, requir
 ## License
 
 Apache-2.0 © Shunsuke F
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mock-xray&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

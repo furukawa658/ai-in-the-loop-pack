@@ -134,7 +134,7 @@ readline.createInterface({ input: process.stdin, terminal: false }).on("line", a
   if (request.id === undefined || request.id === null) return;
   try {
     if (request.method === "initialize") {
-      send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ui-xray", version: "0.3.0" } } });
+      send({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ui-xray", version: "0.3.1" } } });
       return;
     }
     if (request.method === "tools/list") {

@@ -14,7 +14,7 @@ function argumentValue(name: string, fallback: string): string {
 
 const workspaceRoot = resolve(argumentValue("--workspace", process.cwd()));
 const workspaceRealPath = realpathSync(workspaceRoot);
-const server = new McpServer({ name: "zod-xray-mcp", version: "0.1.2" });
+const server = new McpServer({ name: "zod-xray-mcp", version: "0.1.3" });
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] });
 
 function isInside(root: string, candidate: string): boolean {

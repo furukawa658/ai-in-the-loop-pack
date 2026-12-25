@@ -90,3 +90,9 @@ node dist/cli.cjs diff .\before.json .\after.json --fail-on-regressed
 ## Part of AI-IN-THE-LOOP PACK
 
 [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) installs JAVA-X-RAY with deterministic checks for generated documents, Office files, PDFs, diagrams, MDX, and CI workflows.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.java-xray&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

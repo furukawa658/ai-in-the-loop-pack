@@ -1,8 +1,8 @@
 {
   "name": "a11y-xray",
-  "displayName": "A11Y-X-RAY",
+  "displayName": "A11Y-X-RAY: WCAG Accessibility MCP",
   "description": "Deterministic accessibility evidence for AI agents: axe-core plus focus and relationship checks for HTML files and local browser pages.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -17,14 +17,34 @@
   "engines": {
     "vscode": "^1.102.0"
   },
-  "categories": ["AI", "Linters", "Testing"],
-  "keywords": ["accessibility", "a11y", "wcag", "axe-core", "html", "aria", "cdp", "mcp", "copilot", "ai-agent"],
+  "categories": [
+    "AI",
+    "Linters",
+    "Testing"
+  ],
+  "keywords": [
+    "accessibility",
+    "a11y",
+    "wcag",
+    "axe-core",
+    "html",
+    "aria",
+    "cdp",
+    "mcp",
+    "copilot",
+    "ai-agent",
+    "accessibility-testing",
+    "axe",
+    "html-a11y"
+  ],
   "icon": "media/a11y-xray.jpg",
   "main": "./dist/extension.cjs",
   "bin": {
     "a11y-xray": "./dist/cli.cjs"
   },
-  "extensionKind": ["workspace"],
+  "extensionKind": [
+    "workspace"
+  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false
@@ -36,13 +56,28 @@
   ],
   "contributes": {
     "commands": [
-      { "command": "a11yXray.scanActive", "title": "A11Y-X-RAY: Scan HTML File" },
-      { "command": "a11yXray.probeCdp", "title": "A11Y-X-RAY: Probe Local Browser Page" },
-      { "command": "a11yXray.repairActive", "title": "A11Y-X-RAY: Apply Safe Repairs" },
-      { "command": "a11yXray.copyAiReport", "title": "A11Y-X-RAY: Copy Latest AI Report" }
+      {
+        "command": "a11yXray.scanActive",
+        "title": "A11Y-X-RAY: Scan HTML File"
+      },
+      {
+        "command": "a11yXray.probeCdp",
+        "title": "A11Y-X-RAY: Probe Local Browser Page"
+      },
+      {
+        "command": "a11yXray.repairActive",
+        "title": "A11Y-X-RAY: Apply Safe Repairs"
+      },
+      {
+        "command": "a11yXray.copyAiReport",
+        "title": "A11Y-X-RAY: Copy Latest AI Report"
+      }
     ],
     "mcpServerDefinitionProviders": [
-      { "id": "a11y-xray.local", "label": "A11Y-X-RAY local accessibility scanner" }
+      {
+        "id": "a11y-xray.local",
+        "label": "A11Y-X-RAY local accessibility scanner"
+      }
     ],
     "configuration": {
       "title": "A11Y-X-RAY",

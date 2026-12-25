@@ -1,8 +1,8 @@
 {
   "name": "ocr-xray",
-  "displayName": "OCR-X-RAY",
+  "displayName": "OCR-X-RAY: Japanese OCR & PDF to Markdown",
   "description": "Local Japanese OCR for screenshots and scanned PDFs with clipboard capture, Markdown export, AI-agent tools, and safe redaction copies.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "ShunsukeF",
   "type": "module",
   "license": "Apache-2.0",
@@ -17,37 +17,104 @@
   "engines": {
     "vscode": "^1.102.0"
   },
-  "categories": ["AI", "Other", "Testing"],
-  "keywords": ["ocr", "japanese ocr", "日本語ocr", "screenshot to text", "image to text", "pdf to markdown", "scanned pdf", "clipboard", "mcp", "copilot", "ai agent", "glossary", "redaction", "xray"],
+  "categories": [
+    "AI",
+    "Other",
+    "Testing"
+  ],
+  "keywords": [
+    "ocr",
+    "japanese ocr",
+    "日本語ocr",
+    "screenshot to text",
+    "image to text",
+    "pdf to markdown",
+    "scanned pdf",
+    "clipboard",
+    "mcp",
+    "copilot",
+    "ai agent",
+    "glossary",
+    "redaction",
+    "xray",
+    "japanese-ocr",
+    "screenshot-to-text",
+    "pdf-to-markdown",
+    "scanned-pdf"
+  ],
   "icon": "media/ocr-xray.jpg",
   "main": "./dist/extension.cjs",
   "bin": {
     "ocr-xray": "./dist/cli.cjs"
   },
-  "extensionKind": ["workspace"],
+  "extensionKind": [
+    "workspace"
+  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false
     }
   },
-  "activationEvents": ["onStartupFinished", "onMcpServerDefinitionProvider:ocr-xray.local"],
+  "activationEvents": [
+    "onStartupFinished",
+    "onMcpServerDefinitionProvider:ocr-xray.local"
+  ],
   "contributes": {
     "commands": [
-      { "command": "ocrXray.scanActive", "title": "OCR-X-RAY: Scan Active Image or PDF" },
-      { "command": "ocrXray.scanWorkspace", "title": "OCR-X-RAY: Scan Workspace Visual Assets" },
-      { "command": "ocrXray.copyMarkdown", "title": "OCR-X-RAY: Copy OCR as Markdown" },
-      { "command": "ocrXray.readClipboard", "title": "OCR-X-RAY: Read Clipboard Image as Markdown" },
-      { "command": "ocrXray.convertFolder", "title": "OCR-X-RAY: Convert Folder to Markdown" },
-      { "command": "ocrXray.rebuildGlossary", "title": "OCR-X-RAY: Rebuild Repository Glossary" },
-      { "command": "ocrXray.healActive", "title": "OCR-X-RAY: Create Sidecar and Safe Redaction Copy" },
-      { "command": "ocrXray.copyAiReport", "title": "OCR-X-RAY: Copy AI Report" },
-      { "command": "ocrXray.saveAiReport", "title": "OCR-X-RAY: Save AI Report" }
+      {
+        "command": "ocrXray.scanActive",
+        "title": "OCR-X-RAY: Scan Active Image or PDF"
+      },
+      {
+        "command": "ocrXray.scanWorkspace",
+        "title": "OCR-X-RAY: Scan Workspace Visual Assets"
+      },
+      {
+        "command": "ocrXray.copyMarkdown",
+        "title": "OCR-X-RAY: Copy OCR as Markdown"
+      },
+      {
+        "command": "ocrXray.readClipboard",
+        "title": "OCR-X-RAY: Read Clipboard Image as Markdown"
+      },
+      {
+        "command": "ocrXray.convertFolder",
+        "title": "OCR-X-RAY: Convert Folder to Markdown"
+      },
+      {
+        "command": "ocrXray.rebuildGlossary",
+        "title": "OCR-X-RAY: Rebuild Repository Glossary"
+      },
+      {
+        "command": "ocrXray.healActive",
+        "title": "OCR-X-RAY: Create Sidecar and Safe Redaction Copy"
+      },
+      {
+        "command": "ocrXray.copyAiReport",
+        "title": "OCR-X-RAY: Copy AI Report"
+      },
+      {
+        "command": "ocrXray.saveAiReport",
+        "title": "OCR-X-RAY: Save AI Report"
+      }
     ],
     "menus": {
       "explorer/context": [
-        { "command": "ocrXray.scanActive", "when": "resourceExtname =~ /\\.(png|jpg|jpeg|webp|bmp|pdf)$/i", "group": "ocr-xray@1" },
-        { "command": "ocrXray.copyMarkdown", "when": "resourceExtname =~ /\\.(png|jpg|jpeg|webp|bmp|pdf)$/i", "group": "ocr-xray@2" },
-        { "command": "ocrXray.healActive", "when": "resourceExtname =~ /\\.(png|jpg|jpeg|webp|bmp|pdf)$/i", "group": "ocr-xray@3" }
+        {
+          "command": "ocrXray.scanActive",
+          "when": "resourceExtname =~ /\\.(png|jpg|jpeg|webp|bmp|pdf)$/i",
+          "group": "ocr-xray@1"
+        },
+        {
+          "command": "ocrXray.copyMarkdown",
+          "when": "resourceExtname =~ /\\.(png|jpg|jpeg|webp|bmp|pdf)$/i",
+          "group": "ocr-xray@2"
+        },
+        {
+          "command": "ocrXray.healActive",
+          "when": "resourceExtname =~ /\\.(png|jpg|jpeg|webp|bmp|pdf)$/i",
+          "group": "ocr-xray@3"
+        }
       ]
     },
     "walkthroughs": [
@@ -56,59 +123,193 @@
         "title": "Read screenshots and scanned PDFs",
         "description": "Convert visual assets to local, AI-readable Markdown without uploading the originals.",
         "steps": [
-          { "id": "scan", "title": "Read an image or PDF", "description": "Select an image or scanned PDF in Explorer and run **OCR-X-RAY: Scan Active Image or PDF**.\n\n[Scan visual asset](command:ocrXray.scanActive)", "media": { "markdown": "media/walkthrough.md" }, "completionEvents": ["onCommand:ocrXray.scanActive"] },
-          { "id": "clipboard", "title": "Read from the clipboard", "description": "Copy a screenshot, then run **OCR-X-RAY: Read Clipboard Image as Markdown**.\n\n[Read clipboard image](command:ocrXray.readClipboard)", "completionEvents": ["onCommand:ocrXray.readClipboard"] },
-          { "id": "folder", "title": "Convert a folder", "description": "Choose a folder to create searchable `.ocr.md` files for every image and scanned PDF.\n\n[Convert folder](command:ocrXray.convertFolder)", "completionEvents": ["onCommand:ocrXray.convertFolder"] }
+          {
+            "id": "scan",
+            "title": "Read an image or PDF",
+            "description": "Select an image or scanned PDF in Explorer and run **OCR-X-RAY: Scan Active Image or PDF**.\n\n[Scan visual asset](command:ocrXray.scanActive)",
+            "media": {
+              "markdown": "media/walkthrough.md"
+            },
+            "completionEvents": [
+              "onCommand:ocrXray.scanActive"
+            ]
+          },
+          {
+            "id": "clipboard",
+            "title": "Read from the clipboard",
+            "description": "Copy a screenshot, then run **OCR-X-RAY: Read Clipboard Image as Markdown**.\n\n[Read clipboard image](command:ocrXray.readClipboard)",
+            "completionEvents": [
+              "onCommand:ocrXray.readClipboard"
+            ]
+          },
+          {
+            "id": "folder",
+            "title": "Convert a folder",
+            "description": "Choose a folder to create searchable `.ocr.md` files for every image and scanned PDF.\n\n[Convert folder](command:ocrXray.convertFolder)",
+            "completionEvents": [
+              "onCommand:ocrXray.convertFolder"
+            ]
+          }
         ]
       }
     ],
     "mcpServerDefinitionProviders": [
-      { "id": "ocr-xray.local", "label": "OCR-X-RAY local visual and scanned PDF gate" }
+      {
+        "id": "ocr-xray.local",
+        "label": "OCR-X-RAY local visual and scanned PDF gate"
+      }
     ],
     "languageModelTools": [
       {
         "name": "ocrx_read",
-        "tags": ["ocr", "image", "pdf", "mcp", "ai-agent"],
+        "tags": [
+          "ocr",
+          "image",
+          "pdf",
+          "mcp",
+          "ai-agent"
+        ],
         "toolReferenceName": "ocrx_read",
         "displayName": "OCR-X-RAY: Read Image or Scanned PDF",
         "modelDescription": "Extract glossary-corrected Markdown, tables, and repository context from an image or scanned PDF without guessing text from pixels.",
         "canBeReferencedInPrompt": true,
-        "inputSchema": { "type": "object", "required": ["path"], "properties": { "path": { "type": "string" }, "pages": { "type": "string" } } }
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "path"
+          ],
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "pages": {
+              "type": "string"
+            }
+          }
+        }
       },
       {
         "name": "ocrx_scan",
-        "tags": ["ocr", "lint", "pdf", "mcp", "ai-agent"],
+        "tags": [
+          "ocr",
+          "lint",
+          "pdf",
+          "mcp",
+          "ai-agent"
+        ],
         "toolReferenceName": "ocrx_scan",
         "displayName": "OCR-X-RAY: Scan Visual Assets",
         "modelDescription": "Run OCR-001 through OCR-007 against images or scanned PDFs and verify expected rendered text.",
         "canBeReferencedInPrompt": true,
-        "inputSchema": { "type": "object", "required": ["paths"], "properties": { "paths": { "type": "array", "items": { "type": "string" } }, "pages": { "type": "string" }, "expectTexts": { "type": "array", "items": { "type": "string" } } } }
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "paths"
+          ],
+          "properties": {
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "pages": {
+              "type": "string"
+            },
+            "expectTexts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
       },
       {
         "name": "ocrx_heal",
-        "tags": ["ocr", "redaction", "sidecar", "mcp", "ai-agent"],
+        "tags": [
+          "ocr",
+          "redaction",
+          "sidecar",
+          "mcp",
+          "ai-agent"
+        ],
         "toolReferenceName": "ocrx_heal",
         "displayName": "OCR-X-RAY: Create Sidecar and Safe Redaction Copy",
         "modelDescription": "Create glossary-corrected sidecars and, for raster images only, a separate redacted copy without changing the original asset.",
         "canBeReferencedInPrompt": true,
-        "inputSchema": { "type": "object", "required": ["paths"], "properties": { "paths": { "type": "array", "items": { "type": "string" } }, "redactPii": { "type": "boolean", "default": true }, "sidecar": { "type": "boolean", "default": true } } }
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "paths"
+          ],
+          "properties": {
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "redactPii": {
+              "type": "boolean",
+              "default": true
+            },
+            "sidecar": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        }
       },
       {
         "name": "ocrx_glossary",
-        "tags": ["ocr", "glossary", "mcp", "ai-agent"],
+        "tags": [
+          "ocr",
+          "glossary",
+          "mcp",
+          "ai-agent"
+        ],
         "toolReferenceName": "ocrx_glossary",
         "displayName": "OCR-X-RAY: Rebuild Repository Glossary",
         "modelDescription": "Build or update the local repository glossary used to correct domain-specific OCR errors and attach file and line evidence.",
         "canBeReferencedInPrompt": true,
-        "inputSchema": { "type": "object", "properties": { "action": { "type": "string", "enum": ["build"], "default": "build" } } }
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "build"
+              ],
+              "default": "build"
+            }
+          }
+        }
       }
     ],
     "configuration": {
       "title": "OCR-X-RAY",
       "properties": {
-        "ocrXray.binaryPath": { "type": "string", "default": "", "scope": "machine-overridable", "description": "Optional path to the ocr-xray.exe native binary." },
-        "ocrXray.autoScanOnSave": { "type": "boolean", "default": false, "scope": "resource", "description": "Scan images and PDFs automatically after they are created or changed." },
-        "ocrXray.maxPdfPagesOnSave": { "type": "integer", "default": 10, "minimum": 1, "maximum": 50, "scope": "resource", "description": "Maximum PDF pages scanned automatically on save." }
+        "ocrXray.binaryPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "description": "Optional path to the ocr-xray.exe native binary."
+        },
+        "ocrXray.autoScanOnSave": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Scan images and PDFs automatically after they are created or changed."
+        },
+        "ocrXray.maxPdfPagesOnSave": {
+          "type": "integer",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 50,
+          "scope": "resource",
+          "description": "Maximum PDF pages scanned automatically on save."
+        }
       }
     }
   },

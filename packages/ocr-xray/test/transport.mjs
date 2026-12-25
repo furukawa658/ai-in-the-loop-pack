@@ -73,7 +73,7 @@ async function request(method, params = {}) {
 
 const initialized = await request("initialize", {});
 assert.equal(initialized.result.serverInfo.name, "ocr-xray");
-assert.equal(initialized.result.serverInfo.version, "0.2.0");
+assert.equal(initialized.result.serverInfo.version, "0.2.1");
 const parseError = new Promise((resolve, reject) => {
   const timer = setTimeout(() => reject(new Error("Timeout waiting for parse error")), 5000);
   const onLine = (line) => {

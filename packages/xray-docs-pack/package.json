@@ -2,7 +2,7 @@
   "name": "xray-docs-pack",
   "displayName": "X-RAY Docs Pack for Markdown and Diagrams",
   "description": "Install AI-agent diagnostics for Markdown, DOCX, MDX, Mermaid, draw.io, and SVG documentation in one VS Code extension pack.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "repository": {
@@ -10,12 +10,41 @@
     "url": "https://github.com/furukawa658/ai-in-the-loop-pack.git"
   },
   "homepage": "https://github.com/furukawa658/ai-in-the-loop-pack#x-ray-purpose-packs",
-  "bugs": { "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues" },
-  "engines": { "vscode": "^1.102.0" },
-  "categories": ["Extension Packs", "Linters"],
-  "keywords": ["x-ray", "documentation", "markdown", "mermaid", "drawio", "mdx", "docx", "diagram", "mcp", "ai-agent", "docs-as-code", "technical-writing"],
+  "bugs": {
+    "url": "https://github.com/furukawa658/ai-in-the-loop-pack/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": [
+    "Extension Packs",
+    "Linters"
+  ],
+  "keywords": [
+    "x-ray",
+    "documentation",
+    "markdown",
+    "mermaid",
+    "drawio",
+    "mdx",
+    "docx",
+    "diagram",
+    "mcp",
+    "ai-agent",
+    "docs-as-code",
+    "technical-writing",
+    "extension-pack"
+  ],
   "icon": "media/xray-docs-pack.jpg",
-  "extensionPack": ["ShunsukeF.doc-xray", "ShunsukeF.mdx-xray", "ShunsukeF.diagram-xray"],
-  "scripts": { "package": "vsce package --no-dependencies" },
-  "devDependencies": { "@vscode/vsce": "^3.6.0" }
+  "extensionPack": [
+    "ShunsukeF.doc-xray",
+    "ShunsukeF.mdx-xray",
+    "ShunsukeF.diagram-xray"
+  ],
+  "scripts": {
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.6.0"
+  }
 }

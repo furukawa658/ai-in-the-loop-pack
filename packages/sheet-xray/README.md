@@ -92,3 +92,9 @@ CLI subcommands and repair inputs are extension-specific. The MCP tools listed a
 ## License
 
 Apache License 2.0.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.sheet-xray&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

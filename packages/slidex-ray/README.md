@@ -143,3 +143,9 @@ The MCP tools listed above remain the authoritative agent interface. Visual scan
 ## License
 
 Apache License 2.0.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.slidex-ray&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

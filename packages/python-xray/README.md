@@ -2,6 +2,8 @@
 [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.python-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
+![python-xray feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/python-xray/media/python-xray.jpg)
+
 # PYTHON-X-RAY
 
 **For AI agents that generate, edit, and verify Python source in VS Code.**
@@ -105,3 +107,9 @@ Use `scaffold --write` only for an explicitly approved file-creation step. The d
 ## License
 
 Apache License 2.0.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.python-xray&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

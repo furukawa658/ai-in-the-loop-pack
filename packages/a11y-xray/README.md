@@ -1,3 +1,5 @@
+![a11y-xray feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/a11y-xray/media/a11y-xray.jpg)
+
 # A11Y-X-RAY
 
 A11Y-X-RAY gives AI agents deterministic accessibility evidence for HTML files and local browser pages. It runs axe-core, adds focus and ID relationship checks, and returns stable rule IDs, selectors, and source locations.
@@ -50,3 +52,9 @@ a11y-xray diff base.json target.json
 `scan` and `probe` exit with code 1 when errors are found and 2 when the command cannot run.
 
 Third-party licenses, including axe-core (MPL-2.0), are listed in `dist/THIRD_PARTY_NOTICES.txt`.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.a11y-xray&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

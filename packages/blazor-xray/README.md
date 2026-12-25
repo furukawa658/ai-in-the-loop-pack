@@ -83,3 +83,9 @@ blazor-xray --mcp
 - [Issues](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
 - [Changelog](./CHANGELOG.md)
 - [License](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.blazor-xray&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

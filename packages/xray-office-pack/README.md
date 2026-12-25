@@ -2,6 +2,8 @@
 [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.xray-office-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-office-pack)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
+![xray-office-pack feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/xray-office-pack/media/xray-office-pack.jpg)
+
 # X-RAY Office Pack
 
 **For AI agents that create, review, or repair Office artifacts in VS Code.**
@@ -42,3 +44,9 @@ Scans run locally. Repair-capable tools accept only explicit bounded operations,
 - [Complete Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack)
 
 Apache License 2.0.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-office-pack&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

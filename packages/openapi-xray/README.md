@@ -2,6 +2,8 @@
 [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.openapi-xray.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
+![openapi-xray feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/openapi-xray/media/openapi-xray.jpg)
+
 # OPENAPI-X-RAY
 
 For AI agents and developers that generate, edit, or review OpenAPI 3.1 YAML and JSON specifications. OPENAPI-X-RAY turns specification structure, split references, backend contracts, and live localhost responses into deterministic, machine-readable findings in VS Code, CLI, and MCP workflows.
@@ -86,3 +88,9 @@ node dist/cli.cjs scan .\openapi.yaml --snapshot .\openapi.snapshot.json
 ## Part Of AI-IN-THE-LOOP PACK
 
 [AI-IN-THE-LOOP PACK](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ai-in-the-loop-pack) installs OPENAPI-X-RAY with deterministic checks for generated code, documents, Office files, PDFs, diagrams, tests, and CI workflows.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.openapi-xray&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

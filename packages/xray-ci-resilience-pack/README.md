@@ -2,6 +2,8 @@
 [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.xray-ci-resilience-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-ci-resilience-pack)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/furukawa658/ai-in-the-loop-pack/blob/main/LICENSE)
 
+![xray-ci-resilience-pack feature overview](https://raw.githubusercontent.com/furukawa658/ai-in-the-loop-pack/main/packages/xray-ci-resilience-pack/media/xray-ci-resilience-pack.jpg)
+
 # X-RAY CI and Resilience Pack
 
 **For AI agents that inspect CI workflows and verify failure handling with deterministic local test data and faults.**
@@ -33,3 +35,9 @@ Choose the [AI-IN-THE-LOOP Complete Pack](https://marketplace.visualstudio.com/i
 - [Source and issues](https://github.com/furukawa658/ai-in-the-loop-pack)
 
 Apache License 2.0.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.xray-ci-resilience-pack&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/ai-in-the-loop-pack/issues)
+- [Star the repository](https://github.com/furukawa658/ai-in-the-loop-pack)

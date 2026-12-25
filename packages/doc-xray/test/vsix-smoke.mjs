@@ -81,7 +81,7 @@ try {
   assert.equal(cliHandoff.status, "NO_ACTION_REQUIRED");
 
   const responses = await runMcp(path.join(extensionRoot, "dist", "mcp.cjs"), env, fixturePath);
-  assert.equal(responses[0].result.serverInfo.version, "0.3.0");
+  assert.equal(responses[0].result.serverInfo.version, "0.3.1");
   assert.ok(responses[1].result.tools.some((tool) => tool.name === "docx_read_slice"));
   assert.ok(responses[1].result.tools.some((tool) => tool.name === "docx_handoff"));
   const mcpSlice = JSON.parse(responses[2].result.content[0].text);

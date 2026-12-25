@@ -43,7 +43,7 @@ try {
   assert.equal(mcp.status, 0, mcp.stderr);
   const responses = mcp.stdout.trim().split("\n").map((line) => JSON.parse(line));
   assert.equal(responses[0].result.serverInfo.name, "typescript-xray");
-  assert.equal(responses[0].result.serverInfo.version, "0.1.1");
+  assert.equal(responses[0].result.serverInfo.version, "0.1.2");
   assert.deepEqual(responses[1].result.tools.map((tool) => tool.name), ["typescriptx_map", "typescriptx_impact", "typescriptx_scan", "typescriptx_heal", "typescriptx_diff_scans"]);
   const content = (index) => JSON.parse(responses[index].result.content[0].text);
   assert.equal(content(2).totals.files, 1);

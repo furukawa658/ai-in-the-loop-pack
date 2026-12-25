@@ -33,7 +33,7 @@ assert.ok(dimensions.width <= 1024 && dimensions.height <= 1024, `Icon exceeds 1
 const manifest = JSON.parse(strFromU8(files[names.find((name) => name.toLowerCase() === "extension/package.json")]));
 assert.equal(manifest.name, "openapi-xray");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "0.1.0");
+assert.equal(manifest.version, "0.1.1");
 assert.ok(manifest.contributes.commands.some((command) => command.command === "openapiXray.healActive"));
 assert.ok(manifest.contributes.mcpServerDefinitionProviders.some((provider) => provider.id === "openapi-xray.local"));
 console.log(JSON.stringify({ vsixPath, entryCount: names.length, version: manifest.version, iconDimensions: dimensions }, null, 2));
